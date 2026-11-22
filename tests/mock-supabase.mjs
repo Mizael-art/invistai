@@ -41,7 +41,10 @@ const aiTables = { ai_conversations: [], ai_messages: [] }; let aiSeq = 0; const
 const admins = new Set(); const vipCalls = []; const vipEvents = []; const audit = []; let evSeq = 0;
 const train = { instructions: '', instructions_updated_at: null, docs: [], examples: [] };
 const brokers = [];
-const resetBilling = () => { grants.clear(); brokers.length = 0; train.instructions = ''; train.instructions_updated_at = null; train.docs.length = 0; train.examples.length = 0; admins.clear(); vipCalls.length = 0; vipEvents.length = 0; audit.length = 0; aiTables.ai_conversations.length = 0; aiTables.ai_messages.length = 0; aiRpc.length = 0; subs.clear(); payments.length = 0; subEvents.length = 0; aiUsage.clear(); webhookEvents.clear(); };
+// ----- Achador de calls (espelha a migração 17; a lógica SQL real é testada no PGlite) -----
+const finder = { signals: [], runs: [], alerts: new Map(), push: [] };
+const canFinder = (uid) => !!uid && (["pro", "max"].includes(curPlan(uid)) || admins.has(uid));
+const resetBilling = () => { finder.signals.length = 0; finder.runs.length = 0; finder.alerts.clear(); finder.push.length = 0; grants.clear(); brokers.length = 0; train.instructions = ''; train.instructions_updated_at = null; train.docs.length = 0; train.examples.length = 0; admins.clear(); vipCalls.length = 0; vipEvents.length = 0; audit.length = 0; aiTables.ai_conversations.length = 0; aiTables.ai_messages.length = 0; aiRpc.length = 0; subs.clear(); payments.length = 0; subEvents.length = 0; aiUsage.clear(); webhookEvents.clear(); };
 const readBody = (req) => new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => { try { r(JSON.parse(d || "{}")); } catch { r({}); } }); });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"), send = (c, b, h = {}) => { res.writeHead(c, { "content-type": "application/json", ...h }); res.end(b === undefined ? "" : JSON.stringify(b)); };
@@ -59,6 +62,8 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/__set_admin") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()); if (!us) return send(404, {}); admins.add(us.id); return send(200, { ok: true }); }
   if (u.pathname === "/__calls") return send(200, { calls: vipCalls, events: vipEvents, audit, notifs: notifs.filter((n) => n.kind === "vip_call") });
   if (u.pathname === "/__brokers") return send(200, brokers);
+  if (u.pathname === "/__finder_push") { const uid = lookup(u.searchParams.get("email"))?.id; finder.push.push({ id: crypto.randomUUID(), user_id: uid, endpoint: u.searchParams.get("endpoint"), p256dh: u.searchParams.get("p256dh"), auth: u.searchParams.get("auth"), created_at: new Date().toISOString() }); return send(200, finder.push.length); }
+  if (u.pathname === "/__finder") return send(200, { signals: finder.signals, runs: finder.runs, alerts: [...finder.alerts.entries()], push: finder.push, notifs: notifs.filter((n) => n.kind.startsWith("call_signal")) });
   if (u.pathname === "/__train") return send(200, train);
   if (u.pathname === "/__ai") return send(200, { ...aiTables, rpc: aiRpc });
   if (u.pathname === "/__ai_usage") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()); if (!us) return send(404, {}); aiUsage.set(us.id, +(u.searchParams.get("used") || 0)); return send(200, { ok: true }); }
@@ -258,6 +263,49 @@ http.createServer(async (req, res) => {
     if (u.pathname.endsWith("ai_release") && sub) aiUsage.set(sub, Math.max((aiUsage.get(sub) || 0) - 1, 0));
     return send(200, null);
   }
+  if (["/rest/v1/call_signals", "/rest/v1/finder_runs"].includes(u.pathname)) {
+    const sub = subOf(req); if (!sub) return send(401, { code: "42501" }); if (req.method !== "GET") return send(403, { code: "42501" });
+    if (!canFinder(sub)) return send(200, wantsObject ? null : []);
+    if (u.pathname.endsWith("finder_runs")) return send(200, [...finder.runs].reverse().slice(0, +(u.searchParams.get("limit") || 50)));
+    const st = u.searchParams.get("status") || ""; const gte = (u.searchParams.get("created_at") || "").replace(/^gte\./, "");
+    let rows = finder.signals.filter((r) => (st.startsWith("eq.") ? r.status === st.slice(3) : st.startsWith("neq.") ? r.status !== st.slice(4) : true) && (!gte || r.created_at >= gte));
+    rows = [...rows].sort((a, b) => ((b.closed_at || b.created_at) > (a.closed_at || a.created_at) ? 1 : -1)); return send(200, rows.slice(0, +(u.searchParams.get("limit") || 100)));
+  }
+  if (u.pathname === "/rest/v1/finder_alerts") {
+    const sub = subOf(req); if (!sub) return send(401, { code: "42501" });
+    if (req.method === "GET") { const a = finder.alerts.get(sub); return wantsObject ? (a ? send(200, a) : send(406, { code: "PGRST116" })) : send(200, a ? [a] : []); }
+    if (req.method === "POST") { const b = await readBody(req); const row = Array.isArray(b) ? b[0] : b; if (row.user_id !== sub) return send(403, { code: "42501" });
+      if (row.min_quality < 55 || row.min_quality > 100) return send(400, { code: "23514" }); finder.alerts.set(sub, { inapp: !!row.inapp, push: !!row.push, min_quality: row.min_quality }); return send(201, null); }
+    return send(403, { code: "42501" });
+  }
+  if (u.pathname === "/rest/v1/push_subscriptions") {
+    const sub = subOf(req); if (!sub) return send(401, { code: "42501" });
+    const mine = finder.push.filter((p) => p.user_id === sub);
+    if (req.method === "GET") return send(200, mine.map(({ id, endpoint, created_at }) => ({ id, endpoint, created_at })));
+    if (req.method === "POST") { const b = await readBody(req); if (b.user_id !== sub || !/^https?:\/\//.test(b.endpoint)) return send(403, { code: "42501" }); finder.push.push({ id: crypto.randomUUID(), created_at: new Date().toISOString(), ...b }); return send(201, null); }
+    if (req.method === "DELETE") { const id = (u.searchParams.get("id") || "").replace(/^eq\./, ""), ep = (u.searchParams.get("endpoint") || "").replace(/^eq\./, "");
+      for (const p of mine) if ((id && p.id === id) || (ep && p.endpoint === decodeURIComponent(ep))) finder.push.splice(finder.push.indexOf(p), 1); return send(204); }
+    return send(403, { code: "42501" });
+  }
+  if (u.pathname.startsWith("/rest/v1/rpc/finder_")) {
+    const b = await readBody(req), fn = u.pathname.slice("/rest/v1/rpc/".length); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
+    const notifyAll = (q, n) => { for (const uid of new Set([...subs.keys(), ...grants.keys(), ...admins])) { const a = finder.alerts.get(uid) ?? { inapp: true, min_quality: 60 }; if (a.inapp && q >= a.min_quality && canFinder(uid)) addNotif(uid, n); } };
+    if (fn === "finder_state") return send(200, finder.signals.filter((r) => r.status === "active").map(({ id, symbol, side, stop, targets, targets_hit, created_at, confirm_at, expires_at, checked_at }) => ({ id, symbol, side, stop, targets, targets_hit, created_at, confirm_at, expires_at, checked_at })));
+    if (fn === "finder_insert") { const p = b.p; if (finder.signals.some((r) => r.symbol === p.symbol && r.status === "active")) return send(200, null);
+      if (finder.signals.some((r) => r.symbol === p.symbol && r.side === p.side && r.setup === p.setup && r.confirm_at === p.confirm_at)) return send(200, null);
+      const long = p.side === "long"; if (long ? !(p.stop < p.entry && p.targets[0] > p.entry) : !(p.stop > p.entry && p.targets[0] < p.entry)) return send(400, { code: "23514" });
+      const now = new Date(); const row = { id: crypto.randomUUID(), ...p, created_at: now.toISOString(), expires_at: new Date(+now + 72 * 36e5).toISOString(), status: "active", targets_hit: 0, exit_price: null, last_price: p.entry, checked_at: now.toISOString(), closed_at: null, vip_call_id: null };
+      finder.signals.push(row); notifyAll(p.quality, { kind: "call_signal", category: "market", title: `Achador: ${long ? "COMPRA" : "VENDA"} ${p.display} confirmado`, message: `Entrada ${p.entry} · Stop ${p.stop} · Alvo ${p.targets[p.targets.length - 1]} · R:R ${p.rr}`, target: `/achador?s=${row.id}` });
+      return send(200, row.id); }
+    if (fn === "finder_update") { const r = finder.signals.find((x) => x.id === b.p_id); if (!r || r.status !== "active") return send(200, null);
+      Object.assign(r, { status: b.p_status, targets_hit: Math.max(r.targets_hit, Math.min(b.p_targets_hit || 0, r.targets.length)), exit_price: b.p_status !== "active" ? b.p_exit : null, last_price: b.p_last ?? r.last_price, checked_at: new Date().toISOString(), closed_at: b.p_status !== "active" ? new Date().toISOString() : null });
+      if (["target", "partial", "stopped"].includes(b.p_status)) notifyAll(r.quality, { kind: "call_signal_result", category: "market", title: `Achador: ${r.side === "long" ? "COMPRA" : "VENDA"} ${r.display} — ${b.p_status === "target" ? "alvo final atingido" : b.p_status === "partial" ? "alvo(s) e depois stop" : "stop atingido"}`, target: `/achador?s=${r.id}` });
+      return send(200, null); }
+    if (fn === "finder_push_targets") return send(200, finder.push.filter((p) => { const a = finder.alerts.get(p.user_id); return a && a.push && b.p_quality >= a.min_quality && canFinder(p.user_id); }).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })));
+    if (fn === "finder_push_gone") { const i = finder.push.findIndex((p) => p.endpoint === b.p_endpoint); if (i >= 0) finder.push.splice(i, 1); return send(200, null); }
+    if (fn === "finder_log_run") { finder.runs.push({ ran_at: new Date().toISOString(), scanned: b.p_scanned, failed: b.p_failed, found: b.p_found, tracked: b.p_tracked, ms: b.p_ms, error: b.p_error }); return send(200, null); }
+    return send(404, { code: "PGRST202" });
+  }
   // ----- Corretoras: metadados por RLS (sem colunas cifradas); escrita/credenciais só via RPC com segredo -----
   const BK_COLS = ["id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "status", "last_error", "last_checked_at", "created_at"];
   if (u.pathname === "/rest/v1/broker_connections") {
@@ -366,6 +414,10 @@ http.createServer(async (req, res) => {
       const prev = grants.get(b.p_user)?.plan_id ?? null; if (b.p_plan === "free") grants.delete(b.p_user); else grants.set(b.p_user, { plan_id: b.p_plan, expires_at: b.p_days ? new Date(Date.now() + b.p_days * 864e5).toISOString() : null, note: b.p_note ?? null, granted_at: now() });
       if (!subs.has(b.p_user)) subs.set(b.p_user, subRow(b.p_user)); log(b.p_plan === "free" ? "plan.revoke" : "plan.grant", null, { plan: b.p_plan, previous: prev, days: b.p_days ?? null }); audit[audit.length - 1].target_id = b.p_user; return send(200, null); }
     if (fn === "admin_set_admin") { if (b.p_user === sub && !b.p_admin) return err("cannot_remove_self"); if (b.p_admin) admins.add(b.p_user); else admins.delete(b.p_user); log(b.p_admin ? "admin.grant" : "admin.revoke", null); return send(200, null); }
+    if (fn === "admin_signal_to_call") { const sg = finder.signals.find((x) => x.id === b.p_signal); if (!sg) return err("not_found", "P0002"); if (sg.vip_call_id) return send(200, sg.vip_call_id);
+      const c = { id: crypto.randomUUID(), market: "crypto_futures", symbol: sg.display, direction: sg.side, entry: sg.entry, stop: sg.stop, tp1: sg.targets[0], tp2: sg.targets[1] ?? null, tp3: sg.targets[2] ?? null, tp4: null, leverage: null,
+        notes: `Gerada pelo Achador de calls (${sg.setup}, qualidade ${sg.quality}). ${sg.evidence.join(" · ")}`.slice(0, 2000), analyst: "Achador TRADEON (automático, revisado pelo admin)", status: "draft", targets_hit: 0, stop_hit: false, exit_price: null, close_reason: null, fees_pct: null, gross_result_pct: null, net_result_pct: null, created_at: now(), published_at: null, closed_at: null, updated_at: now(), seq: ++evSeq };
+      vipCalls.push(c); ev(c.id, "created", { price: c.entry }); sg.vip_call_id = c.id; audit.push({ id: crypto.randomUUID(), admin_id: sub, action: "signal.to_call", target_type: "call_signal", target_id: sg.id, details: { call: c.id }, created_at: now() }); return send(200, c.id); }
     if (fn === "admin_audit") return send(200, [...audit].reverse().slice(0, b.p_limit || 50));
     return send(404, { code: "PGRST202" });
   }

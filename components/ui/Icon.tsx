@@ -25,6 +25,7 @@ const P: Record<string, string> = {
   mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   card: "M3.5 6.5h17v11h-17zM3.5 10h17M7 14.5h4",
   lock: "M6.5 11h11v9h-11zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  radar: "M12 21a9 9 0 1 1 9-9M12 17a5 5 0 1 1 5-5M12 12l6.5-6.5M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z",
   sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 3v4M17 5h4",
   copy: "M9 9h10v11H9zM5 15H4V4h11v1",
 };

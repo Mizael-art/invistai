@@ -6,13 +6,13 @@ import { EngineError, type AssetClass, type Candle, type CandleSeries, type Quot
 export interface MarketProvider {
   assetClass: AssetClass; name: string; timeframes: Timeframe[];
   resolve(input: string): ResolvedSymbol | null;
-  candles(sym: ResolvedSymbol, tf: Timeframe, limit?: number): Promise<CandleSeries>;
+  candles(sym: ResolvedSymbol, tf: Timeframe, limit?: number, opts?: { fresh?: boolean }): Promise<CandleSeries>;
   quote(sym: ResolvedSymbol): Promise<Quote>;
 }
 
 async function getJson(url: string, revalidate: number): Promise<unknown> {
-  let res: Response;
-  try { res = await fetch(url, { headers: { accept: "application/json" }, next: { revalidate }, signal: AbortSignal.timeout(9000) }); }
+  let res: Response;   // revalidate 0 = sem cache (achador: decisão em cima da vela recém-fechada)
+  try { res = await fetch(url, { headers: { accept: "application/json" }, ...(revalidate > 0 ? { next: { revalidate } } : { cache: "no-store" as const }), signal: AbortSignal.timeout(9000) }); }
   catch { throw new EngineError("unavailable"); }
   if (res.status === 429 || res.status === 418) throw new EngineError("rate_limited");
   if (res.status === 400) throw new EngineError("unknown_symbol");
@@ -37,8 +37,8 @@ export const cryptoProvider: MarketProvider = {
     const q = QUOTES.find((x) => sym.endsWith(x))!; const base = sym.slice(0, -q.length);
     return { assetClass: "crypto", symbol: sym, display: `${base}/${q}`, currency: q === "BRL" ? "BRL" : q === "BTC" ? "BTC" : "USD" };
   },
-  async candles(sym, tf, limit = 300) {
-    const json = await getJson(`${cryptoBase()}/klines?symbol=${encodeURIComponent(sym.symbol)}&interval=${tf}&limit=${Math.min(limit, 1000)}`, tf === "1d" ? 900 : 60);
+  async candles(sym, tf, limit = 300, opts) {
+    const json = await getJson(`${cryptoBase()}/klines?symbol=${encodeURIComponent(sym.symbol)}&interval=${tf}&limit=${Math.min(limit, 1000)}`, opts?.fresh ? 0 : tf === "1d" ? 900 : 60);
     const candles = normalizeKlines(json); if (!candles.length) throw new EngineError("unknown_symbol");
     return { symbol: sym.symbol, tf, candles, closeOnly: false, hasVolume: true, source: this.name, fetchedAt: new Date().toISOString() };
   },

@@ -35,7 +35,7 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/rss+xml; charset=utf-8" }); return res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>${name}</title>${items}</channel></rss>`);
   }
   // Bybit pública (lista de pares spot): só alguns ativos do mock "existem" na Bybit.
-  if (u.pathname === "/bybitpub/v5/market/instruments-info") return send(200, { retCode: 0, result: { list: [...["BTC", "ETH", "SOL", "XRP", "C7", "C8", "C9"].map((b) => ({ baseCoin: b, quoteCoin: "USDT", status: "Trading" })), { baseCoin: "C10", quoteCoin: "USDT", status: "Closed" }, { baseCoin: "C11", quoteCoin: "USDC", status: "Trading" }] } });
+  if (u.pathname === "/bybitpub/v5/market/instruments-info") return send(200, { retCode: 0, result: { list: [...["BTC", "ETH", "SOL", "XRP", "C7", "C8", "C9", "SIG", "SHT", "SWP"].map((b) => ({ baseCoin: b, quoteCoin: "USDT", status: "Trading" })), { baseCoin: "C10", quoteCoin: "USDT", status: "Closed" }, { baseCoin: "C11", quoteCoin: "USDC", status: "Trading" }] } });
   if (u.pathname === "/__search_calls") return send(200, { n: globalThis.__searchCalls || 0 });
   if (u.pathname.startsWith("/ok/fx")) return send(200, fx);
   const ev = u.pathname.match(/^\/(ok|part)\/everything/);
@@ -86,6 +86,30 @@ http.createServer(async (req, res) => {
     if (p === "/fapi/v1/userTrades") return send(200, [{ id: 77, symbol: q.get("symbol"), side: "SELL", price: "1750", qty: "0.5", commission: "0.35", commissionAsset: "USDT", time: Date.now() - 864e5 }]);
     return send(404, { code: -1, msg: "unknown" });
   }
+  // ----- Achador de calls: cenários com setup confirmado (mesmos dos testes unitários) servidos no formato da Binance -----
+  if (u.pathname.startsWith("/finder/")) {
+    const fx = await import("./fixtures/setups.mjs"); const now = Date.now(); const st = (globalThis.__finder ||= { mode: "normal", klines: 0 });
+    const flat = (tfMs, n, base) => fx.fromPath(fx.zz(n, base, 2, 2, base * 0.001), now - n * tfMs - 60_000, tfMs);
+    const SC = { SIGUSDT: () => fx.longScenario({ now }), SHTUSDT: () => { const x = fx.longScenario({ now }); return { c4: fx.mirror(x.c4), c1: fx.mirror(x.c1), c15: fx.mirror(x.c15) }; },
+      SWPUSDT: () => fx.sweepScenario({ now }), NOBYUSDT: () => fx.longScenario({ now }),
+      BTCUSDT: () => ({ c4: flat(144e5, 260, 60000), c1: flat(36e5, 260, 60000), c15: flat(9e5, 220, 60000) }) };
+    const fmt = (cs, ms) => cs.map((c) => [c.t, String(c.o), String(c.h), String(c.l), String(c.c), String(c.v ?? 100), c.t + ms - 1, "0", 10, "0", "0", "0"]);
+    if (u.pathname === "/finder/klines") {
+      const sym = u.searchParams.get("symbol"), tf = u.searchParams.get("interval"), lim = +(u.searchParams.get("limit") || 300); if (!SC[sym]) return send(400, { code: -1121, msg: "Invalid symbol." }); st.klines++;
+      const sc = SC[sym](); const ms = { "4h": 144e5, "1h": 36e5, "15m": 9e5 }[tf]; let cs = tf === "4h" ? sc.c4 : tf === "1h" ? sc.c1 : sc.c15;
+      if (tf === "15m" && st.mode === "target" && sym === "SIGUSDT") { const l = cs[cs.length - 1]; cs = [...cs, { t: l.t + ms, o: l.c, h: l.c * 1.5, l: l.c * 0.999, c: l.c * 1.45, v: 500 }]; }
+      if (tf === "15m" && st.mode === "target" && sym === "SHTUSDT") { const l = cs[cs.length - 1]; cs = [...cs, { t: l.t + ms, o: l.c, h: l.c * 1.3, l: l.c * 0.999, c: l.c * 1.25, v: 500 }]; }
+      return send(200, fmt(cs.slice(-lim), ms));
+    }
+    if (u.pathname === "/finder/ticker/24hr") return send(200, Object.keys(SC).map((sym, i) => { const c = SC[sym]().c15; const l = c[c.length - 1].c; return { symbol: sym, lastPrice: String(l), priceChangePercent: "1.5", highPrice: String(l * 1.02), lowPrice: String(l * 0.98), quoteVolume: String(9e8 - i * 1e7), closeTime: now }; }));
+    return send(404, {});
+  }
+  if (u.pathname === "/__finder_mode") { (globalThis.__finder ||= { mode: "normal", klines: 0 }).mode = u.searchParams.get("mode") || "normal"; return send(200, globalThis.__finder); }
+  // Receptor de Web Push: guarda método e cabeçalhos (conteúdo é cifrado para o aparelho)
+  if (u.pathname.startsWith("/push/")) { const chunks = []; for await (const ch of req) chunks.push(ch); const body = Buffer.concat(chunks);
+    (globalThis.__push ||= []).push({ path: u.pathname, method: req.method, enc: req.headers["content-encoding"], ttl: req.headers.ttl, urgency: req.headers.urgency, vapid: (req.headers.authorization || "").startsWith("vapid t="), bytes: body.length });
+    return u.pathname.endsWith("/gone") ? send(410, {}) : send(201, {}); }
+  if (u.pathname === "/__push") return send(200, globalThis.__push || []);
   // ----- Binance data-api (somente testes): velas sintéticas determinísticas por símbolo -----
   if (u.pathname.startsWith("/binance/")) {
     const KNOWN = { BTCUSDT: [60000, 1], ETHUSDT: [3000, -1], SOLUSDT: [150, 1], XRPUSDT: [0.6, 0], DOGEUSDT: [0.12, -1], USDCUSDT: [1, 0], ETHBTC: [0.05, 0] };

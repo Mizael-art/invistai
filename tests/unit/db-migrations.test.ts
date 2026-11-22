@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "broker_connections", "favorites", "notifications", "payment_webhook_events", "plan_grants", "profiles", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "broker_connections", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -418,5 +418,87 @@ describe("Plano concedido pelo administrador (cortesia, não pagamento)", () => 
       expect(await fails(db.query("select public.admin_set_plan('c9c9c9c9-c9c9-4c9c-8c9c-c9c9c9c9c9c9', 'pro')"))).toBe(true);
     });
     expect(await plan(P)).toBe("pro");
+  });
+});
+
+describe("Achador de calls (Postgres real)", () => {
+  const S = "s".repeat(40), PRO = "f1f1f1f1-f1f1-4f1f-8f1f-f1f1f1f1f1f1", FREE = "f2f2f2f2-f2f2-4f2f-8f2f-f2f2f2f2f2f2", ADM = "f3f3f3f3-f3f3-4f3f-8f3f-f3f3f3f3f3f3", OFF = "f4f4f4f4-f4f4-4f4f-8f4f-f4f4f4f4f4f4";
+  const sig = (o: Record<string, unknown> = {}) => JSON.stringify({ symbol: "SOLUSDT", display: "SOL/USDT", side: "long", setup: "bos_pullback", htf_trend: "up", counter_trend: false,
+    entry: 145.25, stop: 143.27, targets: [147.8, 153.7], rr: 4.27, risk_pct: 1.37, quality: 80, evidence: ["4h: alta", "15m: BOS"], confirm_at: "2026-11-20T11:47:00Z", ...o });
+  const ins = (secret: string, o?: Record<string, unknown>) => db.query<{ id: string | null }>("select public.finder_insert($1, $2::jsonb) id", [secret, sig(o)]);
+  beforeAll(async () => {
+    await db.query("insert into auth.users (id, email) values ($1, 'fp@t.com'), ($2, 'ff@t.com'), ($3, 'fa@t.com'), ($4, 'fo@t.com')", [PRO, FREE, ADM, OFF]);
+    await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
+    for (const u of [PRO, OFF]) await db.query(`select public.billing_sync_subscription($1, $2, 'pro', 'active', 'stripe', $3, $4, now(), now(), now() + interval '30 days', false, null, 'teste')`, [S, u, "cus_" + u.slice(0, 4), "sub_" + u.slice(0, 4)]);
+  });
+  it("só o servidor (segredo) grava; usuário não insere nem altera sinais", async () => {
+    expect(await fails(ins("t".repeat(40)))).toBe(true);
+    await as(PRO, async () => {
+      expect(await fails(db.query("insert into public.call_signals (symbol, display, side, setup, htf_trend, entry, stop, targets, rr, risk_pct, quality, confirm_at) values ('XUSDT','X/USDT','long','bos_pullback','up',1,0.9,'{1.2}',2,1,80,now())"))).toBe(true);
+      expect(await fails(db.query("select public.finder_state($1)", ["t".repeat(40)]))).toBe(true);
+    });
+  });
+  it("alertas: cada um configura os seus; grava sinal e avisa no app só assinantes que pediram e acima da qualidade mínima", async () => {
+    await as(PRO, async () => { await db.query("insert into public.finder_alerts (user_id, inapp, min_quality) values ($1, true, 60)", [PRO]); });
+    await as(OFF, async () => { await db.query("insert into public.finder_alerts (user_id, inapp) values ($1, false)", [OFF]); });
+    await as(FREE, async () => { await db.query("insert into public.finder_alerts (user_id, inapp) values ($1, true)", [FREE]); expect(await fails(db.query("insert into public.finder_alerts (user_id) values ($1)", [PRO]))).toBe(true); });
+    await as(ADM, async () => { await db.query("insert into public.finder_alerts (user_id, inapp, min_quality) values ($1, true, 90)", [ADM]); });
+    const id = (await ins(S)).rows[0].id; expect(id).toBeTruthy();
+    const n = await db.query<{ user_id: string; target: string; title: string }>("select user_id, target, title from public.notifications where kind = 'call_signal' and user_id = any($1)", [[PRO, FREE, ADM, OFF]]);
+    expect(n.rows.map((r) => r.user_id)).toEqual([PRO]);                                    // OFF desligou, FREE não tem plano, ADM pediu qualidade ≥ 90 expect(n.rows[0].target).toBe("/achador?s=" + id); expect(n.rows[0].title).toBe("Achador: COMPRA SOL/USDT confirmado");
+    expect((await ins(S)).rows[0].id).toBeNull();                                         // mesma confirmação: ignora
+    expect((await ins(S, { setup: "sweep_choch", confirm_at: "2026-11-20T12:02:00Z" })).rows[0].id).toBeNull();  // já há sinal ativo no símbolo
+    for (const bad of [{ stop: 146 }, { targets: [144] }, { quality: 120 }, { setup: "magic" }]) expect(await fails(ins(S, { symbol: "ETHUSDT", display: "ETH/USDT", ...bad })), JSON.stringify(bad)).toBe(true);
+  });
+  it("sem preferência salva, assinante recebe aviso no app (padrão ligado)", async () => {
+    const OTHER = "f5f5f5f5-f5f5-4f5f-8f5f-f5f5f5f5f5f5"; await db.query("insert into auth.users (id, email) values ($1, 'fx@t.com')", [OTHER]);
+    await db.query(`select public.billing_sync_subscription($1, $2, 'max', 'active', 'stripe', 'cus_fx', 'sub_fx', now(), now(), now() + interval '30 days', false, null, 'teste')`, [S, OTHER]);
+    const id = (await ins(S, { symbol: "XRPUSDT", display: "XRP/USDT", confirm_at: "2026-11-21T09:00:00Z" })).rows[0].id;
+    expect((await db.query("select count(*)::int n from public.notifications where kind = 'call_signal' and user_id = $1 and target = $2", [OTHER, "/achador?s=" + id])).rows[0]).toEqual({ n: 1 });
+    await db.query("select public.finder_update($1, $2, 'expired', 0::smallint, null, null)", [S, id]);
+  });
+  it("leitura: PRO e admin veem; FREE e visitante não", async () => {
+    for (const u of [PRO, ADM]) await as(u, async () => { expect((await db.query("select symbol from public.call_signals order by symbol")).rows).toEqual([{ symbol: "SOLUSDT" }, { symbol: "XRPUSDT" }]); });
+    await as(FREE, async () => { expect((await db.query("select * from public.call_signals")).rows).toEqual([]); expect((await db.query("select * from public.finder_runs")).rows).toEqual([]); });
+    await as(null, async () => { expect(await fails(db.query("select * from public.call_signals"))).toBe(true); });
+  });
+  it("acompanhamento: resultado final notifica, fecha e não volta a mudar", async () => {
+    const st = (await db.query<{ s: { id: string; targets: string[] }[] }>("select public.finder_state($1) s", [S])).rows[0].s; expect(st).toHaveLength(1);
+    await db.query("select public.finder_update($1, $2, 'active', 1::smallint, null, 148)", [S, st[0].id]);
+    await db.query("select public.finder_update($1, $2, 'target', 2::smallint, 153.7, 153.9)", [S, st[0].id]);
+    await db.query("select public.finder_update($1, $2, 'stopped', 0::smallint, 143.27, 143)", [S, st[0].id]);
+    const r = await db.query("select status, targets_hit, exit_price::float, closed_at is not null closed from public.call_signals where id = $1", [st[0].id]);
+    expect(r.rows).toEqual([{ status: "target", targets_hit: 2, exit_price: 153.7, closed: true }]);
+    const n = await db.query<{ title: string }>("select title from public.notifications where kind = 'call_signal_result' and user_id = $1", [PRO]); expect(n.rows.map((x) => x.title)).toEqual(["Achador: COMPRA SOL/USDT — alvo final atingido"]);
+    expect((await db.query("select count(*)::int n from public.notifications where kind like 'call_signal%' and user_id = any($1)", [[FREE, OFF]])).rows[0]).toEqual({ n: 0 });
+    expect((await db.query<{ s: unknown[] }>("select public.finder_state($1) s", [S])).rows[0].s).toEqual([]);
+  });
+  it("push: só inscrições de assinantes com push ligado; inscrição é do próprio usuário", async () => {
+    await as(PRO, async () => {
+      await db.query("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/abc', $2, 'authauthauth')", [PRO, "p".repeat(80)]);
+      await db.query("update public.finder_alerts set push = true where user_id = $1", [PRO]);
+      expect(await fails(db.query("select p256dh from public.push_subscriptions"))).toBe(true);
+    });
+    await as(FREE, async () => { expect(await fails(db.query("insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values ($1, 'https://push.example/x', $2, 'authauthauth')", [PRO, "p".repeat(80)]))).toBe(true); });
+    expect((await db.query("select endpoint from public.finder_push_targets($1, 80::smallint)", [S])).rows).toEqual([{ endpoint: "https://push.example/abc" }]);
+    expect((await db.query("select endpoint from public.finder_push_targets($1, 59::smallint)", [S])).rows).toEqual([]);
+    await db.query("select public.finder_push_gone($1, 'https://push.example/abc')", [S]);
+    expect((await db.query("select count(*)::int n from public.push_subscriptions")).rows[0]).toEqual({ n: 0 });
+  });
+  it("admin transforma sinal em rascunho de Call VIP (uma vez, auditado); usuário comum não", async () => {
+    const id = (await ins(S, { symbol: "ETHUSDT", display: "ETH/USDT", side: "short", entry: 2000, stop: 2050, targets: [1950, 1880], confirm_at: "2026-11-21T10:00:00Z" })).rows[0].id!;
+    await as(PRO, async () => { expect(await fails(db.query("select public.admin_signal_to_call($1)", [id]))).toBe(true); });
+    await as(ADM, async () => {
+      const c = (await db.query<{ c: string }>("select public.admin_signal_to_call($1) c", [id])).rows[0].c;
+      expect((await db.query<{ c: string }>("select public.admin_signal_to_call($1) c", [id])).rows[0].c).toBe(c);
+      const v = await db.query("select status, symbol, direction, entry::float, stop::float, tp1::float, tp2::float from public.vip_calls where id = $1", [c]);
+      expect(v.rows).toEqual([{ status: "draft", symbol: "ETH/USDT", direction: "short", entry: 2000, stop: 2050, tp1: 1950, tp2: 1880 }]);
+    });
+    expect((await db.query("select count(*)::int n from public.admin_audit_logs where action = 'signal.to_call'")).rows[0]).toEqual({ n: 1 });
+  });
+  it("registro de execuções guarda só 7 dias", async () => {
+    await db.query("insert into public.finder_runs (ran_at, scanned) values (now() - interval '8 days', 1)");
+    await db.query("select public.finder_log_run($1, 60, 2, 1, 3, 9000, null)", [S]);
+    expect((await db.query("select scanned from public.finder_runs")).rows).toEqual([{ scanned: 60 }]);
   });
 });
