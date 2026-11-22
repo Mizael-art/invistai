@@ -21,7 +21,7 @@ export function longScenario(opts = {}) {
   const last = base[base.length - 1];
   const leg = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => last + k * 1.0);   // perna de alta +8 (rompe topos → BOS)
   const top = leg[leg.length - 1];
-  const pbDepth = opts.deep ? 12 : 4.4;                // ~55% da perna (ou fundo abaixo da origem quando deep)
+  const pbDepth = opts.deep ? 12 : opts.ob ? 9.2 : 4.4;                // ~55% da perna (ou fundo abaixo da origem quando deep)
   const pull = [1, 2, 3, 4].map((k) => top - (pbDepth * k) / 4);
   const p1 = [...base, ...leg, ...pull, pull[pull.length - 1] + 0.15];
   const c1 = fromPath(p1, now - (p1.length - 1) * H1 - 60 * M + M, H1);   // última vela de 1h fecha 1 min antes de agora
@@ -54,4 +54,22 @@ export function sweepScenario(opts = {}) {
   const p15 = opts.choch === false ? [...d2, d2[d2.length - 1] - 0.05] : [...d2, Math.max(...d2.slice(-8)) + 0.5];
   const c15 = fromPath(p15, now - (p15.length - 1) * M15 - M15 + M, M15);
   return { c4, c1, c15, now, ref };
+}
+
+/** Cenário de lateralização: 1h andando de lado ~1 dia, vela forte fecha acima, volta para retestar o topo da lateral e segura; 15m rompe para cima. */
+export function rangeScenario(opts = {}) {
+  const now = opts.now ?? Date.UTC(2026, 10, 20, 12, 1);
+  const p4 = zz(200, 60, 5, 3, 0.4); const c4 = fromPath(p4, now - (p4.length - 1) * H4 - H4, H4);
+  const trend = zz(120, 80, 5, 3, 0.15);                                      // alta lenta antes
+  const base = trend[trend.length - 1];
+  const box = []; for (let i = 0; i < 26; i++) box.push(base + [0, 0.6, 1.1, 0.5, -0.1, 0.4, 0.9, 0.3][i % 8]);   // lateral entre ~base-0.1 e base+1.1
+  const brk = [base + 1.9, base + 2.6];                                       // rompimento com fechamento fora
+  const back = opts.fail ? [base + 1.4, base + 0.4] : [base + 2.0, base + 1.35]; // reteste do topo (~base+1.1) — ou volta para dentro
+  const path1 = [...trend, ...box, ...brk, ...back, back[back.length - 1] + 0.05];
+  const c1 = fromPath(path1, now - (path1.length - 1) * H1 - H1 + M, H1);
+  const rt = Math.min(...c1.slice(-3).map((c) => c.l));
+  const d = zz(90, rt + 1.5, 2, 4, 0.08); const sh = rt + 0.05 - Math.min(...d.slice(-10)); const d2 = d.map((v) => v + sh);
+  const p15 = [...d2, Math.max(...d2.slice(-8)) + 0.2];
+  const c15 = fromPath(p15, now - (p15.length - 1) * M15 - M15 + M, M15);
+  return { c4, c1, c15, now, top: base + 1.1 };
 }

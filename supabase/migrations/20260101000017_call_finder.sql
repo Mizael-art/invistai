@@ -10,7 +10,7 @@ create table if not exists public.call_signals (
   symbol text not null check (symbol ~ '^[A-Z0-9]{2,20}$'),
   display text not null check (display ~ '^[A-Z0-9]{1,12}/[A-Z0-9]{1,12}$'),
   side text not null check (side in ('long','short')),
-  setup text not null check (setup in ('bos_pullback','range_retest','sweep_choch')),
+  setup text not null check (setup in ('ob_retest','fvg_retest','bos_pullback','range_retest','sweep_choch')),
   htf_trend text not null check (htf_trend in ('up','down','range')),
   counter_trend boolean not null default false,
   entry numeric not null check (entry > 0),

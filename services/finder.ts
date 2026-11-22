@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { cryptoProvider, cryptoUniverse } from "@/lib/engine/providers";
-import { detectSetup, trackSignal, SETUP_NAMES, type SetupSignal } from "@/lib/engine/setups";
+import { detectSetup, explainSetup, trackSignal, SETUP_NAMES, type SetupSignal } from "@/lib/engine/setups";
 import { bybitSpotBases } from "@/services/market/bybit";
 import { sendPush, vapidEnv } from "@/lib/push/send";
 
@@ -70,4 +70,25 @@ export async function runFinder(): Promise<FinderReport> {
   rep.ms = Date.now() - t0;
   await db.rpc("finder_log_run", { secret, p_scanned: rep.scanned, p_failed: rep.failed, p_found: rep.found, p_tracked: rep.tracked, p_ms: rep.ms, p_error: rep.error ?? null });
   return rep;
+}
+
+/** Diagnóstico com gráfico real, SEM gravar nada: roda o detector no universo atual e diz, por par, o sinal ou onde parou. */
+export async function dryRunFinder(limit = UNIVERSE) {
+  const t0 = Date.now();
+  const [uni, bases] = await Promise.all([cryptoUniverse(limit), bybitSpotBases()]);
+  const list = uni.filter((u) => u.symbol.endsWith("USDT") && (!bases || bases.has(u.symbol.slice(0, -4))));
+  const rows: { symbol: string; signal?: SetupSignal; long?: string; short?: string; error?: string }[] = [];
+  for (let i = 0; i < list.length && Date.now() - t0 < 50_000; i += BATCH) {
+    await Promise.all(list.slice(i, i + BATCH).map(async (u) => {
+      try {
+        const sym = cryptoProvider.resolve(u.symbol)!;
+        const [c4, c1, c15] = await Promise.all([cryptoProvider.candles(sym, "4h", 250, FRESH), cryptoProvider.candles(sym, "1h", 250, FRESH), cryptoProvider.candles(sym, "15m", 200, FRESH)]);
+        const r = explainSetup({ c4: c4.candles, c1: c1.candles, c15: c15.candles });
+        rows.push(r.signal ? { symbol: u.symbol, signal: r.signal } : { symbol: u.symbol, long: r.long.join(" ; "), short: r.short.join(" ; ") });
+      } catch (e) { rows.push({ symbol: u.symbol, error: e instanceof Error ? e.message.slice(0, 60) : "erro" }); }
+    }));
+  }
+  const count = (re: RegExp) => rows.filter((r) => re.test(`${r.long ?? ""} ${r.short ?? ""}`)).length;
+  return { universe: uni.length, bybitFilter: !!bases, scanned: rows.length, ms: Date.now() - t0, signals: rows.filter((r) => r.signal).length,
+    waitingTrigger: count(/aguardando/), inImpulse: count(/ainda no impulso/), noStructure: count(/sem BOS\/CHOCH recente/), rows };
 }

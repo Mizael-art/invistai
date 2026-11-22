@@ -43,7 +43,7 @@ try:
         st, r = cron(); sig = {s["symbol"]: s for s in r.get("signals", [])}
         check("varredura roda e encontra os 3 setups confirmados (compra, venda e varrida)", st == 200 and set(sig) == {"SIGUSDT", "SHTUSDT", "SWPUSDT"}, json.dumps(r)[:300])
         check("filtro Bybit: par fora da Bybit nem é analisado; neutro sem sinal", r["scanned"] == 4 and "NOBYUSDT" not in sig, json.dumps(r)[:200])
-        check("setups certos: SIG compra (continuação), SHT venda, SWP varrida + CHOCH", sig["SIGUSDT"]["side"] == "long" and sig["SHTUSDT"]["side"] == "short" and sig["SWPUSDT"]["setup"] == "sweep_choch")
+        check("setups certos: SIG compra no FVG, SHT venda, SWP varrida + CHOCH", sig["SIGUSDT"]["side"] == "long" and sig["SIGUSDT"]["setup"] == "fvg_retest" and sig["SHTUSDT"]["side"] == "short" and sig["SWPUSDT"]["setup"] == "sweep_choch")
         f = fs(); rows = {s["symbol"]: s for s in f["signals"]}
         check("sinais gravados com stop estrutural, alvos e R:R ≥ 2", all(s["rr"] >= 2 and len(s["targets"]) >= 1 for s in rows.values()) and rows["SHTUSDT"]["stop"] > rows["SHTUSDT"]["entry"] > rows["SHTUSDT"]["targets"][0])
         pushes = json.loads(mk("/__push", 4010))
@@ -53,7 +53,7 @@ try:
         check("aviso no app para PRO e admin (padrão ligado); FREE não recebe", len({n["user_id"] for n in mine}) == 2 and len(mine) == 6, str(len(mine)))
         go(pp, "/achador", "[data-testid=fd-active]")
         cards = pp.get_by_test_id("fd-card"); t = pp.get_by_test_id("fd-active").inner_text()
-        check("tela mostra os 3 sinais ativos com direção, setup, níveis e evidências", cards.count() == 3 and all(x in t for x in ["SIG/USDT", "SHT/USDT", "SWP/USDT", "COMPRA", "VENDA", "Continuação após BOS", "Varrida de liquidez + CHOCH", "Entrada", "Stop", "Alvo 1", "R:R", "15m:"]), t[:300])
+        check("tela mostra os 3 sinais ativos com direção, setup, níveis e evidências", cards.count() == 3 and all(x in t for x in ["SIG/USDT", "SHT/USDT", "SWP/USDT", "COMPRA", "VENDA", "FVG após BOS/CHOCH", "Varrida de liquidez + CHOCH", "Entrada", "Stop", "Alvo 1", "R:R", "15m:"]), t[:300])
         check("status da varredura: 4 pares analisados", "4 pares analisados" in pp.get_by_test_id("fd-status").inner_text())
         check("botão 'Analisar com a IA' leva o ativo para a IA", "/ia?ask=Analise%20SIG" in pp.locator("[data-testid=fd-card]", has_text="SIG/USDT").get_by_role("link", name="Analisar com a IA").get_attribute("href"))
         check("PRO não vê botão de admin", pp.locator("[data-testid=fd-tocall]").count() == 0)

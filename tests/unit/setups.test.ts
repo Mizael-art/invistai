@@ -1,20 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { detectSetup, trackSignal, MIN_RR } from "@/lib/engine/setups";
-import { longScenario, mirror, sweepScenario } from "../fixtures/setups.mjs";
+import { detectSetup, explainSetup, trackSignal, MIN_RR } from "@/lib/engine/setups";
+import { longScenario, mirror, sweepScenario, rangeScenario } from "../fixtures/setups.mjs";
 
 describe("achador de calls — detecção de setup confirmado", () => {
-  it("compra: 4h em alta + BOS e pullback no 1h + rompimento no 15m = sinal com stop estrutural e R:R ≥ 2", () => {
+  it("compra: 4h em alta + BOS no 1h + pullback até o FVG da perna + rompimento no 15m = sinal com stop estrutural e R:R ≥ 2", () => {
     const s = detectSetup(longScenario());
     expect(s).not.toBeNull(); if (!s) return;
-    expect(s.side).toBe("long"); expect(s.setup).toBe("bos_pullback"); expect(s.counterTrend).toBe(false);
+    expect(s.side).toBe("long"); expect(s.setup).toBe("fvg_retest"); expect(s.counterTrend).toBe(false);
+    expect(s.evidence.join(" ")).toMatch(/pullback até o FVG/); expect(s.evidence.join(" ")).toMatch(/HH.*HL/);
     expect(s.stop).toBeLessThan(s.entry); expect(s.targets[0]).toBeGreaterThan(s.entry);
     expect([...s.targets].sort((a, b) => a - b)).toEqual(s.targets);
     expect(s.rr).toBeGreaterThanOrEqual(MIN_RR); expect(s.quality).toBeGreaterThanOrEqual(55);
     expect(s.evidence.join(" ")).toMatch(/BOS de alta/); expect(s.evidence.join(" ")).toMatch(/15m: (BOS|CHOCH) de alta confirmado/);
     expect(s.confirmAt).toBe("2026-11-20T11:47:00.000Z");
   });
-  it("sem gatilho no 15m não há sinal (setup ainda não confirmado)", () => {
-    expect(detectSetup(longScenario({ trigger: false }))).toBeNull();
+  it("sem gatilho no 15m não há sinal (setup ainda não confirmado) e o diagnóstico diz o que falta", () => {
+    const r = explainSetup(longScenario({ trigger: false })); expect(r.signal).toBeNull();
+    expect(r.long.join(" ")).toMatch(/aguardando BOS\/CHOCH no 15m/);
+  });
+  it("order block: pullback que volta até a última vela de baixa antes do impulso e segura = entrada no OB, stop abaixo do OB", () => {
+    const s = detectSetup(longScenario({ ob: true }));
+    expect(s).toMatchObject({ side: "long", setup: "ob_retest" }); if (!s) return;
+    const m = s.evidence.join(" ").match(/order block ([\d.]+)–([\d.]+)/); expect(m).not.toBeNull();
+    expect(s.stop).toBeLessThan(Number(m![1])); expect(s.rr).toBeGreaterThanOrEqual(MIN_RR);
+  });
+  it("lateralização: rompimento com fechamento fora + reteste aceito + 15m = rompimento de lateral; se voltar para dentro, nada", () => {
+    const sc = rangeScenario(); const s = detectSetup(sc);
+    expect(s).toMatchObject({ side: "long", setup: "range_retest" }); if (!s) return;
+    expect(s.evidence.join(" ")).toMatch(/lateralização .* rompida/); expect(s.stop).toBeLessThan(sc.top);
+    const f = explainSetup(rangeScenario({ fail: true })); expect(f.signal).toBeNull(); expect(f.long.join(" ")).toMatch(/rompimento falhou/);
   });
   it("pullback que perde o fundo de origem invalida a continuação", () => {
     const s = detectSetup(longScenario({ deep: true })); expect(s?.setup === "bos_pullback" || s?.setup === "range_retest").toBe(false);

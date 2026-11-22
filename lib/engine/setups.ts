@@ -6,8 +6,9 @@ import { TF_MS, type Candle } from "./types";
  *  Leitura de cima para baixo: 4h = direção, 1h = setup, 15m = gatilho. Só usa velas FECHADAS.
  *  Um sinal só existe quando o gatilho do 15m acabou de fechar (vela atual ou anterior) e há espaço até a liquidez
  *  com risco x retorno ≥ 2. O resultado é educacional; nunca é garantia — por isso cada sinal é acompanhado até alvo/stop. */
-export type SetupCode = "bos_pullback" | "range_retest" | "sweep_choch";
-export const SETUP_NAMES: Record<SetupCode, string> = { bos_pullback: "Continuação após BOS", range_retest: "Rompimento com reteste", sweep_choch: "Varrida de liquidez + CHOCH" };
+export type SetupCode = "ob_retest" | "fvg_retest" | "bos_pullback" | "range_retest" | "sweep_choch";
+export const SETUP_NAMES: Record<SetupCode, string> = { ob_retest: "Order block após BOS/CHOCH", fvg_retest: "FVG após BOS/CHOCH", bos_pullback: "Pullback após BOS/CHOCH",
+  range_retest: "Rompimento de lateral + reteste", sweep_choch: "Varrida de liquidez + CHOCH" };
 export interface SetupSignal {
   side: "long" | "short"; setup: SetupCode; htfTrend: Structure["trend"]; counterTrend: boolean;
   entry: number; stop: number; targets: number[]; rr: number; riskPct: number; quality: number;
@@ -53,14 +54,14 @@ function targetsFor(x: Ctx, entry: number, risk: number, extra: number[]): numbe
   return [...partials, uniq[k]];
 }
 
-function finish(x: Ctx, setup: SetupCode, entry: number, stopRaw: number, extraTargets: number[], q: number, ev: string[], confirmAt: number): SetupSignal | null {
-  const stop = stopRaw - 0.1 * x.atr1, risk = entry - stop; if (!(risk > 0)) return null;
-  const riskPct = (risk / entry) * 100; if (riskPct < 0.25 || riskPct > 6) return null;        // stop curto demais (ruído) ou largo demais
-  const t = targetsFor(x, entry, risk, extraTargets); if (!t) return null;
+function finish(x: Ctx, setup: SetupCode, entry: number, stopRaw: number, extraTargets: number[], q: number, ev: string[], confirmAt: number, why: string[] = []): SetupSignal | null {
+  const stop = stopRaw - 0.1 * x.atr1, risk = entry - stop; if (!(risk > 0)) { why.push(`${SETUP_NAMES[setup]}: stop inválido`); return null; }
+  const riskPct = (risk / entry) * 100; if (riskPct < 0.25 || riskPct > 6) { why.push(`${SETUP_NAMES[setup]}: stop de ${riskPct.toFixed(2)}% (fora de 0,25%–6%)`); return null; }
+  const t = targetsFor(x, entry, risk, extraTargets); if (!t) { why.push(`${SETUP_NAMES[setup]}: sem alvo a ${MIN_RR}R antes da próxima liquidez`); return null; }
   const counter = x.s4.trend === "down";
   let quality = q + (x.s4.trend === "up" && x.c4[x.c4.length - 1].c > x.ema50_4 ? 15 : 0) - (counter ? 15 : 0) + ((t[t.length - 1] - entry) / risk >= 3 ? 5 : 0) - (x.rsi1 >= 72 ? 10 : 0);
   const vr = I.volumeRatio(x.c15.map((c) => c.v)); if (Number.isFinite(vr) && vr >= 1.5) { quality += 5; ev.push(`Volume da vela de gatilho ${vr.toFixed(1)}× a média`); }
-  quality = Math.max(0, Math.min(100, Math.round(quality))); if (quality < MIN_QUALITY) return null;
+  quality = Math.max(0, Math.min(100, Math.round(quality))); if (quality < MIN_QUALITY) { why.push(`${SETUP_NAMES[setup]}: qualidade ${quality} < ${MIN_QUALITY}`); return null; }
   if (counter) ev.push("Contra a tendência do 4h — qualidade reduzida");
   if (x.rsi1 >= 72) ev.push(`RSI 1h ${x.rsi1.toFixed(0)}: esticado`);
   // volta para o gráfico real (venda = compra no gráfico invertido)
@@ -70,31 +71,81 @@ function finish(x: Ctx, setup: SetupCode, entry: number, stopRaw: number, extraT
     entry: e, stop: s, targets: tg, rr: Number(rr.toFixed(2)), riskPct: Number((Math.abs(e - s) / e * 100).toFixed(2)), quality, confirmAt: new Date(confirmAt).toISOString(), evidence: ev };
 }
 
-/** Lado comprador (no gráfico invertido vira o vendedor). */
-function longSide(x: Ctx): SetupSignal | null {
-  const { c1, s1, s4, inv } = x; const n1 = c1.length; const px = x.c15[x.c15.length - 1].c; const dir = inv ? "de baixa" : "de alta";
-  const lows = s1.swings.filter((s) => s.kind === "low");
+/** Zonas de interesse dentro da perna de impulso (implementação própria):
+ *  - Order block de alta: a última vela de baixa antes do deslocamento que rompeu a estrutura (zona = mínima → máxima da vela);
+ *  - FVG de alta: desequilíbrio de 3 velas (mínima da 3ª acima da máxima da 1ª) dentro da perna, ainda não preenchido antes do pullback. */
+interface Zone { lo: number; hi: number; i: number }
+function orderBlock(c: Candle[], from: number, to: number): Zone | null {
+  for (let i = to; i >= from; i--) if (c[i].c < c[i].o) return { lo: c[i].l, hi: c[i].h, i };
+  return null;
+}
+function fvgs(c: Candle[], from: number, to: number): Zone[] {
+  const out: Zone[] = [];
+  for (let i = Math.max(from + 2, 2); i <= to; i++) if (c[i].l > c[i - 2].h) {
+    const z = { lo: c[i - 2].h, hi: c[i].l, i };
+    let filled = false; for (let k = i + 1; k <= to; k++) if (c[k].l <= z.lo) { filled = true; break; }
+    if (!filled) out.push(z);
+  }
+  return out;
+}
 
-  // ---- A/C: continuação após BOS (ou rompimento de lateral) com pullback e reteste ----
+/** Lado comprador (no gráfico invertido vira o vendedor). `why` recebe o motivo quando não há sinal (diagnóstico). */
+function longSide(x: Ctx, why: string[]): SetupSignal | null {
+  const { c1, s1, s4, inv } = x; const n1 = c1.length; const px = x.c15[x.c15.length - 1].c; const dir = inv ? "de baixa" : "de alta";
+  const lows = s1.swings.filter((s) => s.kind === "low"); const A = x.atr1;
+  const htf = s4.trend === "up" ? dir : s4.trend === "down" ? (inv ? "de alta" : "de baixa") : "lateral";
+  const lab = `${s1.lastHighs.slice(-2).join("/") || "—"} · ${s1.lastLows.slice(-2).join("/") || "—"}`;
+
+  // ---- C: lateralização no 1h → rompimento com fechamento fora → reteste aceito → gatilho no 15m ----
+  for (let k = Math.max(30, n1 - 24); k <= n1 - 2; k++) {                                           // primeiro rompimento da janela (não a vela seguinte)
+    const box = c1.slice(k - 24, k); const rh = Math.max(...box.map((c) => c.h)), rl = Math.min(...box.map((c) => c.l)); const h = rh - rl;
+    if (!(h <= 5 * A && h >= 1.2 * A) || !(c1[k].c > rh + 0.1 * A) || box.some((c) => c.c > rh)) continue;           // range de ~1 dia rompido pela vela k
+    const after = c1.slice(k + 1); if (after.length < 1) continue;
+    const rt = Math.min(...after.map((c) => c.l)); const rtI = k + 1 + after.findIndex((c) => c.l === rt);
+    if (rt > rh + 0.5 * A) { why.push("1h: rompeu a lateral mas ainda não retestou"); break; }
+    if (after.some((c) => c.c < rh - 0.3 * A)) { why.push("1h: rompimento falhou (voltou para dentro da lateral)"); break; }
+    const trg = trigger15(x, c1[rtI].t); if (!trg) { why.push("1h: reteste da lateral — aguardando BOS/CHOCH no 15m"); break; }
+    const ev = [`4h: estrutura ${htf}`, `1h: lateralização ${fmt(rl, inv)}–${fmt(rh, inv)} rompida com fechamento fora`, `1h: reteste aceito do topo da lateral (${fmt(rh, inv)})`,
+      `15m: ${trg.type} ${dir} confirmado no fechamento (${fmt(trg.level, inv)})`];
+    const sgl = finish(x, "range_retest", px, Math.min(rt, rh - 0.3 * A), [rh + h, rh + 2 * h], 58, ev, trg.closeAt, why); if (sgl) return sgl;
+    break;
+  }
+
+  // ---- A: BOS/CHOCH no 1h → pullback até order block / FVG / fundo que segura → gatilho no 15m ----
   const e1 = [...s1.events].reverse().find((e) => e.dir === "bull");
-  if (e1 && n1 - 1 - e1.i <= 40 && s4.trend !== "down") {
+  if (!e1 || n1 - 1 - e1.i > 48) why.push("1h: sem BOS/CHOCH recente na direção");
+  else if (s4.trend === "down" && e1.type === "BOS") why.push("4h contra (BOS de continuação contra o 4h é descartado)");
+  else {
     let hi = -Infinity, hiI = e1.i; for (let i = e1.i; i < n1; i++) if (c1[i].h > hi) { hi = c1[i].h; hiI = i; }
-    const origin = lows.filter((s) => s.i < e1.i).slice(-1)[0];                                    // fundo que originou a perna (HL)
-    if (origin && hiI <= n1 - 3) {
+    const origin = lows.filter((s) => s.i < e1.i).slice(-1)[0];
+    if (!origin) why.push("1h: sem fundo de origem da perna");
+    else if (hiI > n1 - 3) why.push("1h: ainda no impulso (sem pullback)");
+    else {
       let pb = Infinity, pbI = hiI; for (let i = hiI + 1; i < n1; i++) if (c1[i].l < pb) { pb = c1[i].l; pbI = i; }
       const depth = (hi - pb) / (hi - origin.price);
+      const ob = orderBlock(c1, origin.i, e1.i);
+      const gaps = fvgs(c1, origin.i, hiI);
+      const closesAfter = c1.slice(hiI + 1).map((k) => k.c);
+      const obTap = !!ob && pb <= ob.hi + 0.1 * A && Math.min(...closesAfter) > ob.lo - 0.1 * A;          // tocou o OB e não fechou abaixo dele
+      const gap = gaps.filter((g) => pb <= g.hi + 0.1 * A && Math.min(...closesAfter) > g.lo - 0.25 * A).sort((a, b) => b.hi - a.hi)[0];
       const trg = trigger15(x, c1[pbI].t);
-      if (trg && pb > origin.price && depth >= 0.3 && depth <= 0.9 && px < hi && px <= pb + 0.7 * (hi - pb)) {
-        const retest = Math.abs(pb - e1.level) <= 0.6 * x.atr1; const setup: SetupCode = s4.trend === "range" && retest ? "range_retest" : "bos_pullback";
-        const ev = [`4h: estrutura ${s4.trend === "up" ? dir : "lateral"}${s4.trend === "up" ? "" : " (sem tendência clara)"}`,
-          `1h: ${e1.type} ${dir} em ${fmt(e1.level, inv)}, pullback de ${(depth * 100).toFixed(0)}% da perna segurando acima do fundo ${fmt(origin.price, inv)}`,
-          ...(retest ? [`1h: reteste do nível rompido ${fmt(e1.level, inv)}`] : []),
+      if (pb <= origin.price) why.push("1h: pullback perdeu o fundo de origem (estrutura invalidada)");
+      else if (depth < 0.25 && !obTap && !gap) why.push("1h: pullback raso, sem tocar OB/FVG");
+      else if (!obTap && !gap && Math.min(...closesAfter) < e1.level - 0.5 * A) why.push("1h: fechou de volta abaixo do nível rompido (rompimento falhou)");
+      else if (depth > 0.95) why.push("1h: pullback profundo demais");
+      else if (!(px < hi && px <= pb + 0.7 * (hi - pb))) why.push("preço já longe da zona (não persegue)");
+      else if (!trg) why.push(`1h: em pullback${obTap ? " no order block" : gap ? " no FVG" : ""} — aguardando BOS/CHOCH no 15m`);
+      else {
+        const setup: SetupCode = obTap ? "ob_retest" : gap ? "fvg_retest" : "bos_pullback";
+        const stopRef = Math.min(pb, obTap && ob ? ob.lo : gap ? Math.min(gap.lo, pb) : pb);
+        const ev = [`4h: estrutura ${htf}`, `1h: ${e1.type} ${dir} em ${fmt(e1.level, inv)} (topos/fundos: ${lab})`,
+          ...(obTap && ob ? [`1h: pullback de ${(depth * 100).toFixed(0)}% até o order block ${fmt(ob.lo, inv)}–${fmt(ob.hi, inv)}`] : []),
+          ...(gap ? [`1h: ${obTap ? "confluência com" : "pullback até o"} FVG ${fmt(gap.lo, inv)}–${fmt(gap.hi, inv)}`] : []),
+          ...(!obTap && !gap ? [`1h: pullback de ${(depth * 100).toFixed(0)}% segurando acima do fundo ${fmt(origin.price, inv)} (HL)`] : []),
           `15m: ${trg.type} ${dir} confirmado no fechamento (${fmt(trg.level, inv)})`];
-        let q = 50 + (retest ? 10 : 0) + (s1.zone === "discount" || depth >= 0.5 ? 5 : 0) + (e1.type === "BOS" ? 5 : 0);
-        if (s1.trend === "up") q += 5;
-        // Sem liquidez acima (preço perto de máxima), usa a projeção da perna a partir do fundo do pullback (pb + tamanho da perna).
+        let q = 50 + (obTap ? 12 : 0) + (gap ? 8 : 0) + (obTap && gap ? 5 : 0) + (s1.zone === "discount" || depth >= 0.5 ? 5 : 0) + (s1.trend === "up" ? 5 : 0) + (e1.type === "CHOCH" ? 0 : 5);
         const proj = pb + (hi - origin.price);
-        const sgl = finish(x, setup, px, pb, [hi, proj], q, ev, trg.closeAt); if (sgl) return sgl;
+        const sgl = finish(x, setup, px, stopRef, [hi, proj], q, ev, trg.closeAt, why); if (sgl) return sgl;
       }
     }
   }
@@ -103,26 +154,30 @@ function longSide(x: Ctx): SetupSignal | null {
   for (let i = n1 - 1; i >= Math.max(0, n1 - 8); i--) {
     const ref = lows.filter((s) => s.i + 3 < i).slice(-1)[0]; if (!ref) continue;
     if (c1[i].l < ref.price && c1[i].c > ref.price) {
-      const trg = trigger15(x, c1[i].t); if (!trg || trg.type !== "CHOCH") break;
-      const eq = s1.equalLows.some((p) => Math.abs(p - ref.price) <= 0.3 * x.atr1);
+      const trg = trigger15(x, c1[i].t); if (!trg || trg.type !== "CHOCH") { why.push("1h: varrida de fundo — aguardando CHOCH no 15m"); break; }
+      const eq = s1.equalLows.some((p) => Math.abs(p - ref.price) <= 0.3 * A);
       const ev = [`1h: varrida abaixo do fundo ${fmt(ref.price, inv)} (pavio até ${fmt(c1[i].l, inv)}) e fechamento de volta acima${eq ? " — fundos iguais (liquidez)" : ""}`,
-        `15m: CHOCH ${dir} confirmado depois da varrida (${fmt(trg.level, inv)})`, `4h: estrutura ${s4.trend === "up" ? dir : s4.trend === "down" ? (inv ? "de alta" : "de baixa") : "lateral"}`];
+        `15m: CHOCH ${dir} confirmado depois da varrida (${fmt(trg.level, inv)})`, `4h: estrutura ${htf}`];
       const q = 45 + (eq ? 10 : 0) + (s1.zone === "discount" ? 10 : 0);
-      return finish(x, "sweep_choch", px, c1[i].l, [], q, ev, trg.closeAt);
+      return finish(x, "sweep_choch", px, c1[i].l, [], q, ev, trg.closeAt, why);
     }
   }
   return null;
 }
 
 /** Procura um setup confirmado agora. Retorna no máximo um sinal (o de maior qualidade entre compra e venda). */
-export function detectSetup({ c4, c1, c15, now = Date.now() }: SetupInput): SetupSignal | null {
+export function detectSetup(input: SetupInput): SetupSignal | null { return explainSetup(input).signal; }
+
+/** Igual a detectSetup, mas também diz em que ponto cada lado parou (diagnóstico com gráfico real). */
+export function explainSetup({ c4, c1, c15, now = Date.now() }: SetupInput): { signal: SetupSignal | null; long: string[]; short: string[] } {
   const k4 = closedOnly(c4, TF_MS["4h"], now), k1 = closedOnly(c1, TF_MS["1h"], now), k15 = closedOnly(c15, TF_MS["15m"], now);
-  const out: SetupSignal[] = [];
+  const out: SetupSignal[] = []; const why = { long: [] as string[], short: [] as string[] };
   for (const inv of [false, true]) {
-    const x = build(inv ? invert(k4) : k4, inv ? invert(k1) : k1, inv ? invert(k15) : k15, inv, now); if (!x) return null;
-    const s = longSide(x); if (s) out.push(s);
+    const w = inv ? why.short : why.long;
+    const x = build(inv ? invert(k4) : k4, inv ? invert(k1) : k1, inv ? invert(k15) : k15, inv, now); if (!x) { w.push("dados insuficientes"); continue; }
+    const s = longSide(x, w); if (s) out.push(s);
   }
-  return out.sort((a, b) => b.quality - a.quality)[0] ?? null;
+  return { signal: out.sort((a, b) => b.quality - a.quality)[0] ?? null, ...why };
 }
 
 /** Acompanhamento: dado um sinal e as velas desde a última verificação, diz o que aconteceu.
