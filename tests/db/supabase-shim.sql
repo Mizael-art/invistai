@@ -11,3 +11,9 @@ grant usage on schema public to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
 alter default privileges in schema public grant all on sequences to anon, authenticated;
+-- Storage mínimo (buckets/objects com RLS), para testar a política do bucket privado "apps".
+create schema storage;
+create table storage.buckets (id text primary key, name text not null, public boolean default false);
+create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text not null);
+alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated; grant select on storage.objects, storage.buckets to anon, authenticated;

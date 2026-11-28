@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "broker_connections", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "broker_connections", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -500,5 +500,49 @@ describe("Achador de calls (Postgres real)", () => {
     await db.query("insert into public.finder_runs (ran_at, scanned) values (now() - interval '8 days', 1)");
     await db.query("select public.finder_log_run($1, 60, 2, 1, 3, 9000, null)", [S]);
     expect((await db.query("select scanned from public.finder_runs")).rows).toEqual([{ scanned: 60 }]);
+  });
+});
+
+describe("TradeHunter (app de desktop VIP): versões, downloads e bucket privado", () => {
+  const ADM = "d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1", VIP = "d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2", FREE = "d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3";
+  const SHA = "a".repeat(64);
+  beforeAll(async () => {
+    await db.query("insert into auth.users (id, email) values ($1, 'thadm@t.com'), ($2, 'thvip@t.com'), ($3, 'thfree@t.com')", [ADM, VIP, FREE]);
+    await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
+    await as(ADM, async () => { await db.query("select public.admin_set_plan($1, 'pro', 30, 'teste')", [VIP]); });
+    await db.query("insert into storage.objects (bucket_id, name) values ('apps', 'tradehunter/TradeHunter-1.0.0-win64.zip')");
+  });
+  it("bucket 'apps' é privado e só PRO/MAX enxergam o arquivo", async () => {
+    expect((await db.query("select public from storage.buckets where id = 'apps'")).rows).toEqual([{ public: false }]);
+    await as(VIP, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([{ name: "tradehunter/TradeHunter-1.0.0-win64.zip" }]); });
+    await as(FREE, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([]); });
+    await as(null, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([]); });
+  });
+  it("só administrador publica; usuário comum não escreve nem vê rascunho", async () => {
+    await as(VIP, async () => {
+      expect(await fails(db.query("select public.admin_publish_release('1.0.0', 'tradehunter/x.zip')"))).toBe(true);
+      expect(await fails(db.query("insert into public.app_releases (version, storage_path) values ('9.9.9', 'tradehunter/x.zip')"))).toBe(true);
+    });
+    await as(ADM, async () => {
+      await db.query("select public.admin_publish_release('0.9.0', 'tradehunter/old.zip', 10, null, 'rascunho', false)");
+      await db.query("select public.admin_publish_release('1.0.0', 'tradehunter/TradeHunter-1.0.0-win64.zip', 123456, $1, 'primeira versão')", [SHA.toUpperCase()]);
+      expect(await fails(db.query("select public.admin_publish_release('1.0', 'tradehunter/a.zip')"))).toBe(true);           // versão inválida
+      expect(await fails(db.query("select public.admin_publish_release('1.0.1', 'tradehunter/../etc')"))).toBe(true);        // caminho inválido
+      expect(await fails(db.query("select public.admin_publish_release('1.0.2', 'outro/a.zip')"))).toBe(true);
+    });
+    await as(FREE, async () => { expect((await db.query("select version, sha256 from public.app_releases")).rows).toEqual([{ version: "1.0.0", sha256: SHA }]); });
+    await as(null, async () => { expect(await fails(db.query("select version from public.app_releases"))).toBe(true); });
+  });
+  it("download: VIP registra o próprio; FREE não; ninguém registra pelo outro", async () => {
+    const rid = (await db.query<{ id: string }>("select id from public.app_releases where version = '1.0.0'")).rows[0].id;
+    await as(VIP, async () => {
+      await db.query("insert into public.app_downloads (release_id) values ($1)", [rid]);
+      expect(await fails(db.query("insert into public.app_downloads (user_id, release_id) values ($1, $2)", [FREE, rid]))).toBe(true);
+      expect((await db.query("select user_id from public.app_downloads")).rows).toEqual([{ user_id: VIP }]);
+    });
+    await as(FREE, async () => {
+      expect(await fails(db.query("insert into public.app_downloads (release_id) values ($1)", [rid]))).toBe(true);
+      expect((await db.query("select id from public.app_downloads")).rows).toEqual([]);
+    });
   });
 });
