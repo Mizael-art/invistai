@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { adminCtx } from "@/lib/adminApi";
+import seed from "@/lib/academy/seed-data.json";
 
 /** Painel administrativo da Academy. A autorização real é feita pelas funções admin_academy_* (exigem administrador). */
 const obj = z.record(z.string(), z.unknown());
@@ -14,6 +15,7 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_resource"), data: obj }),
   z.object({ action: z.literal("revoke_certificate"), code: z.string().max(20), reason: z.string().min(5).max(500) }),
   z.object({ action: z.literal("issue_certificate"), user: z.string().uuid(), full_name: z.string().min(5).max(120), hours: z.number().positive().max(999) }),
+  z.object({ action: z.literal("import_default") }),
   z.object({ action: z.literal("get_lesson"), id: z.string().uuid() }),
   z.object({ action: z.literal("get_module"), id: z.string().uuid() }),
   z.object({ action: z.literal("students"), search: z.string().max(80).nullable(), offset: z.number().int().min(0).default(0) }),
@@ -25,6 +27,11 @@ export async function POST(req: Request) {
   if (JSON.stringify(raw).length > 200_000) return NextResponse.json({ error: "too_large" }, { status: 413 });
   const p = Body.safeParse(raw); if (!p.success) return NextResponse.json({ error: "invalid_input", issues: p.error.issues.slice(0, 3).map((i) => i.path.join(".")) }, { status: 400 });
   const b = p.data; const sb = c.sb;
+  if (b.action === "import_default") {
+    const r = await sb.rpc("admin_academy_import", { p: seed });
+    if (r.error) { const code = r.error.message?.includes("admin_required") ? "admin_required" : "unavailable"; if (code === "unavailable") console.error("academy import", r.error.code, r.error.message?.slice(0, 200)); return NextResponse.json({ error: code }, { status: code === "admin_required" ? 403 : 503 }); }
+    return NextResponse.json({ ok: true, data: r.data });
+  }
   if (b.action === "get_lesson" || b.action === "get_module") {
     const ok = await sb.rpc("am_admin"); if (ok.data !== true) return NextResponse.json({ error: "admin_required" }, { status: 403 });
     const col = b.action === "get_lesson" ? "lesson_id" : "module_id";

@@ -3,6 +3,7 @@
  *  Saída: supabase/migrations/20260101000020_academy_seed.sql (idempotente: upsert por slug/id determinístico). */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { parseCurriculum, validate, type Question, type Video } from "../../lib/academy/parse.ts";
 import { CHALLENGES, buildChallenge } from "../../lib/academy/lab.ts";
@@ -53,8 +54,29 @@ export function buildSql(): string {
   return out.join("\n") + "\n";
 }
 
+const md5uuid = (k: string) => { const h = createHash("md5").update(k).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+/** Mesmo conteúdo em JSON, para a importação pelo painel (admin_academy_import). */
+export function buildPayload() {
+  const c = loadCurriculum(); const errs = validate(c); if (errs.length) throw new Error(errs.join("\n"));
+  const questions: Record<string, unknown>[] = [];
+  const qj = (id: string, q0: Question, scope: string, module: string | null, lesson: string | null) => questions.push({ id: md5uuid(id), scope, module, lesson, kind: q0.kind, prompt: q0.prompt, options: q0.options, answer: q0.answer, explanation: q0.explanation, chart: q0.chart ? { preset: q0.chart } : null, difficulty: q0.difficulty });
+  const rj = (v: Video, i: number, lesson: string | null) => ({ lesson, kind: v.kind, title: v.title, channel: v.channel || null, description: v.description || null, url: v.url, duration: v.duration || null, verified_at: v.verified || null, position: i });
+  const modules = c.modules.map((m) => {
+    m.lessons.forEach((l) => l.quiz.forEach((q0, i) => qj(`q:${l.slug}:${i}`, q0, "lesson", null, l.slug)));
+    m.exam.forEach((q0, i) => qj(`q:${m.slug}:exam:${i}`, q0, "module", m.slug, null));
+    return { id: md5uuid("m:" + m.slug), slug: m.slug, position: m.position, code: m.code, title: m.title, subtitle: m.subtitle || null, description: m.description || null, objectives: m.objectives, level: m.level,
+      est_minutes: m.lessons.reduce((a, l) => a + l.minutes, 0), completion_rule: m.completion || null, pass_pct: m.pass_pct, exam_size: m.exam_size, required: m.required, status: m.status,
+      lessons: m.lessons.map((l, i) => ({ id: md5uuid("l:" + l.slug), slug: l.slug, position: i + 1, title: l.title, level: l.level, est_minutes: l.minutes, objective: l.objective || null, intro: l.intro || null, body: l.body, summary: l.summary || null, glossary: l.glossary, exercises: l.exercises, lab_tags: l.lab, required: l.required, status: l.status })),
+      resources: [...m.videos.map((v, i) => rj(v, i, null)), ...m.lessons.flatMap((l) => l.videos.map((v, i) => rj(v, i, l.slug)))] };
+  });
+  c.final.forEach((q0, i) => qj(`q:final:${i}`, q0, "final", null, null));
+  const labs = CHALLENGES.map((ch, i) => { const b = buildChallenge(ch); return { id: ch.id, position: i + 1, category: ch.category, difficulty: ch.difficulty, kind: ch.kind, title: ch.title, prompt: ch.prompt, data: b.data, lesson_tags: ch.lesson_tags, key: b.key, reveal: b.reveal }; });
+  return { modules, questions, labs };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const sql = buildSql();
   writeFileSync(join(root, "supabase", "migrations", "20260101000020_academy_seed.sql"), sql);
+  writeFileSync(join(root, "lib", "academy", "seed-data.json"), JSON.stringify(buildPayload()));
   console.log(`ok: ${(sql.length / 1024).toFixed(0)} KB`);
 }

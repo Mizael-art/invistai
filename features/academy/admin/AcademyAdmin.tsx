@@ -23,6 +23,7 @@ export function AcademyAdmin({ overview, modules, lessons, certificates, labs }:
     <div className="page-h"><div><h1>TRADEON Academy</h1><p className="mt" style={{ margin: "6px 0 0" }}>Conteúdo, avaliações, alunos e certificados. Toda alteração é auditada.</p></div></div>
     <nav className="seg" style={{ marginBottom: 16 }}>{([["ov", "Visão geral"], ["content", "Conteúdo"], ["lab", "Trading Lab"], ["students", "Alunos"], ["certs", "Certificados"]] as const).map(([id, t]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{t}</button>)}</nav>
     {tab === "ov" && <>
+      <ImportDefault empty={modules.length === 0} />
       <div className="cv-kpis">{([["Alunos", "students"], ["Ativos (7 dias)", "active_7d"], ["Aulas concluídas", "lessons_completed"], ["Horas estudadas", "hours"], ["Avaliações enviadas", "attempts"], ["Aprovação (módulos/final)", "pass_rate"], ["Tentativas no Lab", "lab_attempts"], ["Certificados válidos", "certificates"]] as const).map(([t, x]) => <div key={x} className="card cv-kpi"><span className="src">{t}</span><b className="num">{x === "pass_rate" ? `${k(x)}%` : k(x)}</b></div>)}</div>
       <section className="card"><h2 className="cv-h">Módulos</h2><div className="tw"><table><thead><tr><th>Módulo</th><th>Status</th><th>Aulas publicadas</th><th>Aprovados</th><th>Nota média</th></tr></thead><tbody>
         {((overview.modules as { id: string; code: string; title: string; status: string; lessons: number; passed: number; avg_score: number | null }[]) ?? []).map((m) => <tr key={m.id}><td>{m.code} · {m.title}</td><td>{ST[m.status]}</td><td>{m.lessons}</td><td>{m.passed}</td><td>{m.avg_score ?? "—"}</td></tr>)}
@@ -218,4 +219,14 @@ function Certs({ certificates }: { certificates: Cert[] }) {
       <div className="ac-row wrap"><label className="field"><span>ID do usuário</span><input value={m.user} onChange={(e) => setM({ ...m, user: e.target.value })} /></label><label className="field"><span>Nome completo</span><input value={m.name} onChange={(e) => setM({ ...m, name: e.target.value })} /></label><label className="field"><span>Carga horária</span><input value={m.hours} onChange={(e) => setM({ ...m, hours: e.target.value })} /></label></div>
       <button className="btn s" disabled={busy} onClick={() => run({ action: "issue_certificate", user: m.user, full_name: m.name, hours: Number(m.hours.replace(",", ".")) }, "Certificado emitido.")}>Emitir</button>{msg && <p className="src">{msg}</p>}</section>
   </>);
+}
+
+function ImportDefault({ empty }: { empty: boolean }) {
+  const { run, msg, busy } = useAct();
+  return (<section className={`card ${empty ? "ac-import-empty" : ""}`} style={{ marginBottom: 14 }}>
+    <h2 className="cv-h">Conteúdo padrão</h2>
+    <p className="src">{empty ? "A Academy ainda não tem conteúdo. Importe a trilha padrão (9 módulos, aulas, questões e desafios do Lab)." : "Reimporta a trilha padrão do código. Aulas, questões e desafios com o mesmo identificador são sobrescritos pela versão do código (rascunhos e conteúdo criado no painel com outros slugs são mantidos)."}</p>
+    <button className="btn" disabled={busy} onClick={() => (empty || confirm("Sobrescrever o conteúdo padrão com a versão do código?")) && run({ action: "import_default" }, "Conteúdo importado.")}>{busy ? "Importando…" : empty ? "Importar conteúdo padrão" : "Reimportar conteúdo padrão"}</button>
+    {msg && <p className="src" role="status">{msg}</p>}
+  </section>);
 }

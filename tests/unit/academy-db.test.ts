@@ -112,3 +112,15 @@ describe("fluxo do aluno", () => {
     await as(STU, async () => { await expect(db.query("select admin_academy_save_module($1)", [{ slug: "x-test", title: "Teste" }])).rejects.toThrow(); });
   });
 });
+
+describe("importação pelo painel", () => {
+  it("admin_academy_import reaplica o mesmo conteúdo sem duplicar (ids idênticos aos da migração 20)", async () => {
+    const before = await one("select (select count(*) from academy_lessons)::int l, (select count(*) from academy_questions)::int q, (select count(*) from academy_lab_challenges)::int c");
+    const seed = JSON.parse(readFileSync(join("lib", "academy", "seed-data.json"), "utf8"));
+    const r = await as(ADM, async () => (await one("select admin_academy_import($1) r", [seed])).r as Record<string, number>);
+    expect(r.modules).toBe(9);
+    const after = await one("select (select count(*) from academy_lessons)::int l, (select count(*) from academy_questions)::int q, (select count(*) from academy_lab_challenges)::int c");
+    expect(after).toEqual(before);
+    await as(STU, async () => { await expect(db.query("select admin_academy_import($1)", [{ modules: [] }])).rejects.toThrow(); });
+  });
+});
