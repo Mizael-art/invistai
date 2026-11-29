@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit } from "@/lib/rateLimit";
 import { appBase } from "@/lib/publicUrl";
-import { licensePayload, tokenClient } from "@/services/tradehunter";
+import { licensePayload, tokenClient } from "@/services/radar";
 
 export const dynamic = "force-dynamic";
 const input = z.object({ refresh_token: z.string().min(10).max(4000) });

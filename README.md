@@ -70,8 +70,8 @@ Sessão em cookie HttpOnly (Supabase SSR); rotas privadas protegidas no middlewa
   `insert into billing_private.settings (key,value) values ('secret_sha256', encode(sha256('<BILLING_DB_SECRET>'::bytea),'hex')) on conflict (key) do update set value = excluded.value;`
 - Configuração na Stripe: criar os produtos PRO e MAX com preço mensal recorrente em BRL; criar o endpoint `https://<domínio>/api/billing/webhook` com os eventos `checkout.session.completed`, `customer.subscription.created|updated|deleted`, `invoice.paid`, `invoice.payment_failed`, `charge.refunded`; ativar o Portal do cliente (troca de plano e cancelamento).
 
-## TradeHunter — app de desktop VIP
-App para Windows exclusivo de PRO/MAX: página `/vip/tradehunter`, download por URL assinada do bucket privado `apps`, login e revalidação do app por `/api/tradehunter/session` e `/api/tradehunter/refresh`. Migração 18. Publicação de versões e detalhes em `docs/TRADEHUNTER.md`.
+## TRADEON Radar — app de desktop VIP
+App para Windows exclusivo de PRO/MAX: página `/vip/radar`, download por URL assinada do bucket privado `apps`, login e revalidação do app por `/api/radar/session` e `/api/radar/refresh`. Migração 18. Publicação de versões e detalhes em `docs/TRADEHUNTER.md`.
 
 ## TRADEON AI e motor de análise (ecossistema — Etapa 2)
 - **Motor próprio** (`lib/engine`): indicadores (EMA 20/50/200, RSI, MACD, ADX/DMI, ATR, Bollinger, volatilidade realizada, volume relativo), estrutura (swings, HH/HL/LH/LL, BOS/CHOCH), liquidez (topos/fundos iguais, varridas), zona premium/desconto, suportes/resistências, consolidação multi-timeframe (15m/1h/4h/1d) com evidências a favor/contra/risco, score de qualidade e níveis técnicos de referência; scanner dos pares USDT mais líquidos.

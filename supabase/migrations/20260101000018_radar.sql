@@ -1,19 +1,19 @@
 -- =====================================================================
--- TradeHunter — app de desktop (Windows) exclusivo para assinantes PRO/MAX ("VIP").
+-- TRADEON Radar — app de desktop (Windows) exclusivo para assinantes PRO/MAX ("VIP").
 --  * app_releases: versões publicadas (metadados). Qualquer usuário logado vê as PUBLICADAS
 --    (para mostrar versão/tamanho/SHA-256 na página); só administradores publicam (função abaixo).
 --  * app_downloads: registro de downloads (cada usuário insere/lê só os próprios).
 --  * Arquivo binário no Storage, bucket PRIVADO "apps". Só quem tem plano PRO/MAX consegue gerar
 --    a URL assinada (política de SELECT em storage.objects) — a página e a API repetem a checagem.
---  * Login do app de desktop: feito pela API do site (/api/tradehunter/session), sem service_role.
+--  * Login do app de desktop: feito pela API do site (/api/radar/session), sem service_role.
 -- =====================================================================
 
 create table if not exists public.app_releases (
   id uuid primary key default gen_random_uuid(),
-  app text not null default 'tradehunter' check (app in ('tradehunter')),
+  app text not null default 'radar' check (app in ('radar')),
   version text not null check (version ~ '^[0-9]+\.[0-9]+\.[0-9]+$'),
   platform text not null default 'windows' check (platform in ('windows')),
-  storage_path text not null check (storage_path ~ '^tradehunter/[A-Za-z0-9._\-/]{1,200}$' and storage_path !~ '\.\.'),
+  storage_path text not null check (storage_path ~ '^radar/[A-Za-z0-9._\-/]{1,200}$' and storage_path !~ '\.\.'),
   size_bytes bigint check (size_bytes is null or size_bytes > 0),
   sha256 text check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$'),
   notes text check (char_length(notes) <= 4000),
@@ -50,7 +50,7 @@ language plpgsql volatile security definer set search_path = public as $$
 declare uid uuid := public._require_admin(); rid uuid;
 begin
   insert into public.app_releases (app, version, platform, storage_path, size_bytes, sha256, notes, published, created_by)
-  values ('tradehunter', p_version, 'windows', p_storage_path, p_size, lower(p_sha256), p_notes, p_publish, uid)
+  values ('radar', p_version, 'windows', p_storage_path, p_size, lower(p_sha256), p_notes, p_publish, uid)
   on conflict (app, platform, version) do update set storage_path = excluded.storage_path, size_bytes = excluded.size_bytes,
     sha256 = excluded.sha256, notes = excluded.notes, published = excluded.published
   returning id into rid;

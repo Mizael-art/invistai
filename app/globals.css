@@ -655,7 +655,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .fd-q{margin-top:10px;max-width:280px}
 .fd-kpis{margin-bottom:8px}
 .fd-kpis{grid-template-columns:repeat(auto-fill,minmax(min(46%,180px),1fr))}
-/* TradeHunter (app de desktop VIP) */
+/* TRADEON Radar (app de desktop VIP) */
 .th-feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:14px}
 .th-feat{display:flex;gap:12px;align-items:flex-start}.th-feat p{margin:4px 0 0}
 .th-dl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center;justify-content:space-between;margin-bottom:14px}

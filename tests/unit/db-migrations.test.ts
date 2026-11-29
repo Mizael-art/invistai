@@ -503,31 +503,31 @@ describe("Achador de calls (Postgres real)", () => {
   });
 });
 
-describe("TradeHunter (app de desktop VIP): versões, downloads e bucket privado", () => {
+describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket privado", () => {
   const ADM = "d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1", VIP = "d2d2d2d2-d2d2-4d2d-8d2d-d2d2d2d2d2d2", FREE = "d3d3d3d3-d3d3-4d3d-8d3d-d3d3d3d3d3d3";
   const SHA = "a".repeat(64);
   beforeAll(async () => {
     await db.query("insert into auth.users (id, email) values ($1, 'thadm@t.com'), ($2, 'thvip@t.com'), ($3, 'thfree@t.com')", [ADM, VIP, FREE]);
     await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
     await as(ADM, async () => { await db.query("select public.admin_set_plan($1, 'pro', 30, 'teste')", [VIP]); });
-    await db.query("insert into storage.objects (bucket_id, name) values ('apps', 'tradehunter/TradeHunter-1.0.0-win64.zip')");
+    await db.query("insert into storage.objects (bucket_id, name) values ('apps', 'radar/TRADEON-Radar-1.0.0-win64.zip')");
   });
   it("bucket 'apps' é privado e só PRO/MAX enxergam o arquivo", async () => {
     expect((await db.query("select public from storage.buckets where id = 'apps'")).rows).toEqual([{ public: false }]);
-    await as(VIP, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([{ name: "tradehunter/TradeHunter-1.0.0-win64.zip" }]); });
+    await as(VIP, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([{ name: "radar/TRADEON-Radar-1.0.0-win64.zip" }]); });
     await as(FREE, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([]); });
     await as(null, async () => { expect((await db.query("select name from storage.objects")).rows).toEqual([]); });
   });
   it("só administrador publica; usuário comum não escreve nem vê rascunho", async () => {
     await as(VIP, async () => {
-      expect(await fails(db.query("select public.admin_publish_release('1.0.0', 'tradehunter/x.zip')"))).toBe(true);
-      expect(await fails(db.query("insert into public.app_releases (version, storage_path) values ('9.9.9', 'tradehunter/x.zip')"))).toBe(true);
+      expect(await fails(db.query("select public.admin_publish_release('1.0.0', 'radar/x.zip')"))).toBe(true);
+      expect(await fails(db.query("insert into public.app_releases (version, storage_path) values ('9.9.9', 'radar/x.zip')"))).toBe(true);
     });
     await as(ADM, async () => {
-      await db.query("select public.admin_publish_release('0.9.0', 'tradehunter/old.zip', 10, null, 'rascunho', false)");
-      await db.query("select public.admin_publish_release('1.0.0', 'tradehunter/TradeHunter-1.0.0-win64.zip', 123456, $1, 'primeira versão')", [SHA.toUpperCase()]);
-      expect(await fails(db.query("select public.admin_publish_release('1.0', 'tradehunter/a.zip')"))).toBe(true);           // versão inválida
-      expect(await fails(db.query("select public.admin_publish_release('1.0.1', 'tradehunter/../etc')"))).toBe(true);        // caminho inválido
+      await db.query("select public.admin_publish_release('0.9.0', 'radar/old.zip', 10, null, 'rascunho', false)");
+      await db.query("select public.admin_publish_release('1.0.0', 'radar/TRADEON-Radar-1.0.0-win64.zip', 123456, $1, 'primeira versão')", [SHA.toUpperCase()]);
+      expect(await fails(db.query("select public.admin_publish_release('1.0', 'radar/a.zip')"))).toBe(true);           // versão inválida
+      expect(await fails(db.query("select public.admin_publish_release('1.0.1', 'radar/../etc')"))).toBe(true);        // caminho inválido
       expect(await fails(db.query("select public.admin_publish_release('1.0.2', 'outro/a.zip')"))).toBe(true);
     });
     await as(FREE, async () => { expect((await db.query("select version, sha256 from public.app_releases")).rows).toEqual([{ version: "1.0.0", sha256: SHA }]); });

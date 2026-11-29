@@ -15,8 +15,8 @@ export default async function Vip() {
     <div className="vip-hub">
       <Link href="/calls" className="card vip-item" data-testid="vip-calls"><span className="plan-ic" aria-hidden="true"><Icon name="vip" size={20} /></span><div><b>Calls VIP</b><p className="mt">{tr("vip.calls" as never)}</p></div>
         <span className={`bd ${can(plan, "calls") ? "" : "v"}`}>{can(plan, "calls") ? tr("vip.available" as never) : "PRO · MAX"}</span></Link>
-      <Link href="/vip/tradehunter" className="card vip-item" data-testid="vip-tradehunter"><span className="plan-ic" aria-hidden="true"><Icon name="radar" size={20} /></span><div><b>TradeHunter</b><p className="mt">{tr("vip.tradehunter" as never)}</p></div>
-        <span className={`bd ${can(plan, "tradehunter") ? "" : "v"}`}>{can(plan, "tradehunter") ? tr("vip.available" as never) : "PRO · MAX"}</span></Link>
+      <Link href="/vip/radar" className="card vip-item" data-testid="vip-radar"><span className="plan-ic" aria-hidden="true"><Icon name="radar" size={20} /></span><div><b>TRADEON Radar</b><p className="mt">{tr("vip.radar" as never)}</p></div>
+        <span className={`bd ${can(plan, "radar") ? "" : "v"}`}>{can(plan, "radar") ? tr("vip.available" as never) : "PRO · MAX"}</span></Link>
       <div className="card vip-item" data-testid="vip-portfolios" aria-disabled="true"><span className="plan-ic" aria-hidden="true"><Icon name="market" size={20} /></span><div><b>{tr("vip.portfolios" as never)}</b><p className="mt">{tr("vip.portfoliosText" as never)}</p></div><span className="bd v">{tr("soon.title")}</span></div>
       <div className="card vip-item" data-testid="vip-bots" aria-disabled="true"><span className="plan-ic" aria-hidden="true"><Icon name="refresh" size={20} /></span><div><b>Trading Bots</b><p className="mt">{tr("vip.botsText" as never)}</p></div><span className="bd v">{tr("soon.title")}</span></div>
     </div>

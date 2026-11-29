@@ -3,11 +3,11 @@ import { loginInput } from "@/schemas/auth";
 import { rateLimit } from "@/lib/rateLimit";
 import { mapAuthError } from "@/lib/authErrors";
 import { appBase } from "@/lib/publicUrl";
-import { licensePayload, tokenClient } from "@/services/tradehunter";
+import { licensePayload, tokenClient } from "@/services/radar";
 
 export const dynamic = "force-dynamic";
 
-/** Login do app de desktop TradeHunter (e-mail + senha da conta TRADEON). Não grava cookies: devolve os tokens
+/** Login do app de desktop TRADEON Radar (e-mail + senha da conta TRADEON). Não grava cookies: devolve os tokens
  *  ao app, junto com o plano efetivo calculado no banco. Nunca registra e-mail/senha. */
 export async function POST(req: Request) {
   let body: unknown;
