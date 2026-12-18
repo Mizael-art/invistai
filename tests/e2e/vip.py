@@ -18,9 +18,9 @@ try:
         check("hub não expõe nenhuma call/nível", not re.search(LEVELS, pg.inner_text("main")))
         check("módulos em desenvolvimento não são links", pg.locator("[data-testid=vip-portfolios] a, a[data-testid=vip-portfolios], a[data-testid=vip-bots]").count() == 0)
         pg.get_by_test_id("vip-calls").click(); pg.wait_for_url(re.compile("/login\\?next=%2Fcalls")); check("Calls VIP exige login (visitante → /login)", True)
-        pg.goto(B + "/"); pg.wait_for_selector(".vipc"); card = pg.locator(".vipc")
+        pg.goto(B + "/"); pg.wait_for_selector("[data-testid=gold-card]"); card = pg.get_by_test_id("gold-card")
         check("Início: cartão VIP descreve as Calls VIP sem números", "Calls VIP" in card.inner_text() and not re.search(r"R\$|\d+\s*%", card.inner_text()))
-        card.get_by_role("link").click(); pg.wait_for_url("**/vip"); check("Início → cartão VIP abre o hub", pg.inner_text("h1") == "VIP")
+        card.click(); pg.wait_for_url("**/vip"); check("Início → cartão VIP abre o hub", pg.inner_text("h1") == "VIP")
         for path in ["/vip/checkout", "/vip/planos", "/vip/sinais", "/api/checkout", "/api/signals"]:
             r = pg.request.get(B + path); check(f"rota inexistente {path} -> 404", r.status == 404)
         ctx.add_cookies([{"name": "iv_theme", "value": "light", "url": B}, {"name": "iv_lang", "value": "en", "url": B}]); pg.goto(B + "/vip"); pg.wait_for_selector("h1")

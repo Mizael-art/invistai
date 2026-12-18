@@ -12,7 +12,7 @@ try:
         b = p.chromium.launch(); errs = []
         # manifesto e ícones
         man = json.loads(urllib.request.urlopen(B + "/manifest.webmanifest").read())
-        check("manifesto: nome, tela cheia e cores do app", man["name"] == "TRADEON" and man["display"] == "standalone" and man["start_url"] == "/" and man["background_color"] == "#080D0B")
+        check("manifesto: nome, tela cheia e cores do app", man["name"] == "TRADEON" and man["display"] == "standalone" and man["start_url"] == "/" and man["background_color"] == "#F7F6F3")
         check("manifesto: ícones 192/512 e maskable", {i["sizes"] for i in man["icons"]} == {"192x192", "512x512"} and any(i.get("purpose") == "maskable" for i in man["icons"]))
         for path in ["/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-512.png", "/apple-icon.png"]:
             r = urllib.request.urlopen(B + path); check(f"ícone servido: {path}", r.status == 200 and r.headers["content-type"] == "image/png")
