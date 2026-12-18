@@ -16,7 +16,7 @@ export async function CertificateView({ name, course, hours, issuedAt, completed
       <div className="ac-cert-facts"><div><span>Carga horária concluída</span><b>{hours.toLocaleString("pt-BR")} h</b></div><div><span>Conclusão</span><b>{d(completedAt)}</b></div><div><span>Emissão</span><b>{d(issuedAt)}</b></div></div>
       <div className="ac-cert-foot">
         <div className="ac-cert-sign"><span className="ac-cert-line" /><b>TRADEON</b><small>Assinatura institucional</small></div>
-        <div className="ac-cert-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#9BFF62" strokeWidth="3" /><circle cx="50" cy="50" r="38" fill="none" stroke="#080D0B" strokeWidth="1" strokeDasharray="2 3" /><path d="M33 51l11 11 23-25" fill="none" stroke="#080D0B" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg><small>Concluído</small></div>
+        <div className="ac-cert-seal" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#E39A2D" strokeWidth="3" /><circle cx="50" cy="50" r="38" fill="none" stroke="#080D0B" strokeWidth="1" strokeDasharray="2 3" /><path d="M33 51l11 11 23-25" fill="none" stroke="#080D0B" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" /></svg><small>Concluído</small></div>
         <div className="ac-cert-qr"><span dangerouslySetInnerHTML={{ __html: qr }} /><small>Código de validação<br /><b>{code}</b></small></div>
       </div>
       <p className="ac-cert-motto">TRADEON ACADEMY · Learn. Practice. Evolve.</p>

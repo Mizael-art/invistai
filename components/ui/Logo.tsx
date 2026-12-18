@@ -2,9 +2,9 @@
  *  `mark` = só o símbolo. O símbolo é sempre lime (contraste ok nos dois temas). */
 export function LogoMark({ size = 26 }: { size?: number }) {
   return (<svg width={size * 1.1} height={size} viewBox="0 0 30 27" aria-hidden="true">
-    <path d="M3.2 26h5.6l2.6-9H5.8z" fill="#5FD83A" />
-    <path d="M11.2 26h5.6l4-14h-5.6z" fill="#7FEA4C" />
-    <path d="M19.2 26h5.6L30 7.5h-5.6z" fill="#9BFF62" />
+    <path d="M3.2 26h5.6l2.6-9H5.8z" fill="#C97D12" />
+    <path d="M11.2 26h5.6l4-14h-5.6z" fill="#E08C1E" />
+    <path d="M19.2 26h5.6L30 7.5h-5.6z" fill="#F5B04F" />
   </svg>);
 }
 export function Logo({ mark = false }: { mark?: boolean }) {

@@ -12,7 +12,7 @@ export interface ChartProps {
   revealFrom?: number; range?: [number, number]; title?: string; badge?: string; decimals?: number; id?: string;
 }
 
-const TONE: Record<Tone, string> = { g: "var(--g-tx)", r: "var(--rd)", w: "var(--mt)", m: "var(--pu)", a: "var(--am)" };
+const TONE: Record<Tone, string> = { g: "var(--pos)", r: "var(--rd)", w: "var(--mt)", m: "var(--pu)", a: "var(--am)" };
 const EMA_C = ["#7CC4FF", "#FFC266", "#C9B8FF", "#FF8FA3"];
 
 export function fmt(v: number, d?: number) {
@@ -132,7 +132,7 @@ export function CandleChart(p: ChartProps) {
     const py = (v: number, a: number, b: number) => L.paneTop + (b - v) / (b - a || 1) * L.paneH; const els: React.ReactNode[] = [];
     if (p.pane === "volume") {
       const mv = Math.max(...c.map((k) => k.v)); const avg = c.map((_, i) => (i < 19 ? null : c.slice(i - 19, i + 1).reduce((s, k) => s + k.v, 0) / 20));
-      c.forEach((k, i) => els.push(<rect key={`v${i}`} x={L.x(i) - L.cw * 0.35} y={py(k.v, 0, mv)} width={L.cw * 0.7} height={L.paneTop + L.paneH - py(k.v, 0, mv)} fill={k.c >= k.o ? "var(--g-tx)" : "var(--rd)"} opacity={0.45} />));
+      c.forEach((k, i) => els.push(<rect key={`v${i}`} x={L.x(i) - L.cw * 0.35} y={py(k.v, 0, mv)} width={L.cw * 0.7} height={L.paneTop + L.paneH - py(k.v, 0, mv)} fill={k.c >= k.o ? "var(--pos)" : "var(--rd)"} opacity={0.45} />));
       els.push(<polyline key="va" fill="none" stroke="var(--am)" strokeWidth={1.2} points={avg.map((v, i) => (v === null ? "" : `${L.x(i)},${py(v, 0, mv)}`)).filter(Boolean).join(" ")} />);
       els.push(<text key="vt" x={L.padL + 2} y={L.paneTop - 4} fontSize={10.5} fill="var(--mt)">Volume · média 20</text>);
     } else if (p.pane === "rsi") {
@@ -148,7 +148,7 @@ export function CandleChart(p: ChartProps) {
     } else {
       const m = macd(closes); const vals = m.flatMap((x) => (x ? [x.macd, x.signal, x.hist] : [])); const a = Math.min(...vals, 0), b = Math.max(...vals, 0);
       els.push(<line key="z" x1={L.padL} x2={xEnd} y1={py(0, a, b)} y2={py(0, a, b)} stroke="var(--bd2)" />);
-      m.forEach((x, i) => x && els.push(<rect key={`h${i}`} x={L.x(i) - L.cw * 0.3} y={Math.min(py(x.hist, a, b), py(0, a, b))} width={L.cw * 0.6} height={Math.abs(py(x.hist, a, b) - py(0, a, b))} fill={x.hist >= 0 ? "var(--g-tx)" : "var(--rd)"} opacity={0.45} />));
+      m.forEach((x, i) => x && els.push(<rect key={`h${i}`} x={L.x(i) - L.cw * 0.3} y={Math.min(py(x.hist, a, b), py(0, a, b))} width={L.cw * 0.6} height={Math.abs(py(x.hist, a, b) - py(0, a, b))} fill={x.hist >= 0 ? "var(--pos)" : "var(--rd)"} opacity={0.45} />));
       els.push(<polyline key="ml" fill="none" stroke="#7CC4FF" strokeWidth={1.4} points={m.map((x, i) => (x ? `${L.x(i)},${py(x.macd, a, b)}` : "")).filter(Boolean).join(" ")} />);
       els.push(<polyline key="sl" fill="none" stroke="var(--am)" strokeWidth={1.2} points={m.map((x, i) => (x ? `${L.x(i)},${py(x.signal, a, b)}` : "")).filter(Boolean).join(" ")} />);
       els.push(<text key="mt" x={L.padL + 2} y={L.paneTop - 4} fontSize={10.5} fill="var(--mt)">MACD 12 26 9 · linha, sinal e histograma</text>);
@@ -159,7 +159,7 @@ export function CandleChart(p: ChartProps) {
   if (p.crosses) {
     const a = ema(closes, p.crosses[0]), b = ema(closes, p.crosses[1]);
     for (let i = 1; i < n; i++) { const pa = a[i - 1], pb = b[i - 1], ca = a[i], cb = b[i]; if (pa == null || pb == null || ca == null || cb == null) continue;
-      if ((pa - pb) * (ca - cb) < 0) crossNodes.push(<g key={`x${i}`}><circle cx={L.x(i)} cy={y(ca)} r={5} fill="none" stroke={ca > cb ? "var(--g-tx)" : "var(--rd)"} strokeWidth={1.6} /></g>); }
+      if ((pa - pb) * (ca - cb) < 0) crossNodes.push(<g key={`x${i}`}><circle cx={L.x(i)} cy={y(ca)} r={5} fill="none" stroke={ca > cb ? "var(--pos)" : "var(--rd)"} strokeWidth={1.6} /></g>); }
   }
   const userNodes = (p.marks ?? []).map((m, i) => {
     const t = TONE[m.tone ?? "m"];
@@ -176,7 +176,7 @@ export function CandleChart(p: ChartProps) {
       {p.revealFrom !== undefined && p.revealFrom < n && <rect x={L.x(p.revealFrom) - L.cw / 2} y={L.padT - 8} width={xEnd - (L.x(p.revealFrom) - L.cw / 2)} height={L.mainH + 16} fill="var(--pu)" opacity={0.06} />}
       {bb && <g><polyline fill="none" stroke="#7CC4FF" strokeOpacity={0.7} points={bb.map((b, i) => (b ? `${L.x(i)},${y(b.up)}` : "")).filter(Boolean).join(" ")} /><polyline fill="none" stroke="#7CC4FF" strokeOpacity={0.7} points={bb.map((b, i) => (b ? `${L.x(i)},${y(b.dn)}` : "")).filter(Boolean).join(" ")} /><polyline fill="none" stroke="var(--am)" strokeOpacity={0.7} strokeDasharray="3 3" points={bb.map((b, i) => (b ? `${L.x(i)},${y(b.mid)}` : "")).filter(Boolean).join(" ")} /></g>}
       {(p.ann ?? []).length > 0 && <g>{nodes.filter((nd) => (nd as { type?: string })?.type === "rect")}</g>}
-      {c.map((k, i) => { const up = k.c >= k.o; const col = up ? "var(--g-tx)" : "var(--rd)"; const top = y(Math.max(k.o, k.c)); const bh = Math.max(Math.abs(y(k.o) - y(k.c)), 1);
+      {c.map((k, i) => { const up = k.c >= k.o; const col = up ? "var(--pos)" : "var(--rd)"; const top = y(Math.max(k.o, k.c)); const bh = Math.max(Math.abs(y(k.o) - y(k.c)), 1);
         return <g key={i}><line x1={L.x(i)} x2={L.x(i)} y1={y(k.h)} y2={y(k.l)} stroke={col} strokeWidth={1} /><rect x={L.x(i) - L.cw * 0.34} y={top} width={L.cw * 0.68} height={bh} fill={col} rx={1} /></g>; })}
       {emas.map((e, j) => <polyline key={`e${j}`} fill="none" stroke={EMA_C[j % EMA_C.length]} strokeWidth={1.5} points={e.map((v, i) => (v === null ? "" : `${L.x(i)},${y(v)}`)).filter(Boolean).join(" ")} />)}
       {vw && <polyline fill="none" stroke="var(--am)" strokeWidth={1.8} points={vw.map((v, i) => `${L.x(i)},${y(v)}`).join(" ")} />}

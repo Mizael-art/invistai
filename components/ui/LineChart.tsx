@@ -7,7 +7,7 @@ export function LineChart({ values, label, height = 240, labels }: { values: num
   const min = Math.min(...v), max = Math.max(...v), W = 600, H = height, pad = 10, span = max - min || 1;
   const x = (i: number) => (i / (v.length - 1)) * W, y = (n: number) => H - pad - ((n - min) / span) * (H - pad * 2);
   const pts = v.map((n, i) => `${x(i).toFixed(1)},${y(n).toFixed(1)}`).join(" ");
-  const up = v[v.length - 1] >= v[0], col = up ? "var(--g-tx)" : "var(--rd)", id = `lc${up ? "u" : "d"}`;
+  const up = v[v.length - 1] >= v[0], col = up ? "var(--pos)" : "var(--rd)", id = `lc${up ? "u" : "d"}`;
   const lx = x(v.length - 1), ly = y(v[v.length - 1]);
   return (<div>
     <div className="chart-wrap">
@@ -28,5 +28,5 @@ export function Spark({ values, up }: { values: number[]; up: boolean }) {
   const step = Math.max(1, Math.floor(values.length / 30)), v = values.filter((_, i) => i % step === 0);
   const min = Math.min(...v), max = Math.max(...v), span = max - min || 1;
   const pts = v.map((n, i) => `${((i / (v.length - 1)) * 100).toFixed(1)},${(30 - ((n - min) / span) * 26 - 2).toFixed(1)}`).join(" ");
-  return (<svg viewBox="0 0 100 30" width="100%" height="30" aria-hidden="true" preserveAspectRatio="none"><polyline fill="none" stroke={up ? "var(--g-tx)" : "var(--rd)"} strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" points={pts} /></svg>);
+  return (<svg viewBox="0 0 100 30" width="100%" height="30" aria-hidden="true" preserveAspectRatio="none"><polyline fill="none" stroke={up ? "var(--pos)" : "var(--rd)"} strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" points={pts} /></svg>);
 }

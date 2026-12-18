@@ -18,7 +18,7 @@ function Src({ b, l, lang }: { b: { source: string; asOf: string }; l: L; lang: 
 function Score({ v }: { v: number }) {
   const r = 18, c = 2 * Math.PI * r;
   return (<span className="ai-score" aria-label={`Score ${v}/100`}><svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r={r} fill="none" stroke="var(--bd2)" strokeWidth="4" />
-    <circle cx="23" cy="23" r={r} fill="none" stroke={v >= 65 ? "var(--g-tx)" : v >= 45 ? "var(--am)" : "var(--rd)"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 23 23)" /></svg><b>{v}</b></span>);
+    <circle cx="23" cy="23" r={r} fill="none" stroke={v >= 65 ? "var(--pos)" : v >= 45 ? "var(--am)" : "var(--rd)"} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 23 23)" /></svg><b>{v}</b></span>);
 }
 
 export function Blocks({ blocks, l, lang }: { blocks: Block[]; l: L; lang: Lang }) {

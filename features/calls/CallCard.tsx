@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { clock, type Lang } from "@/lib/format";
+import { Coin } from "@/components/ui/Coin";
 import { movePct, targets, type VipCall } from "@/lib/calls";
 
 type L = Record<string, string>;
@@ -21,14 +22,15 @@ export function StatusPill({ c, l, lang }: { c: VipCall; l: L; lang: Lang }) {
 export function CallCard({ c, l, lang, href }: { c: VipCall; l: L; lang: Lang; href?: string }) {
   const tps = targets(c);
   const body = (<>
-    <div className="row sp cv-top"><div className="row" style={{ gap: 10 }}><span className={`cv-dir ${c.direction}`}>{c.direction.toUpperCase()}</span><b className="cv-sym">{c.symbol}</b></div>
-      <span className="src">{clock(c.published_at ?? c.created_at, lang)}</span></div>
+    <div className="row sp cv-top"><div className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Coin symbol={c.symbol.replace(/(USDT|USDC|USD|BRL)$/i, "").replace(/[^A-Z0-9]/gi, "").toUpperCase()} />
+      <div className="cv-id"><b className="cv-sym">{c.symbol}</b><span className="row" style={{ gap: 6 }}><span className={`cv-dir ${c.direction}`}>{c.direction.toUpperCase()}</span><span className="cv-mk">{l[`cv.m.${c.market}`]}</span></span></div></div>
+      <div className="cv-tr"><span className="cv-arr" aria-hidden="true">↗</span>{c.leverage ? <span className="cv-lev num">{lv(c.leverage, lang)}x</span> : null}</div></div>
     <div className="cv-grid">
       <div className="cv-k"><span>{l["cv.entry"]}</span><b className="num">{lv(c.entry, lang)}</b></div>
       <div className="cv-k stop"><span>Stop</span><b className="num">{lv(c.stop, lang)}</b><small>{sgn(movePct(c, c.stop), lang)}</small></div>
       {tps.map((t, i) => <div key={i} className={`cv-k tp ${c.targets_hit > i ? "hit" : ""}`}><span>TP{i + 1}{c.targets_hit > i ? " ✓" : ""}</span><b className="num">{lv(t, lang)}</b><small>{sgn(movePct(c, t), lang)}</small></div>)}
     </div>
-    <div className="row sp cv-foot">{c.leverage ? <span className="chip sm">{l["cv.lev"]} <b>{lv(c.leverage, lang)}x</b></span> : <span className="src">{l[`cv.m.${c.market}`]}</span>}<StatusPill c={c} l={l} lang={lang} /></div>
+    <div className="row sp cv-foot"><span className="src">{clock(c.published_at ?? c.created_at, lang)}</span><StatusPill c={c} l={l} lang={lang} /></div>
   </>);
   return href ? <Link href={href} className="card cv-card" data-testid="cv-card" data-status={c.status}>{body}</Link> : <section className="card cv-card" data-testid="cv-card" data-status={c.status}>{body}</section>;
 }
