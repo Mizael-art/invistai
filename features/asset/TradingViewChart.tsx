@@ -7,7 +7,10 @@ const PREF = "iv_chart";   // tempo/tipo/indicadores lembrados neste navegador (
 
 /** Gráfico do ativo (widget oficial do TradingView) com barra de tempos no estilo de corretora:
  *  15m · 1h · 4h · 1D visíveis, "Mais" com 1m/5m/30m/2h/1S/1M, velas ou linha e EMAs 7/14/28 + volume. */
-export function TradingViewChart({ symbol, theme, lang, labels }: { symbol: string; theme: "dark" | "light"; lang: "pt" | "en"; labels: L }) {
+export function TradingViewChart({ symbol, theme: theme0, lang, labels }: { symbol: string; theme: "dark" | "light"; lang: "pt" | "en"; labels: L }) {
+  // Acompanha a troca de tema sem recarregar a página (o widget é recriado com o tema novo).
+  const [theme, setTheme] = useState<"dark" | "light">(theme0);
+  useEffect(() => { const d = document.documentElement; const sync = () => setTheme(d.dataset.theme === "light" ? "light" : "dark"); sync(); const mo = new MutationObserver(sync); mo.observe(d, { attributes: true, attributeFilter: ["data-theme"] }); return () => mo.disconnect(); }, []);
   const host = useRef<HTMLDivElement>(null); const moreBtn = useRef<HTMLButtonElement>(null);
   const [interval, setIntervalKey] = useState<IntervalKey>(DEFAULT_INTERVAL);
   const [style, setStyle] = useState<ChartStyle>("candles");

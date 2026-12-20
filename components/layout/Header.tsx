@@ -6,8 +6,9 @@ import { Logo } from "@/components/ui/Logo";
 import { LogoutButton } from "@/features/auth/LogoutButton";
 import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { badgeText } from "@/lib/notifications";
+import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/lib/theme";
 
-/** Tema/idioma vêm de cookies lidos no servidor; recarregar garante estado consistente (inclusive o tema do widget TradingView). */
+/** Idioma vem de cookie lido no servidor (recarrega ao trocar). Tema troca na hora: Escuro → Claro → Sistema. */
 const getCookie = (k: string) => document.cookie.split("; ").find((c) => c.startsWith(k + "="))?.split("=")[1];
 const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
 
@@ -24,7 +25,11 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
     return () => { document.removeEventListener("keydown", close); document.removeEventListener("mousedown", close); };
   }, [menu]);
   const saveToAccount = async (body: object) => { if (!user) return; try { await fetch("/api/preferences/app", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { /* o cookie local já vale */ } };
-  const toggleTheme = async () => { const cur = document.documentElement.dataset.theme === "light" ? "light" : "dark"; const n = cur === "dark" ? "light" : "dark"; setCookie("iv_theme", n); document.documentElement.dataset.theme = n; await saveToAccount({ theme: n }); window.location.reload(); };
+  const [tp, setTp] = useState<ThemePref>("dark");
+  useEffect(() => { setTp(readThemePref()); const h = (e: Event) => setTp((e as CustomEvent<ThemePref>).detail); window.addEventListener("iv:theme", h); return () => window.removeEventListener("iv:theme", h); }, []);
+  const tpLabel = (p: ThemePref) => (p === "light" ? labels["pf.light"] ?? "Claro" : p === "system" ? labels["pf.system"] ?? "Sistema" : labels["pf.dark"] ?? "Escuro");
+  const toggleTheme = async () => { const n = nextThemePref(readThemePref()); applyThemePref(n); setTp(n); if (n !== "system") await saveToAccount({ theme: n }); };
+  const themeIc = (sz: number) => <span className="th-ic" aria-hidden="true"><span className="i-moon"><Icon name="moon" size={sz} /></span><span className="i-sun"><Icon name="sun" size={sz} /></span><span className="i-sys"><Icon name="monitor" size={sz} /></span></span>;
   const toggleLang = async () => { const cur = getCookie("iv_lang") === "en" ? "en" : getCookie("iv_lang") === "pt" ? "pt" : lang; const n = cur === "pt" ? "en" : "pt"; setCookie("iv_lang", n); await saveToAccount({ lang: n }); window.location.reload(); };
   return (
     <header>
@@ -33,7 +38,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
       <span style={{ flex: 1 }} />
       {!user && <>
       <button className="ic hdr-pref" onClick={toggleLang} aria-label={labels["hdr.lang"]} title={labels["hdr.lang"]} style={{ fontWeight: 600, fontSize: 12.5, gap: 6, display: "inline-flex", alignItems: "center" }}><span className="hide-m" style={{ display: "inline-flex" }}><Icon name="globe" size={17} /></span>{lang.toUpperCase()}</button>
-      <button className="ic hdr-pref" onClick={toggleTheme} aria-label={labels["hdr.theme"]} title={labels["hdr.theme"]}><Icon name={theme === "light" ? "moon" : "sun"} size={17} /></button></>}
+      <button className="ic hdr-pref" onClick={toggleTheme} aria-label={`${labels["hdr.theme"]}: ${tpLabel(tp)}`} title={`${labels["hdr.themeLabel"]}: ${tpLabel(tp)}`} data-testid="theme-toggle">{themeIc(17)}</button></>}
       <Link href="/notificacoes" className="ic" data-testid="bell" aria-label={unread ? labels["hdr.bellUnread"].replace("{n}", String(unread)) : labels["hdr.bell"]} style={{ display: "grid", placeItems: "center", position: "relative" }}><Icon name="bell" size={18} />{unread ? <span className="bgd" data-testid="bell-count" aria-hidden="true">{badgeText(unread)}</span> : null}</Link>
       {user
         ? <span className="um">
@@ -49,7 +54,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
               <Link role="menuitem" href="/suporte" onClick={() => setMenu(false)}><Icon name="help" size={18} />{labels["sp.link"]}</Link>
               <hr />
               <button type="button" role="menuitem" aria-label={labels["hdr.lang"]} onClick={toggleLang}><Icon name="globe" size={18} />{labels["hdr.langLabel"]}<span className="val">{lang === "pt" ? "Português" : "English"}</span></button>
-              <button type="button" role="menuitem" aria-label={labels["hdr.theme"]} onClick={toggleTheme}><Icon name={theme === "light" ? "moon" : "sun"} size={18} />{labels["hdr.themeLabel"]}<span className="val">{theme === "light" ? labels["pf.light"] ?? "Claro" : labels["pf.dark"] ?? "Escuro"}</span></button>
+              <button type="button" role="menuitem" aria-label={labels["hdr.theme"]} onClick={toggleTheme}>{themeIc(18)}{labels["hdr.themeLabel"]}<span className="val">{tpLabel(tp)}</span></button>
               <hr />
               <LogoutButton asMenuItem label={labels["hdr.logout"]} icon={<Icon name="logout" size={18} />} />
             </div>}

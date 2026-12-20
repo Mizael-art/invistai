@@ -66,7 +66,9 @@ try:
         c3 = b.new_context(viewport={"width": 1440, "height": 900}); c3.add_cookies([{"name": "iv_theme", "value": "light", "url": B}]); p3 = c3.new_page(); login(p3, fresh())
         check("usuário sem preferência salva: o login NÃO sobrescreve a escolha local", p3.evaluate("document.documentElement.dataset.theme") == "light")
         # alternar pelo cabeçalho também salva na conta
-        n0 = len(stats()["profileWrites"]); p2.get_by_test_id("user-menu").click(); p2.get_by_role("menuitem", name="Toggle theme").click(); p2.wait_for_function("document.documentElement.dataset.theme==='dark'", timeout=10000)
+        p2.get_by_test_id("user-menu").click(); p2.get_by_role("menuitem", name="Toggle theme").click(); p2.wait_for_function("document.documentElement.dataset.themePref==='system'", timeout=10000)
+        check("cabeçalho: Claro → Sistema (fica só neste navegador)", p2.evaluate("document.cookie").find("iv_theme=system") >= 0)
+        n0 = len(stats()["profileWrites"]); p2.get_by_role("menuitem", name="Toggle theme").click(); p2.wait_for_function("document.documentElement.dataset.theme==='dark'", timeout=10000)
         for _ in range(50):
             if len(stats()["profileWrites"]) > n0: break
             time.sleep(0.1)

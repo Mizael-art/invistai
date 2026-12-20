@@ -21,15 +21,25 @@ export interface AcCertificate { id: string; code: string; full_name: string; co
 const MOD_COLS = "id,slug,position,code,title,subtitle,description,objectives,level,est_minutes,completion_rule,pass_pct,exam_size,required,status";
 const LES_LITE = "id,module_id,slug,position,title,level,est_minutes,required,status,lab_tags";
 
-export const getCatalog = cache(async (): Promise<{ modules: AcModule[]; lessons: AcLessonLite[] } | null> => {
+async function loadCatalog(): Promise<{ modules: AcModule[]; lessons: AcLessonLite[] } | null> {
   const sb = await getSupabase(); if (!sb) return null;
   const [m, l] = await Promise.all([
     sb.from("academy_modules").select(MOD_COLS).eq("status", "published").order("position"),
     sb.from("academy_lessons").select(LES_LITE).eq("status", "published").order("position"),
   ]);
   if (m.error || l.error) return null;
+  if ((m.data ?? []).length === 0 && Date.now() - bootAt > 600_000) {
+    // Banco sem conteúdo: carrega o pacote oficial uma vez (o banco só aceita o pacote oficial e só com a Academy vazia).
+    bootAt = Date.now();
+    const seed = (await import("@/lib/academy/seed-data.json")).default;
+    const b = await sb.rpc("academy_bootstrap", { p: seed });
+    if (b.error) console.error("academy bootstrap", b.error.code, b.error.message?.slice(0, 200));
+    else if ((b.data as { ok?: boolean } | null)?.ok) return loadCatalog();
+  }
   return { modules: (m.data ?? []) as AcModule[], lessons: (l.data ?? []) as AcLessonLite[] };
-});
+}
+let bootAt = 0;
+export const getCatalog = cache(loadCatalog);
 
 export async function getLesson(slug: string): Promise<{ lesson: AcLesson; resources: AcResource[] } | null> {
   if (!/^[a-z0-9-]{2,70}$/.test(slug)) return null;

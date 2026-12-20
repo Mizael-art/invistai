@@ -52,8 +52,7 @@ try:
         pg.goto("http://127.0.0.1:3101/"); pg.wait_for_selector(".lrow")
         # tema e idioma
         pg.get_by_role("button", name="Alternar tema").click(); pg.wait_for_timeout(800)
-        check("A: tema escuro aplicado (o claro é o padrão)", pg.evaluate("document.documentElement.dataset.theme") == "dark")
-        pg.get_by_role("button", name="Alternar tema").click(); pg.wait_for_timeout(800); check("A: volta ao tema claro", pg.evaluate("document.documentElement.dataset.theme") == "light")
+        check("A: tema claro aplicado (o escuro é o padrão)", pg.evaluate("document.documentElement.dataset.theme") == "light")
         pg.get_by_role("button", name="Alternar idioma").click(); pg.wait_for_function("document.documentElement.lang==='en' && document.querySelector('main').innerText.includes('Hello! Welcome')", timeout=10000)
         check("A: idioma EN aplicado", "Hello! Welcome" in pg.inner_text("main") and pg.evaluate("document.documentElement.lang") == "en")
         check("A: sem erros de JS", not errs, "; ".join(errs)[:200])

@@ -6,6 +6,7 @@ import { Icon } from "@/components/ui/Icon";
 import { MainChart, Featured, NewsBlock, Fallback, Suspense } from "@/features/home/blocks";
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { GoldCard } from "@/features/home/GoldCard";
+import { RecentCalls } from "@/features/home/RecentCalls";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams; const confirmed = sp.email_confirmed === "1";
@@ -21,15 +22,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <div>
           <span className="kicker">{pt ? "Seu painel" : "Your dashboard"}</span>
           <h1>{first ? tr("home.hello", { name: first }) : tr("home.helloGuest")}</h1>
-          <p className="mt" style={{ margin: "6px 0 0" }}>{tr("home.sub")}</p>
-          <div className="row" style={{ marginTop: 10, gap: 8 }}><span className="src">Dados: CoinGecko</span><span className="okp"><i aria-hidden="true" />{pt ? "Mercado ao vivo" : "Live market"}</span></div>
+          <p className="mt" style={{ margin: "4px 0 0" }}>{tr("home.sub")}</p>
+          <div className="row" style={{ marginTop: 10, gap: 8 }}><span className="okp"><i aria-hidden="true" />{pt ? "Dados de mercado: CoinGecko" : "Market data: CoinGecko"}</span></div>
         </div>
         <RefreshButton labels={{ idle: d["home.refresh"], busy: d["home.refreshing"], fail: d["home.refreshFail"], wait: d["home.refreshWait"] }} />
       </div>
       <div className="home-top">
         <section className="card hero-card" aria-label={tr("home.summary")}><Suspense fallback={Fallback.Chart}><MainChart /></Suspense></section>
         <div className="home-side">
-          <nav className="acts" aria-label={tr("home.shortcuts")}>
+          <nav className="acts card" aria-label={tr("home.shortcuts")}>
             {acts.slice(0, 4).map(([ic, href, k], i) => (
               <Link key={href} href={href} className={i === 0 ? "pri" : ""}><i><Icon name={ic} size={20} /></i><span>{tr(k)}</span></Link>))}
           </nav>
@@ -38,7 +39,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="hg">
         <div className="card"><div className="row sp"><h2>{tr("home.today")}</h2><Link href="/mercado" className="lnk">{tr("home.seeMarket")} →</Link></div><Suspense fallback={Fallback.List}><Featured /></Suspense></div>
-        <div className="card"><div className="row sp"><h2>{tr("home.news")}</h2><Link href="/noticias" className="lnk">{tr("home.seeAll")} →</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></div>
+        <div className="card"><div className="row sp"><h2>{tr("home.calls")}</h2><Link href="/achador" className="lnk">{tr("home.callsAll")} →</Link></div><Suspense fallback={Fallback.List}><RecentCalls /></Suspense></div>
+        <div className="card span"><div className="row sp"><h2>{tr("home.news")}</h2><Link href="/noticias" className="lnk">{tr("home.seeAll")} →</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></div>
       </div>
       <p className="src">{tr("demoNone")}</p>
     </>

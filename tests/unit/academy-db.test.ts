@@ -124,3 +124,26 @@ describe("importação pelo painel", () => {
     await as(STU, async () => { await expect(db.query("select admin_academy_import($1)", [{ modules: [] }])).rejects.toThrow(); });
   });
 });
+
+describe("bootstrap automático (Academy vazia)", () => {
+  it("o hash gravado na migração 22 é o do pacote oficial atual", async () => {
+    const seed = readFileSync(join("lib", "academy", "seed-data.json"), "utf8");
+    const r = await one("select md5(($1::jsonb)::text) = (select v from academy_meta where k = 'seed_md5') ok", [seed]);
+    expect(r.ok).toBe(true);
+  });
+  it("recusa com conteúdo existente e recusa pacote diferente do oficial", async () => {
+    const seed = JSON.parse(readFileSync(join("lib", "academy", "seed-data.json"), "utf8"));
+    await as(null, async () => { expect(((await one("select academy_bootstrap($1) r", [seed])).r as { error: string }).error).toBe("not_empty"); });
+    await db.exec("delete from academy_lab_challenges; delete from academy_questions; delete from academy_modules;");
+    await as(null, async () => { expect(((await one("select academy_bootstrap($1) r", [{ modules: [] }])).r as { error: string }).error).toBe("invalid_payload"); });
+    expect((await one("select count(*)::int n from academy_modules")).n).toBe(0);
+  });
+  it("com a Academy vazia, qualquer visitante carrega o pacote oficial uma vez", async () => {
+    const seed = JSON.parse(readFileSync(join("lib", "academy", "seed-data.json"), "utf8"));
+    const r = await as(null, async () => (await one("select academy_bootstrap($1) r", [seed])).r as Record<string, unknown>);
+    expect(r.ok).toBe(true); expect(r.modules).toBe(9);
+    expect((await one("select count(*)::int n from academy_lessons where status = 'published'")).n).toBeGreaterThan(150);
+    await as(null, async () => { expect(((await one("select academy_bootstrap($1) r", [seed])).r as { error: string }).error).toBe("not_empty"); });
+  });
+});
+

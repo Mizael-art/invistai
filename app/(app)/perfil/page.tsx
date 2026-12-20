@@ -20,7 +20,7 @@ export const metadata: Metadata = { title: "Perfil — TRADEON" };
 export default async function Perfil() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=%2Fperfil");                       // o middleware já protege; defesa extra
-  const { lang, theme, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
+  const { lang, themePref, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
   const [profile, prefs] = await Promise.all([getProfile(user.id), getPrefsFor(user.id)]);
   const name = profile.name ?? user.name ?? "", initials = ((name || user.email || "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()) || "?";
   const support = getSupportEmail();
@@ -35,7 +35,7 @@ export default async function Perfil() {
     </div>
     <div className="grid g2">
       <div className="card"><ProfileForm name={name} phone={profile.phone ?? ""} email={user.email ?? ""} labels={labels} /></div>
-      <div className="card"><AppPrefs theme={theme} lang={lang} labels={labels} /></div>
+      <div className="card"><AppPrefs theme={themePref} lang={lang} labels={labels} /></div>
       <div className="card"><CategoryPrefs kind="news" cats={NEWS_CATEGORIES.map((c) => ({ key: c.key, label: c.label[lang] }))} initial={prefs.news} title={labels["pf.newsCats"]} hint={labels["pf.newsHint"]} labels={labels} /></div>
       <div className="card"><CategoryPrefs kind="notifications" cats={NOTIFICATION_CATEGORIES.map((k) => ({ key: k, label: labels[`pf.nc.${k}`] }))} initial={prefs.notifications} title={labels["pf.notifCats"]} hint={labels["pf.notifHint"]} labels={labels} /></div>
       <div className="card"><SessionsCard labels={labels} /></div>
