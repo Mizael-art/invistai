@@ -46,7 +46,7 @@ export async function MainChart() {
         <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 10 }}><span className="num hero-price">{money(btc.price, lang)}</span><Chg v={btc.changePct24h} lang={lang} title={tr("ch.chg24h")} /></div>
         <span className="bd" style={{ background: "var(--sf2)", color: "var(--mt)", marginTop: 12 }}>{tr("home.chart")}</span>
       </div>
-      <div className="hero-chart"><LineChart values={sl} height={200} label={`${btc.name} — ${tr("home.chart")}`} labels={sl.length > 1 ? { max: money(Math.max(...sl), lang), min: money(Math.min(...sl), lang), start: tr("ch.7dAgo"), end: tr("ch.now") } : undefined} /></div>
+      <div className="hero-chart"><LineChart tone="accent" values={sl} height={220} label={`${btc.name} — ${tr("home.chart")}`} labels={sl.length > 1 ? { max: money(Math.max(...sl), lang), min: money(Math.min(...sl), lang), start: tr("ch.7dAgo"), end: tr("ch.now") } : undefined} /></div>
     </div>
     <div className="hero-kpis">
       <div><small>{tr("home.k.24h")}</small><span className={`num ${btc.changePct24h === null ? "" : btc.changePct24h >= 0 ? "up" : "dn"}`}>{pct(btc.changePct24h, lang)}</span></div>

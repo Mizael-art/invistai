@@ -5,7 +5,7 @@ export const SPLASH_SCRIPT = `(function(){try{if(navigator.webdriver)return;var 
 export function Splash() {
   return (<div className="splash-ov" aria-hidden="true">
     <div className="splash-in">
-      <svg className="splash-mark" width="92" height="83" viewBox="0 0 30 27"><path className="b1" d="M3.2 26h5.6l2.6-9H5.8z" fill="#C97D12" /><path className="b2" d="M11.2 26h5.6l4-14h-5.6z" fill="#E08C1E" /><path className="b3" d="M19.2 26h5.6L30 7.5h-5.6z" fill="#F5B04F" /></svg>
+      <svg className="splash-mark" width="92" height="83" viewBox="0 0 30 27"><path className="b1" d="M3.2 26h5.6l2.6-9H5.8z" fill="#D98C16" /><path className="b2" d="M11.2 26h5.6l4-14h-5.6z" fill="#F5A623" /><path className="b3" d="M19.2 26h5.6L30 7.5h-5.6z" fill="#FFB83F" /></svg>
       <div className="splash-word">TRADE<span>ON</span></div>
       <div className="splash-line"><i /></div>
     </div>

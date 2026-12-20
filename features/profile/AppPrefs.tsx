@@ -1,24 +1,36 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { applyThemePref, readThemePref, type ThemePref } from "@/lib/theme";
 
 type L = Record<string, string>;
-/** Tema e idioma salvos na conta (valem em outros dispositivos após o login). Recarrega para aplicar. */
-export function AppPrefs({ theme, lang, labels }: { theme: "dark" | "light"; lang: "pt" | "en"; labels: L }) {
-  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  async function save(body: { theme?: string; lang?: string }) {
-    if (busy) return; setBusy(true); setErr(null);
-    try {
-      const r = await fetch("/api/preferences/app", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (r.ok) { window.location.reload(); return; }
-      const j = (await r.json().catch(() => ({}))) as { error?: string }; setErr(labels[`pf.err.${j.error}`] ?? labels["pf.err.unavailable"]);
-    } catch { setErr(labels["au.err.network"]); }
+/** Tema (Escuro, Claro ou Sistema) aplica na hora; Escuro/Claro também ficam salvos na conta. Idioma recarrega para aplicar. */
+export function AppPrefs({ theme, lang, labels }: { theme: "dark" | "light" | "system"; lang: "pt" | "en"; labels: L }) {
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
+  const [tp, setTp] = useState<ThemePref>(theme);
+  useEffect(() => { setTp(readThemePref()); }, []);
+  async function put(body: { theme?: string; lang?: string }) {
+    const r = await fetch("/api/preferences/app", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok) return null;
+    const j = (await r.json().catch(() => ({}))) as { error?: string }; return labels[`pf.err.${j.error}`] ?? labels["pf.err.unavailable"];
+  }
+  async function setTheme(v: ThemePref) {
+    if (busy || v === tp) return; applyThemePref(v); setTp(v); setErr(null); setOk(null);
+    if (v === "system") { setOk(labels["pf.systemNote"]); return; }
+    setBusy(true);
+    try { const e = await put({ theme: v }); if (e) setErr(e); else setOk(labels["pf.prefsSaved"]); } catch { setErr(labels["au.err.network"]); }
     setBusy(false);
   }
-  const seg = (label: string, items: [string, string][], cur: string, key: "theme" | "lang") => (
+  async function setLang(v: string) {
+    if (busy || v === lang) return; setBusy(true); setErr(null);
+    try { const e = await put({ lang: v }); if (!e) { window.location.reload(); return; } setErr(e); } catch { setErr(labels["au.err.network"]); }
+    setBusy(false);
+  }
+  const seg = (label: string, items: [string, string][], cur: string, key: string, on: (v: string) => void) => (
     <div className="field"><span id={`seg-${key}`} style={{ fontSize: 13, color: "var(--mt)" }}>{label}</span>
-      <div className="seg" role="group" aria-labelledby={`seg-${key}`}>{items.map(([v, l]) => (<button key={v} type="button" className={cur === v ? "on" : ""} aria-pressed={cur === v} disabled={busy} onClick={() => cur !== v && save({ [key]: v })}>{l}</button>))}</div></div>);
+      <div className="seg" role="group" aria-labelledby={`seg-${key}`}>{items.map(([v, l]) => (<button key={v} type="button" className={cur === v ? "on" : ""} aria-pressed={cur === v} disabled={busy} onClick={() => on(v)}>{l}</button>))}</div></div>);
   return (<section aria-label={labels["pf.prefs"]}><h2>{labels["pf.prefs"]}</h2>
-    {seg(labels["pf.theme"], [["dark", labels["pf.dark"]], ["light", labels["pf.light"]]], theme, "theme")}
-    {seg(labels["pf.lang"], [["pt", labels["pf.pt"]], ["en", labels["pf.en"]]], lang, "lang")}
+    {seg(labels["pf.theme"], [["dark", labels["pf.dark"]], ["light", labels["pf.light"]], ["system", labels["pf.system"]]], tp, "theme", (v) => setTheme(v as ThemePref))}
+    {seg(labels["pf.lang"], [["pt", labels["pf.pt"]], ["en", labels["pf.en"]]], lang, "lang", setLang)}
+    {ok && <p className="src" role="status">{ok}</p>}
     {err && <div role="alert" className="err">{err}</div>}</section>);
 }
