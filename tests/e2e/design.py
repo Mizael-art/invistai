@@ -21,7 +21,7 @@ try:
         ctx = b.new_context(viewport={"width": 1440, "height": 900}); pg = ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(str(e)[:60] + " @ " + pg.url + " | após: " + LAST[0]))
         pg.on("request", lambda r: ext.append(r.url) if "fonts.googleapis" in r.url or "fonts.gstatic" in r.url else None)
-        mk("/__reset"); login(pg, "ok4001@teste.com"); mk("/__notify?email=ok4001@teste.com&kind=password_changed"); pg.reload(); pg.wait_for_selector(".lrow", timeout=20000)
+        mk("/__reset"); login(pg, "ok4001@teste.com"); mk("/__notify?email=ok4001@teste.com&kind=password_changed"); pg.reload(); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         # ===== marca =====
         check("marca: logotipo TRADEON no menu (símbolo + nome)", pg.locator("aside .lg").inner_text().strip() == "TRADEON" and pg.locator("aside .lg svg").count() == 1)
         check("marca: título da aba e favicon próprio (icon.svg)", pg.title() == "TRADEON" or pg.title().endswith("TRADEON")) 
@@ -32,42 +32,44 @@ try:
             if re.search(r"INVISTA[IÍ]|Invista[ií]\b", pg.content()): old.append(path)
         check("nenhuma tela contém a marca antiga (INVISTAÍ)", not old, ", ".join(old))
         # ===== design system =====
-        pg.context.add_cookies([{"name": "iv_theme", "value": "dark", "url": B}]); pg.goto(B + "/"); pg.wait_for_selector(".lrow", timeout=20000)
+        pg.context.add_cookies([{"name": "iv_theme", "value": "dark", "url": B}]); pg.goto(B + "/"); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         check("paleta oficial no tema escuro (preto, dourado, texto claro)", [var(pg, v).upper() for v in ["--background", "--surface", "--surface-elevated", "--accent", "--text-primary", "--text-secondary", "--positive", "--negative", "--info"]] == ["#0B0B0D", "#171719", "#1F1F22", "#F5A623", "#F4F1EA", "#A6A098", "#20C997", "#FF6474", "#60A5FA"])
         fam = pg.evaluate("getComputedStyle(document.body).fontFamily"); loaded = pg.evaluate("document.fonts.check('16px \"Inter Variable\"')")
         check("tipografia Inter servida pelo próprio app (sem Google Fonts)", "Inter" in fam and loaded and not ext, f"{fam} {loaded} {ext[:1]}")
-        btn = pg.get_by_role("button", name="Atualizar dados")
+        btn = pg.locator(".bal-act .btn.s")
         pb = pg.evaluate("()=>{const a=document.createElement('a');a.className='btn';document.querySelector('main').append(a);const c=getComputedStyle(a);const r=[c.backgroundImage,c.color,c.backgroundColor];a.remove();return r}")
         check("botão principal em pílula dourada (degradê) com texto escuro; secundário neutro", "linear-gradient" in pb[0] and pb[1] == "rgb(20, 16, 5)" and btn.evaluate("e=>getComputedStyle(e).backgroundImage") == "none", str(pb))
         r = pg.evaluate(CONTRAST, [["#F4F1EA", "#0B0B0D"], ["#A6A098", "#171719"], ["#A6A098", "#1F1F22"], ["#0B0B0D", "#F5A623"], ["#F5A623", "#171719"], ["#20C997", "#171719"], ["#FF6474", "#171719"], ["#60A5FA", "#171719"], ["#171719", "#F5F5F3"], ["#66645F", "#FFFFFF"], ["#9A6206", "#FFFFFF"], ["#171719", "#F5A623"], ["#087F5B", "#FFFFFF"], ["#C83E50", "#FFFFFF"], ["#2563A6", "#FFFFFF"]])
         check("contraste AA (≥ 4,5:1) para texto principal, secundário, positivo e negativo nos dois temas", all(x >= 4.5 for x in r), str([round(x, 1) for x in r]))
-        lc = b.new_context(viewport={"width": 1440, "height": 900}); lc.add_cookies([{"name": "iv_theme", "value": "light", "url": B}]); lp = lc.new_page(); lp.goto(B + "/"); lp.wait_for_selector(".lrow", timeout=20000)
+        lc = b.new_context(viewport={"width": 1440, "height": 900}); lc.add_cookies([{"name": "iv_theme", "value": "light", "url": B}]); lp = lc.new_page(); lp.goto(B + "/"); lp.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         check("tema claro projetado: fundo #F5F5F3, cards brancos, dourado escuro para texto, positivo legível", lp.evaluate("document.documentElement.dataset.theme") == "light" and [var(lp, v).upper() for v in ["--background", "--surface", "--surface-elevated", "--border", "--accent-text", "--accent-soft", "--text-secondary", "--positive", "--negative"]] == ["#F5F5F3", "#FFFFFF", "#F0F0ED", "#E4E2DC", "#9A6206", "#FFF0D2", "#66645F", "#087F5B", "#C83E50"])
         rad = pg.locator("main .card").first.evaluate("e=>getComputedStyle(e).borderRadius"); check("cards com raio de 18px e borda discreta", rad == "18px")
         # ===== gráfico =====
-        ch = pg.locator("main svg.hc-svg").first
-        check("gráfico do Início: área, grade, eixo de preço, bolha do último preço e períodos 1D–1A", ch.locator("polygon").count() == 1 and ch.locator("line").count() >= 3 and pg.locator(".hc-ax span").count() == 4 and pg.locator(".hc-tip").count() == 1 and pg.locator(".hc-per button").all_inner_texts() == ["1D", "1S", "1M", "3M", "1A"])
+        # ===== Início estilo app de corretora =====
+        check("Início: busca, patrimônio com ocultar valores, atalhos e mercados ao vivo", pg.locator(".hb-search").is_visible() and pg.get_by_test_id("bal").is_visible() and pg.locator(".qg .qg-i").count() >= 8 and pg.locator("[data-testid=ml-row]").count() >= 3)
+        up = pg.locator(".ml-chg.up").first.evaluate("e=>getComputedStyle(e).backgroundColor"); dn = pg.locator(".ml-chg.dn").first.evaluate("e=>getComputedStyle(e).backgroundColor")
+        check("variação em pílula verde (alta) e vermelha (queda)", up == "rgb(32, 201, 151)" and dn == "rgb(255, 100, 116)", f"{up} {dn}")
         # ===== navegação desktop =====
         groups = pg.locator("aside [role=group]").evaluate_all("g=>g.map(x=>x.getAttribute('aria-label'))")
         check("menu lateral agrupado: Explorar, Aprenda e evolua, Minha conta", groups == ["Explorar", "Aprenda e evolua", "Minha conta"])
         bell = pg.locator("[data-testid=bell-count]").inner_text(); cnt = pg.locator("aside a.nav", has_text="Notificações").locator(".cnt").inner_text()
         check("contador de não lidas também no menu (igual ao sino)", bell == cnt == "1", f"{bell}/{cnt}")
         bad = []
-        for name, path in [("TRADEON AI", "/ia"), ("Favoritos", "/favoritos"), ("Notificações", "/notificacoes"), ("Perfil", "/perfil"), ("Mercado", "/mercado"), ("Suporte", "/suporte")]:
+        for name, path in [("TRADEON AI", "/ia"), ("Favoritos", "/favoritos"), ("Notificações", "/notificacoes"), ("Perfil", "/perfil"), ("Mercado", "/mercado"), ("Operar futuros", "/trade"), ("Suporte", "/suporte")]:
             pg.locator("aside a.nav", has_text=name).click(); pg.wait_for_url("**" + path, timeout=15000); pg.wait_for_load_state("networkidle")
             if pg.locator("aside a.nav.on").inner_text().strip().split("\n")[0] != name: bad.append(name)
         check("menu: cada item abre a tela certa e fica marcado como ativo", not bad, ", ".join(bad))
         # ===== mobile: barra inferior + Mais =====
         mc = b.new_context(viewport={"width": 390, "height": 844}); mp = mc.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)[:60] + " @ mobile | após: " + LAST[0])); login(mp, "ok4002@teste.com")
-        check("mobile: barra inferior com Início, Mercado, IA no centro, Calls e Aprender", [t.strip() for t in mp.locator("#bn > *").all_inner_texts()] == ["Início", "Mercado", "IA", "Calls", "Aprender"] and mp.locator("#bn > *").nth(2).evaluate("e=>e.classList.contains('bn-c')"))
+        check("mobile: barra inferior como app de corretora — Início, Mercados, Operar no centro, IA e Ativos", [t.strip() for t in mp.locator("#bn > *").all_inner_texts()] == ["Início", "Mercados", "Operar", "IA", "Ativos"] and mp.locator("#bn > *").nth(2).evaluate("e=>e.classList.contains('bn-c')"))
         mp.get_by_test_id("bn-more").click(); mp.wait_for_selector("#more-sheet")
-        check("'Mais' (⋯ no cabeçalho) abre folha com Operar futuros, Oportunidades IA, Notícias, VIP, Favoritos, Corretora, Notificações, Perfil, Assinatura e Suporte (foco no primeiro item)", mp.locator("#more-sheet a").all_inner_texts() == ["Operar futuros", "Oportunidades IA", "Notícias", "VIP", "Favoritos", "Corretora", "Notificações", "Perfil", "Assinatura", "Suporte"] and mp.get_by_test_id("bn-more").get_attribute("aria-expanded") == "true" and mp.evaluate("document.activeElement.textContent") == "Operar futuros")
+        check("'Mais' (⋯ no cabeçalho) abre folha com Calls, Aprender, Oportunidades IA, Notícias, VIP, Favoritos, Corretora, Notificações, Perfil, Assinatura e Suporte (foco no primeiro item)", mp.locator("#more-sheet a").all_inner_texts() == ["Achador de calls", "Aprender", "Oportunidades IA", "Notícias", "VIP", "Favoritos", "Corretora", "Notificações", "Perfil", "Assinatura", "Suporte"] and mp.get_by_test_id("bn-more").get_attribute("aria-expanded") == "true" and mp.evaluate("document.activeElement.textContent") == "Achador de calls")
         mp.keyboard.press("Escape"); check("Esc fecha a folha e devolve o foco ao botão", mp.locator("#more-sheet").count() == 0 and mp.evaluate("document.activeElement.dataset.testid") == "bn-more")
         mp.get_by_test_id("bn-more").click(); mp.mouse.click(195, 60); check("tocar fora fecha a folha", mp.locator("#more-sheet").count() == 0)
         mp.get_by_test_id("bn-more").click(); mp.locator("#more-sheet a", has_text="Perfil").click(); mp.wait_for_url("**/perfil"); mp.wait_for_selector("#pf-name", timeout=15000)
         check("item da folha navega, a folha fecha e o botão ⋯ fica marcado", mp.locator("#more-sheet").count() == 0 and "on" in (mp.get_by_test_id("bn-more").get_attribute("class") or ""))
-        mp.locator("#bn a", has_text="Aprender").click(); mp.wait_for_url("**/aprender"); mp.wait_for_load_state("domcontentloaded"); check("atalho Aprender na barra inferior", mp.locator("#bn a.on").inner_text().strip() == "Aprender")
-        mp.goto(B + "/"); mp.wait_for_selector(".lrow", timeout=20000)
+        mp.locator("#bn a", has_text="Ativos").click(); mp.wait_for_url("**/corretora"); mp.wait_for_load_state("domcontentloaded"); check("atalho Ativos na barra inferior", mp.locator("#bn a.on").inner_text().strip() == "Ativos")
+        mp.goto(B + "/"); mp.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         hb = mp.locator("header").bounding_box(); kids = mp.locator("header > *:visible").evaluate_all("e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.right]})")
         check("mobile: cabeçalho cabe na tela sem sobreposição (avatar e botões inteiros)", all(k[1] <= 390.5 for k in kids) and all(kids[i][1] <= kids[i + 1][0] + 0.5 for i in range(len(kids) - 1)) and mp.locator("header .av").bounding_box()["width"] >= 34, str(kids))
         a = b.new_context(viewport={"width": 390, "height": 844}).new_page(); a.goto(B + "/cadastro"); a.wait_for_selector("form")

@@ -35,14 +35,11 @@ try:
         check("conta nova: estado vazio com 'Voltar ao mercado' e 'Ver notícias' (sem conteúdo aleatório)", pg.locator("[data-testid=fv-empty]").is_visible() and "Nenhum favorito salvo." in pg.inner_text("main") and pg.get_by_role("link", name="Voltar ao mercado").get_attribute("href") == "/mercado" and pg.get_by_role("link", name="Ver notícias").get_attribute("href") == "/noticias" and pg.locator("article").count() == 0)
         check("abas Todos/Ativos/Notícias com contagem zero", [pg.locator(f"[data-testid=count-{k}]").inner_text() for k in ("all", "asset", "news")] == ["0", "0", "0"])
         # --- favoritar a partir das outras páginas (mesmo serviço) ---
-        pg.goto(B + "/mercado"); pg.wait_for_selector("tbody tr"); pg.wait_for_load_state("networkidle")
-        pg.locator("tbody tr", has_text="Bitcoin").get_by_role("button", name="Favoritar").click(); assert wait_writes(1)
-        pg.locator("tbody tr", has_text="Ethereum").get_by_role("button", name="Favoritar").click(); assert wait_writes(2)
-        check("Mercado: estrelas ficam marcadas (★)", pg.locator("tbody tr", has_text="Bitcoin").get_by_role("button").first.inner_text() == "★")
-        pg.goto(B + "/"); pg.wait_for_selector(".lrow", timeout=20000); pg.wait_for_load_state("networkidle")
-        pg.locator(".lrow", has_text="Solana").get_by_role("button", name="Favoritar").click(); assert wait_writes(3)
-        pg.goto(B + "/mercado/binancecoin"); pg.wait_for_selector("#dados", timeout=20000); pg.wait_for_load_state("networkidle")
-        pg.get_by_role("button", name="Favoritar").first.click(); assert wait_writes(4)
+        for i, aid in enumerate(["bitcoin", "ethereum", "solana", "binancecoin"], 1):
+            pg.goto(B + f"/mercado/{aid}"); pg.wait_for_selector("#dados", timeout=20000); pg.wait_for_load_state("networkidle")
+            pg.get_by_role("button", name="Favoritar").first.click(); assert wait_writes(i)
+        pg.goto(B + "/mercado/bitcoin"); pg.wait_for_selector("#dados", timeout=20000)
+        check("detalhe do ativo: estrela fica marcada (★)", pg.get_by_role("button", name=re.compile("Remover dos favoritos")).first.inner_text() == "★")
         pg.goto(B + "/noticias?cat=crypto"); pg.wait_for_selector("article", timeout=20000); pg.wait_for_load_state("networkidle")
         pg.locator("article").nth(0).get_by_role("button", name="Favoritar").click(); assert wait_writes(5); pg.locator("article").nth(1).get_by_role("button", name="Favoritar").click(); assert wait_writes(6)
         check("favoritos gravados com metadados (ativos: símbolo/nome; notícias: título/fonte/data/URL https)", all(w["metadata"] for w in stats()["favoriteWrites"]) and [w["type"] for w in stats()["favoriteWrites"]].count("asset") == 4 and [w["type"] for w in stats()["favoriteWrites"]].count("news") == 2 and all(w["metadata"]["url"].startswith("https://") for w in stats()["favoriteWrites"] if w["type"] == "news"))
@@ -79,7 +76,8 @@ try:
         check("remover: some da lista na hora e é apagado no banco", stats()["favoriteDeletes"][d0:] == [{"type": "asset", "id": "ethereum"}] and not [f for f in favs() if f["item_id"] == "ethereum"])
         pg.wait_for_function("document.querySelector('[data-testid=count-all]').innerText==='5'", timeout=20000); check("contagens atualizadas após remover", [pg.locator(f"[data-testid=count-{k}]").inner_text() for k in ("all", "asset", "news")] == ["5", "3", "2"])
         pg.reload(); pg.wait_for_selector("article"); check("remoção persiste após recarregar", pg.locator("article[data-id=ethereum]").count() == 0 and pg.locator("article").count() == 5)
-        pg.goto(B + "/mercado"); pg.wait_for_selector("tbody tr"); pg.wait_for_load_state("networkidle"); check("Mercado reflete a remoção (estrela vazia no ETH, cheia no BTC)", pg.locator("tbody tr", has_text="Ethereum").get_by_role("button").first.inner_text() == "☆" and pg.locator("tbody tr", has_text="Bitcoin").get_by_role("button").first.inner_text() == "★")
+        pg.goto(B + "/mercado/ethereum"); pg.wait_for_selector("#dados", timeout=20000); e_off = pg.get_by_role("button", name="Favoritar").count() >= 1
+        pg.goto(B + "/mercado/bitcoin"); pg.wait_for_selector("#dados", timeout=20000); check("detalhes refletem a remoção (ETH sem estrela, BTC com estrela)", e_off and pg.get_by_role("button", name=re.compile("Remover dos favoritos")).count() >= 1)
         # --- outro dispositivo e isolamento entre contas ---
         c2 = b.new_context(viewport={"width": 1440, "height": 900}); p2 = c2.new_page(); login(p2, uA); fav_page(p2)
         check("outro dispositivo (mesma conta) vê os mesmos favoritos", p2.locator("article").count() == 5 and p2.locator("article[data-id=bitcoin]").count() == 1)

@@ -53,7 +53,7 @@ try:
         pg.goto(B + "/login"); pg.wait_for_url(B + "/"); pg.wait_for_selector(".lrow", timeout=15000); pg.wait_for_load_state("networkidle"); check("autenticado em /login → redireciona ao Início", True)
         pg.goto(B + "/login?next=/noticias"); pg.wait_for_url("**/noticias"); pg.wait_for_selector("article", timeout=15000); pg.wait_for_load_state("networkidle"); check("autenticado em /login?next=… → vai ao destino", True)
         # persistência
-        pg.goto(B + "/mercado"); pg.wait_for_selector("tbody tr"); pg.get_by_role("link", name="Notícias").first.click(); pg.wait_for_url("**/noticias"); check("sessão persiste entre páginas", pg.get_by_test_id("user-menu").is_visible())
+        pg.goto(B + "/mercado"); pg.wait_for_selector("[data-testid=ml-row]"); pg.get_by_role("link", name="Notícias").first.click(); pg.wait_for_url("**/noticias"); check("sessão persiste entre páginas", pg.get_by_test_id("user-menu").is_visible())
         # rotas privadas autenticado
         for path in ["/perfil", "/notificacoes", "/favoritos"]:
             r = pg.goto(B + path); check(f"rota privada {path} acessível com sessão", r.status == 200 and "/login" not in pg.url)
