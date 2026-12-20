@@ -10,6 +10,7 @@ import { isAdmin } from "@/services/calls";
 import { listConnections, listOrders, loadSnapshot, type Conn } from "@/services/broker";
 import { TradingSettings } from "@/features/broker/TradingSettings";
 import { OrdersTable } from "@/features/broker/OrdersTable";
+import { BrokerCard } from "@/features/broker/BrokerCard";
 import { can } from "@/lib/plans";
 import { vaultReady } from "@/lib/broker/vault";
 import { Paywall } from "@/features/calls/Paywall";
@@ -41,18 +42,23 @@ export default async function Corretora({ searchParams }: { searchParams: Promis
     {conns && conns.length > 0 && <nav className="ctabs" aria-label="Conexões" data-testid="bk-tabs">{conns.map((c) => <Link key={c.id} href={`/corretora?c=${c.id}`} className={cur?.id === c.id ? "on" : ""}>{NAME[c.exchange]}{c.label ? ` · ${c.label}` : ""}{c.env === "testnet" ? " · testnet" : ""}{c.status === "invalid" ? " ⚠" : ""}</Link>)}<Link href="/corretora?c=new" className={sel === "new" ? "on" : ""}>+ Conectar</Link></nav>}
     {conns === null ? <p className="note" role="alert">Não foi possível carregar suas conexões.</p>
       : !cur || sel === "new" ? <div className="bk-new"><ConnectForm /></div>
-      : <Suspense key={cur.id} fallback={<div className="card"><p className="mt">Consultando {NAME[cur.exchange]}…</p></div>}><Account conn={cur} userId={ent.user.id} lang={lang} /></Suspense>}
+      : <Suspense key={cur.id} fallback={<div className="card"><p className="mt">Consultando {NAME[cur.exchange]}…</p></div>}><Account conn={cur} userId={ent.user.id} lang={lang} holder={ent.user.name?.trim() || null} /></Suspense>}
   </>);
 }
 
-async function Account({ conn, userId, lang }: { conn: Conn; userId: string; lang: "pt" | "en" }) {
+async function Account({ conn, userId, lang, holder }: { conn: Conn; userId: string; lang: "pt" | "en"; holder: string | null }) {
   const [r, allOrders] = await Promise.all([loadSnapshot(userId, conn.id), listOrders(50)]);
   const orders = (allOrders ?? []).filter((o) => o.connection_id === conn.id);
   const trading = <TradingSettings id={conn.id} env={conn.env} canTrade={conn.can_trade && conn.permissions?.futuresTrade === true} enabled={conn.trading_enabled} maxRisk={Number(conn.max_order_risk_usd)} maxOrders={conn.max_orders_day} maxLev={conn.max_leverage} />;
-  const head = (<div className="card bk-conn"><div className="row sp"><div><b>{NAME[conn.exchange]}{conn.label ? ` · ${conn.label}` : ""}</b> <span className="src">chave {conn.key_hint}</span>
-    <div className="row" style={{ gap: 6, marginTop: 6 }}><span className={`bd ${conn.status === "active" && r.ok ? "" : "r"}`}>{conn.status === "active" && r.ok ? "Conectada" : "Com problema"}</span>
-      {conn.env === "testnet" ? <span className="bd">Testnet</span> : <span className="bd r">Conta real</span>}<span className="bd v">Leitura</span>{(r.ok ? r.data.permissions.spotTrade || r.data.permissions.futuresTrade : conn.can_trade) && <span className="bd a">Negociação habilitada</span>}<span className="bd v">Saque bloqueado</span></div></div>
-    <ConnActions id={conn.id} name={NAME[conn.exchange]} /></div></div>);
+  const tradeOn = r.ok ? r.data.permissions.spotTrade || r.data.permissions.futuresTrade : conn.can_trade;
+  const head = (<div className="bk-head">
+    <BrokerCard exchange={conn.exchange} label={conn.label} keyHint={conn.key_hint} env={conn.env} holder={holder} equity={r.ok ? r.data.equityUsd : null} available={r.ok ? r.data.availableUsd : null}
+      upnl={r.ok ? r.data.unrealizedPnlUsd : null} tradingEnabled={conn.trading_enabled} ok={conn.status === "active" && r.ok} />
+    <div className="card bk-conn bk-head-side"><div className="row sp"><div><b>{NAME[conn.exchange]}{conn.label ? ` · ${conn.label}` : ""}</b> <span className="src">chave {conn.key_hint}</span></div><ConnActions id={conn.id} name={NAME[conn.exchange]} /></div>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><span className={`bd ${conn.status === "active" && r.ok ? "" : "r"}`}>{conn.status === "active" && r.ok ? "Conectada" : "Com problema"}</span>
+        {conn.env === "testnet" ? <span className="bd">Testnet</span> : <span className="bd r">Conta real</span>}<span className="bd v">Leitura</span>{tradeOn && <span className="bd a">Negociação habilitada</span>}<span className="bd v">Saque bloqueado</span></div>
+      {r.ok && <p className="src" style={{ margin: 0 }}>Atualizado {clock(r.data.fetchedAt, lang)} · fonte: API oficial da {NAME[conn.exchange]}</p>}</div>
+  </div>);
   if (!r.ok) return <>{head}<p className="note" role="alert" data-testid="bk-snap-err">{ERR[r.code] ?? ERR.unavailable}</p>{trading}<OrdersTable orders={orders} /></>;
   const s = r.data;
   return (<div className="bk" data-testid="bk-account">
