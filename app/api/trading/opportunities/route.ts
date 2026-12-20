@@ -6,7 +6,8 @@ import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { can } from "@/lib/plans";
 import { EngineError } from "@/lib/engine/types";
-import { DEFAULT_REQ, findOpportunities, parseRequest, type Request as OppReq } from "@/lib/trading/opportunities";
+import { DEFAULT_REQ, MODE_LEVERAGE, findOpportunities, parseRequest, type Request as OppReq } from "@/lib/trading/opportunities";
+import { listConnections, loadSnapshot } from "@/services/broker";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -28,6 +29,13 @@ export async function POST(req: Request) {
   const base: OppReq = { ...DEFAULT_REQ, ...Object.fromEntries(Object.entries(form).filter(([, v]) => v !== undefined)) } as OppReq;
   const parsed = text ? parseRequest(text, base) : { ...base, understood: [] as string[] };
   const { understood, ...request } = parsed;
+  // O usuário escolhe só o estilo: risco por trade e alavancagem são definidos aqui, dentro dos limites da corretora dele.
+  const conn = can(ent.plan, "broker_api") || (await isAdmin()) ? ((await listConnections()) ?? []).find((c) => c.status === "active" && c.trading_enabled) ?? null : null;
+  if (form.riskUsd === undefined && !/\d+(?:[.,]\d+)?\s*(?:usdt|usd|d[oó]lares|\$)/i.test(text ?? "")) request.riskUsd = conn ? Math.max(1, Math.floor(Number(conn.max_order_risk_usd) * 0.95 * 100) / 100) : 10;
+  if (form.maxLeverage === undefined && !/\d+\s*x\b/i.test(text ?? "")) request.maxLeverage = Math.min(MODE_LEVERAGE[request.mode], conn?.max_leverage ?? 50);
+  if (request.mode === "hold") { request.market = "spot"; request.maxLeverage = 1; }
+  // Com corretora conectada, o saldo disponível vira o capital: a IA escolhe a menor alavancagem que cabe nele.
+  if (conn && form.capitalUsd === undefined && !request.capitalUsd) { const snap = await loadSnapshot(ent.user.id, conn.id).catch(() => null); if (snap?.ok && snap.data.availableUsd && snap.data.availableUsd > 0) request.capitalUsd = snap.data.availableUsd; }
   try {
     const r = await findOpportunities(request);
     return NextResponse.json({ ...r, understood }, { headers: { "cache-control": "no-store" } });

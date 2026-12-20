@@ -38,3 +38,20 @@ describe("pedido em linguagem natural", () => {
   });
   it("o que não foi dito fica no padrão", () => { const r = parseRequest("oi"); expect(r.riskUsd).toBe(DEFAULT_REQ.riskUsd); expect(r.symbols).toBeNull(); expect(r.understood).toEqual([]); });
 });
+
+import { fallbackSetup } from "@/lib/trading/opportunities";
+describe("melhor trade disponível (quando nada passa nos critérios)", () => {
+  const H = 3600_000; const now = Date.UTC(2026, 11, 20, 12);
+  const mk = (n: number, tf: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => { const c = f(i); return { t: now - (n - i + 1) * tf, o: c, h: c * 1.003, l: c * 0.997, c, v: 1 }; });
+  it("tendência de alta → long com stop abaixo, alvos acima e stop dentro da faixa do estilo", () => {
+    const s = fallbackSetup(mk(200, 4 * H, (i) => 100 + i * 0.5), mk(200, H, (i) => 180 + Math.sin(i) * 0.3), ["4h", "1h", "15m"], "day", "futures", now)!;
+    expect(s.side).toBe("long"); expect(s.stop).toBeLessThan(s.entry); expect(s.targets.every((t) => t > s.entry)).toBe(true);
+    expect(s.riskPct).toBeGreaterThanOrEqual(0.25); expect(s.riskPct).toBeLessThanOrEqual(6); expect(s.quality).toBeLessThanOrEqual(50);
+  });
+  it("tendência de baixa em futuros → short; no spot continua long e avisa que é contra a tendência", () => {
+    const hi = mk(200, 4 * H, (i) => 200 - i * 0.5), mid = mk(200, H, (i) => 100 + Math.sin(i) * 0.3);
+    expect(fallbackSetup(hi, mid, ["4h", "1h", "15m"], "swing", "futures", now)!.side).toBe("short");
+    const sp = fallbackSetup(hi, mid, ["1w", "1d", "4h"], "hold", "spot", now)!; expect(sp.side).toBe("long"); expect(sp.counterTrend).toBe(true); expect(sp.riskPct).toBeGreaterThanOrEqual(8);
+  });
+  it("histórico curto → não inventa trade", () => { expect(fallbackSetup(mk(20, H, () => 1), mk(20, H, () => 1), ["4h", "1h", "15m"], "day", "futures", now)).toBeNull(); });
+});
