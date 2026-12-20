@@ -6,6 +6,7 @@ import { MainChart, AssetTiles, Featured, NewsBlock, Fallback, Suspense } from "
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { GoldCard } from "@/features/home/GoldCard";
 import { RecentCalls } from "@/features/home/RecentCalls";
+import { AccountSummary } from "@/features/home/AccountSummary";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams; const confirmed = sp.email_confirmed === "1";
@@ -25,6 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </div>
         <RefreshButton labels={{ idle: d["home.refresh"], busy: d["home.refreshing"], fail: d["home.refreshFail"], wait: d["home.refreshWait"] }} />
       </div>
+      <Suspense fallback={null}><AccountSummary lang={lang} /></Suspense>
       <div className="home-top">
         <section className="card hero-card" aria-label={tr("home.summary")}><Suspense fallback={Fallback.Chart}><MainChart /></Suspense></section>
         <div className="home-side">
