@@ -47,7 +47,7 @@ export async function MarketResults({ p }: { p: MarketParams }) {
   const fl = { add: d["fav.add"], remove: d["fav.remove"], login: d["fav.login"], notConfigured: d["fav.notConfigured"], fail: d["fav.fail"] };
   const th = (key: MarketParams["sort"], label: Key, cls = "") => {
     const on = p.sort === key, next = on ? (p.dir === "desc" ? "asc" : "desc") : key === "name" ? "asc" : "desc";
-    return (<th className={cls || undefined} aria-sort={on ? (p.dir === "asc" ? "ascending" : "descending") : "none"}><Link href={hrefFor({ ...p, sort: key, dir: next, page: 1 })} style={{ color: "inherit", textDecoration: "none" }}>{tr(label)} {on ? (p.dir === "asc" ? "↑" : "↓") : "↕"}</Link></th>);
+    return (<th className={cls || undefined} aria-sort={on ? (p.dir === "asc" ? "ascending" : "descending") : "none"}><Link href={hrefFor({ ...p, sort: key, dir: next, page: 1 })} style={{ color: "inherit", textDecoration: "none" }}>{tr(label)}<svg className={`sort-ic${on ? " on" : ""}`} width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path d="M5 1 8.5 4.5h-7z" opacity={on && p.dir === "asc" ? 1 : on ? .25 : .5} /><path d="M5 11 1.5 7.5h7z" opacity={on && p.dir === "desc" ? 1 : on ? .25 : .5} /></svg></Link></th>);
   };
   const offset = (p.page - 1) * 25;
   return (<>

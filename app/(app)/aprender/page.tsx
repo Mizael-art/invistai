@@ -29,7 +29,7 @@ export default async function Academy() {
         <h1>Aprenda. Pratique. <span>Evolua.</span></h1>
         <p>Do primeiro candle à sua evolução no mercado: {modules.length} módulos, {lessons.length} aulas (~{minutes(allMin)}), avaliações comentadas, Trading Lab com gráficos demonstrativos e certificado de conclusão.</p>
         <div className="row">
-          {next ? <Link className="btn" href={`/aprender/${next.m.slug}/${next.l.slug}`}>{done ? "Continuar" : "Começar agora"}: {next.l.title}</Link> : <Link className="btn" href="/aprender/certificado">Ver certificado</Link>}
+          {next ? <Link className="btn" href={`/aprender/${next.m.slug}/${next.l.slug}`}>{done ? "Continuar" : "Começar"}: {next.l.title.replace(/^Comece aqui:\s*/i, "")}</Link> : <Link className="btn" href="/aprender/certificado">Ver certificado</Link>}
           {!user && <Link className="btn s" href="/login?next=/aprender">Entrar para salvar o progresso</Link>}
           <Link className="btn s" href="/aprender/lab">Trading Lab</Link>
         </div>

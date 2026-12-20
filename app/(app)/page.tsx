@@ -2,8 +2,7 @@ import Link from "next/link";
 import { getPrefs } from "@/lib/i18n/server";
 import { getSessionUser } from "@/services/session";
 import { dict } from "@/lib/i18n/dictionary";
-import { Icon } from "@/components/ui/Icon";
-import { MainChart, Featured, NewsBlock, Fallback, Suspense } from "@/features/home/blocks";
+import { MainChart, AssetTiles, Featured, NewsBlock, Fallback, Suspense } from "@/features/home/blocks";
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { GoldCard } from "@/features/home/GoldCard";
 import { RecentCalls } from "@/features/home/RecentCalls";
@@ -14,7 +13,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const user = await getSessionUser();
   const first = user?.name?.trim().split(/\s+/)[0];
   const d = dict[lang]; const pt = lang === "pt";
-  const acts = [["market", "/mercado", "nav.market"], ["radar", "/achador", "nav.finder"], ["vip", "/calls", "nav.vip"], ["learn", "/aprender", "nav.learn"], ["news", "/noticias", "nav.news"], ["sparkle", "/ia", "nav.ai"]] as const;
   return (
     <>
       {confirmed && <div className="note" role="status" data-testid="email-confirmed">✔ {tr("home.emailConfirmed")}</div>}
@@ -30,17 +28,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="home-top">
         <section className="card hero-card" aria-label={tr("home.summary")}><Suspense fallback={Fallback.Chart}><MainChart /></Suspense></section>
         <div className="home-side">
-          <nav className="acts card" aria-label={tr("home.shortcuts")}>
-            {acts.slice(0, 4).map(([ic, href, k], i) => (
-              <Link key={href} href={href} className={i === 0 ? "pri" : ""}><i><Icon name={ic} size={20} /></i><span>{tr(k)}</span></Link>))}
-          </nav>
-          <Suspense fallback={<div className="sk" style={{ height: 200, borderRadius: 18 }} />}><GoldCard lang={lang} name={user?.name?.trim() || null} /></Suspense>
+          <section className="card" aria-label={tr("home.calls")}><div className="row sp"><h2>{tr("home.calls")}</h2><Link href="/achador" className="lnk">{tr("home.callsAll")} →</Link></div><Suspense fallback={Fallback.List}><RecentCalls /></Suspense></section>
+          <Suspense fallback={<div className="sk" style={{ height: 188, borderRadius: 16 }} />}><GoldCard lang={lang} name={user?.name?.trim() || null} /></Suspense>
         </div>
       </div>
+      <Suspense fallback={null}><AssetTiles /></Suspense>
       <div className="hg">
-        <div className="card"><div className="row sp"><h2>{tr("home.today")}</h2><Link href="/mercado" className="lnk">{tr("home.seeMarket")} →</Link></div><Suspense fallback={Fallback.List}><Featured /></Suspense></div>
-        <div className="card"><div className="row sp"><h2>{tr("home.calls")}</h2><Link href="/achador" className="lnk">{tr("home.callsAll")} →</Link></div><Suspense fallback={Fallback.List}><RecentCalls /></Suspense></div>
-        <div className="card span"><div className="row sp"><h2>{tr("home.news")}</h2><Link href="/noticias" className="lnk">{tr("home.seeAll")} →</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></div>
+        <section className="card"><div className="row sp"><h2>{tr("home.today")}</h2><Link href="/mercado" className="lnk">{tr("home.seeMarket")} →</Link></div><Suspense fallback={Fallback.List}><Featured /></Suspense></section>
+        <section className="card"><div className="row sp"><h2>{pt ? "Notícias em destaque" : "Top news"}</h2><Link href="/noticias" className="lnk">{tr("home.seeAll")} →</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></section>
       </div>
       <p className="src">{tr("demoNone")}</p>
     </>

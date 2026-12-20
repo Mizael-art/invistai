@@ -89,7 +89,7 @@ aside{position:sticky;top:0;height:100vh;overflow-y:auto;padding:20px 12px 16px;
 :root[data-theme=light] .nav.on svg{color:var(--accent-ui)}
 .nav .cnt{margin-left:auto;min-width:20px;padding:0 6px;border-radius:99px;background:var(--g);color:var(--on);font-size:11px;font-weight:700;text-align:center;line-height:18px}
 .side-foot{margin-top:auto;padding-top:14px;border-top:1px solid var(--bd);display:grid;gap:2px}
-header{display:flex;gap:10px;align-items:center;padding:12px 28px;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:20;
+header.hdr{display:flex;gap:10px;align-items:center;padding:12px 28px;border-bottom:1px solid var(--bd);position:sticky;top:0;z-index:20;
   background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px)}
 main{display:flex;flex-direction:column;gap:20px;padding:28px 32px 48px;max-width:1240px;width:100%;overflow-x:clip}
 main>*{min-width:0}
@@ -260,7 +260,7 @@ td a{text-decoration:none;font-weight:600}td a:hover{color:var(--g-tx)}
 .gs-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--mt);cursor:pointer}
 .gs-clear:hover{background:var(--sf3);color:var(--tx)}
 .gs-close{display:none}.gs-m{display:none}
-.app header>*{flex:none}.app header>.sw{flex:1 1 auto}.app header>span[style]{flex:1 1 auto}
+.app header.hdr>*{flex:none}.app header.hdr>.sw{flex:1 1 auto}.app header.hdr>span[style]{flex:1 1 auto}
 .hdr-sep{width:1px;height:22px;background:var(--bd2);margin:0 2px}
 
 /* ---------- Barra inferior (mobile) e menu "Mais" ---------- */
@@ -335,12 +335,12 @@ td a{text-decoration:none;font-weight:600}td a:hover{color:var(--g-tx)}
 @media(max-width:899px){
   .app{grid-template-columns:1fr}
   aside{display:none}
-  header{padding:10px 14px;gap:6px}
-  header .sw{display:none}
-  header .gs-m{display:grid!important;place-items:center}
-  header .ic{min-width:38px;min-height:38px;padding:0 8px}
-  header .btn{padding:0 12px;min-height:38px;font-size:13px}
-  header .hdr-sep,.hide-m{display:none!important}
+  header.hdr{padding:10px 14px;gap:6px}
+  header.hdr .sw{display:none}
+  header.hdr .gs-m{display:grid!important;place-items:center}
+  header.hdr .ic{min-width:38px;min-height:38px;padding:0 8px}
+  header.hdr .btn{padding:0 12px;min-height:38px;font-size:13px}
+  header.hdr .hdr-sep,.hide-m{display:none!important}
   .logo.h{display:block;margin:0}
   .lg{font-size:17px}
   main{padding:18px 16px 104px;gap:16px}
@@ -372,14 +372,14 @@ td a{text-decoration:none;font-weight:600}td a:hover{color:var(--g-tx)}
   #bn .on{color:var(--tx)}
   #bn .on svg{color:var(--g)}
   :root[data-theme=light] #bn .on svg{color:var(--g-tx)}
-  header .sw.sw-open{display:block!important;position:fixed;top:0;left:0;right:0;z-index:40;max-width:none;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--bd)}
-  header .sw.sw-open>span[aria-hidden]{left:24px}
-  header .sw.sw-open input{width:calc(100% - 90px)}
-  header .sw.sw-open .gs-clear{right:100px}
-  header .sw.sw-open .gs-close{display:inline-flex;position:absolute;right:12px;top:10px;min-height:42px}
-  header .sw.sw-open .res{position:fixed;top:64px;left:8px;right:8px;max-height:calc(100vh - 140px)}
+  header.hdr .sw.sw-open{display:block!important;position:fixed;top:0;left:0;right:0;z-index:40;max-width:none;padding:10px 12px;background:var(--bg);border-bottom:1px solid var(--bd)}
+  header.hdr .sw.sw-open>span[aria-hidden]{left:24px}
+  header.hdr .sw.sw-open input{width:calc(100% - 90px)}
+  header.hdr .sw.sw-open .gs-clear{right:100px}
+  header.hdr .sw.sw-open .gs-close{display:inline-flex;position:absolute;right:12px;top:10px;min-height:42px}
+  header.hdr .sw.sw-open .res{position:fixed;top:64px;left:8px;right:8px;max-height:calc(100vh - 140px)}
 }
-@media(max-width:420px){.qa{grid-template-columns:1fr 1fr}.g4 .card{padding:14px}header .logo.h .lg{font-size:15px;gap:7px}header .av{width:36px;height:36px}}
+@media(max-width:420px){.qa{grid-template-columns:1fr 1fr}.g4 .card{padding:14px}header.hdr .logo.h .lg{font-size:15px;gap:7px}header.hdr .av{width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
 /* ===== v2.2 — visual da referência (cards com brilho, pílulas de variação, ações rápidas, notícias com imagem) ===== */
@@ -607,11 +607,11 @@ tr.rowlink .stretch:after{content:none}   /* tabelas: clique tratado pela linha 
   .tw td .coin{width:30px;height:30px;border-radius:10px}
 }
 @media (max-width:420px){
-  header{gap:4px;padding-left:12px;padding-right:12px}
-  header .ic{min-width:36px;min-height:36px;padding:0 6px}
-  header .btn{padding:0 12px;min-height:38px;font-size:13.5px}
+  header.hdr{gap:4px;padding-left:12px;padding-right:12px}
+  header.hdr .ic{min-width:36px;min-height:36px;padding:0 6px}
+  header.hdr .btn{padding:0 12px;min-height:38px;font-size:13.5px}
 }
-@media (max-width:370px){header .btn{padding:0 9px}header .ic{min-width:34px;padding:0 4px}}
+@media (max-width:370px){header.hdr .btn{padding:0 9px}header.hdr .ic{min-width:34px;padding:0 4px}}
 .adm-ai{display:grid;gap:16px}
 .adm-ai textarea{width:100%}
 .kb-prev{margin:10px 0 0;padding-left:18px;display:grid;gap:8px}.kb-prev p{margin:4px 0 0}
@@ -783,8 +783,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .lnk:hover{text-decoration:underline}
 
 /* Cabeçalho e sidebar */
-header{background:color-mix(in srgb,var(--bg) 88%,transparent)}
-:root[data-theme=light] header{background:color-mix(in srgb,#fff 92%,transparent)}
+header.hdr{background:color-mix(in srgb,var(--bg) 88%,transparent)}
+:root[data-theme=light] header.hdr{background:color-mix(in srgb,#fff 92%,transparent)}
 .av{background:var(--sf2);color:var(--tx);border:1px solid var(--bd2)}
 .av:hover{border-color:var(--g)}
 .th-ic .i-sun,.th-ic .i-moon,.th-ic .i-sys{display:none}
@@ -902,3 +902,148 @@ header{background:color-mix(in srgb,var(--bg) 88%,transparent)}
   .side-tg{display:none}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* =====================================================================
+   v5 — linguagem visual do modelo: botões em pílula (primário dourado em degradê, secundário contornado),
+   segmentos e filtros em pílula, avatar dourado, gráfico protagonista com períodos e bolha de preço,
+   cartões de sinal e de ativos, notícias com miniatura e barra inferior com a TRADEON AI no centro.
+   ===================================================================== */
+:root{--grad-gold:linear-gradient(180deg,#FFC15A 0%,#F5A623 55%,#E8941A 100%);--r-card:18px;--r-pill:999px}
+/* Botões */
+.btn{border-radius:var(--r-pill);background:var(--grad-gold);color:#141005;min-height:44px;padding:0 22px;font-weight:650;box-shadow:0 8px 20px -10px rgba(245,166,35,.65),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn:hover{background:linear-gradient(180deg,#FFCB70 0%,#FFB83F 55%,#F09E22 100%)}
+.btn:active{background:linear-gradient(180deg,#F0A835,#D98C16)}
+.btn.s{background:transparent;color:var(--tx);border:1px solid var(--bd2);box-shadow:none}
+.btn.s:hover{background:var(--sf2)}
+.btn.d{border-radius:var(--r-pill);box-shadow:none}
+.btn.sm{min-height:36px;padding:0 16px;font-size:13px}
+.btn:disabled,.btn[disabled]{box-shadow:none}
+.ic{border-radius:50%;min-width:40px;min-height:40px;padding:0;width:40px;height:40px;border-color:var(--bd2);background:var(--sf)}
+:root[data-theme=light] .ic{background:#fff}
+.ic:hover{background:var(--sf2)}
+.av{width:40px;height:40px;background:var(--grad-gold);color:#141005;border:0;font-weight:700;box-shadow:0 0 0 2px var(--bg),0 0 0 3px rgba(245,166,35,.35)}
+.av:hover{filter:brightness(1.05)}
+/* Campos */
+input,textarea{border-radius:14px}
+select{border-radius:var(--r-pill);padding-left:18px;background-color:var(--sf2);border-color:transparent}
+:root[data-theme=light] select{background-color:var(--sf2);border-color:transparent}
+.sw input{border-radius:var(--r-pill)}
+/* Pílulas, chips e segmentos */
+.pill,.chip{border-radius:var(--r-pill);background:var(--sf2);border-color:transparent;color:var(--mt);min-height:38px;padding:0 16px}
+.pill:hover,.chip:hover{background:var(--sf3);color:var(--tx)}
+.pill.on,.chip.on{background:var(--grad-gold);color:#141005;border-color:transparent;box-shadow:0 6px 16px -10px rgba(245,166,35,.7)}
+.seg{background:transparent;border:0;padding:0;gap:8px}
+.seg button,.seg a{border-radius:var(--r-pill);background:var(--sf2);min-height:38px}
+.seg button:hover,.seg a:hover{background:var(--sf3)}
+.seg .on,.seg a.on{background:var(--grad-gold);color:#141005}
+.tf button{border-radius:var(--r-pill)}
+.tf button.on{background:var(--grad-gold);color:#141005}
+.chg{padding:3px 10px;font-size:12.5px}
+.bd{border-radius:var(--r-pill)}
+.card{border-radius:var(--r-card)}
+.sort-ic{display:inline-block;margin-left:6px;vertical-align:-1px;fill:currentColor}
+.sort-ic.on{fill:var(--g-tx)}
+th a{display:inline-flex;align-items:center}
+.utabs{top:104px}
+@media(max-width:899px){.utabs{top:98px}}
+@media(max-width:600px){.utabs{top:58px}}
+
+/* Cabeçalho: botão ⋯ (folha "Mais") só no celular; faixa de mercado só a partir do tablet */
+.hdr-more{display:none!important}
+@media(max-width:899px){.hdr-more{display:inline-grid!important}}
+@media(max-width:600px){.tk{display:none}}
+
+/* Gráfico principal */
+.hc-head{display:grid;justify-items:start;gap:4px;margin-bottom:6px}
+.hc-name{color:var(--mt);font-size:14.5px}.hc-name b{color:var(--tx);font-weight:600}
+.hero-price{font-size:40px;margin-top:6px}
+.hc-chg{font-size:16px;font-weight:600}
+.hc{display:grid;gap:12px}
+.hc-plot{position:relative;padding-right:46px}
+.hc-plot[aria-busy=true] .hc-svg{opacity:.45}
+.hc-svg{width:100%;height:220px;display:block;touch-action:pan-y;cursor:crosshair}
+.hc-ax{position:absolute;top:0;right:0;bottom:0;width:44px;pointer-events:none}
+.hc-ax span{position:absolute;right:0;transform:translateY(-50%);font-size:11.5px;color:var(--mt);font-variant-numeric:tabular-nums}
+.hc-dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--chart-line);box-shadow:0 0 0 4px color-mix(in srgb,var(--chart-line) 25%,transparent);pointer-events:none}
+.hc-plot .hc-dot{margin-left:-6px}
+.hc-tip{position:absolute;transform:translate(-50%,calc(-100% - 14px));display:grid;justify-items:center;gap:1px;padding:5px 10px;border-radius:10px;background:var(--sf2);border:1px solid color-mix(in srgb,var(--chart-line) 55%,transparent);font-size:13px;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow-pop)}
+.hc-tip small{font-size:11px;color:var(--mt)}
+.hc-msg{display:grid;place-items:center;gap:10px;height:220px;color:var(--mt);text-align:center}
+.hc-per{display:flex;gap:8px;justify-content:space-between}
+.hc-per button{flex:1;max-width:76px;min-height:36px;border:0;border-radius:var(--r-pill);background:var(--sf2);color:var(--mt);font:inherit;font-weight:600;font-size:13px;cursor:pointer;transition:background .15s,color .15s}
+.hc-per button:hover{color:var(--tx);background:var(--sf3)}
+.hc-per button.on{background:var(--grad-gold);color:#141005}
+.hc-src{margin:0}
+.hero-card{padding:22px}
+
+/* Cartões de sinal */
+.cr{display:grid;gap:10px}
+.sig{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--sf2);border:1px solid var(--bd);text-decoration:none;color:var(--tx);transition:border-color .15s}
+.sig:hover{border-color:var(--bd2)}
+.sig-ic{position:relative;width:40px;height:40px;display:grid;place-items:center}
+.sig-ic i{position:absolute;border-radius:50%;border:2px solid currentColor}
+.sig-ic i:nth-child(1){inset:0;opacity:.35}.sig-ic i:nth-child(2){inset:7px;opacity:.65}.sig-ic i:nth-child(3){inset:14px;background:currentColor}
+.sig-ic.long{color:var(--pos)}.sig-ic.short{color:var(--rd)}
+.sig-t{display:grid;gap:2px;min-width:0}.sig-t b{font-size:15px}
+.sig-t .cr-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sig-r{display:grid;justify-items:end;gap:3px}
+.pillv{padding:3px 10px;border-radius:var(--r-pill);background:var(--pos-bg);color:var(--pos);font-size:12.5px;font-weight:600}
+.sig-go{color:var(--mt)}
+.dirb{border:0;padding:0;font-size:12px;letter-spacing:0;font-weight:600}
+.dirb.long{color:var(--pos)}.dirb.short{color:var(--rd)}
+
+/* Cartões de ativos */
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tile{display:grid;justify-items:center;gap:4px;padding:14px 8px;border-radius:16px;background:var(--sf2);border:1px solid var(--bd);text-decoration:none;color:var(--tx);text-align:center;transition:border-color .15s,transform .15s var(--ease)}
+.tile:hover{border-color:var(--bd2);transform:translateY(-1px)}
+.tile .coin{border-radius:50%;width:36px;height:36px;margin-bottom:4px}
+.tile b{font-size:14px}.tile .num{font-size:14px}
+.tile-c{font-size:12.5px}
+@media(max-width:1000px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Notícias com miniatura à esquerda */
+.card .lrow:has(.news-thumb){flex-direction:row-reverse;justify-content:flex-end;align-items:center}
+.news-thumb{width:112px;height:72px;border-radius:12px}
+
+/* Início */
+.home-top{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}
+@media(max-width:600px){
+  .page-h h1{font-size:24px}
+  .page-h .mt,.page-h .okp{display:none}
+  .page-h .kicker{margin-bottom:2px}
+  .hero-price{font-size:34px}
+  .hc-svg{height:190px}
+  .news-thumb{width:96px;height:64px}
+}
+
+/* Barra inferior com a TRADEON AI no centro */
+@media(max-width:899px){
+  #bn{align-items:flex-end;padding-top:4px}
+  #bn a{gap:4px;font-size:11px}
+  #bn .on,:root[data-theme=light] #bn .on{color:var(--g-tx)}
+  #bn .on:before{content:none}
+  #bn a.on span{position:relative}
+  #bn a.on:not(.bn-c) span:after{content:"";position:absolute;left:15%;right:15%;bottom:-4px;height:2px;border-radius:2px;background:var(--g)}
+  #bn .bn-c{position:relative}
+  .bn-fab{display:grid;place-items:center;width:54px;height:54px;margin-top:-26px;border-radius:50%;background:var(--grad-gold);color:#141005;box-shadow:0 10px 24px -8px rgba(245,166,35,.7),0 0 0 5px var(--bg)}
+  :root[data-theme=light] .bn-fab{box-shadow:0 10px 24px -8px rgba(245,166,35,.7),0 0 0 5px #fff}
+  #bn .bn-c svg{color:#141005!important}
+  #bn .bn-c span{font-weight:600}
+}
+
+/* Academy: herói e cabeçalho da aula sem estourar a largura no celular */
+.ac-hero>*{min-width:0}
+.ac-hero .btn{white-space:normal;text-align:center;height:auto;min-height:44px;padding:10px 22px;line-height:1.3}
+.ac-lesson,.ac-lesson>*{min-width:0;max-width:100%}
+.ac-l-head{display:block;position:static;padding:0;border:0;background:none;backdrop-filter:none}
+.ac-md{overflow-wrap:anywhere}
+.ac-md .ac-table{display:block;overflow-x:auto}
+@media(max-width:1000px){.home-top{grid-template-columns:1fr}}
+.um-btn.ic{background:none!important;border:0;width:auto;min-width:24px;height:40px;border-radius:8px}
+@media(max-width:600px){header.hdr{gap:6px}header.hdr .ic{width:38px;height:38px;min-width:38px;min-height:38px}.av{width:38px;height:38px}}
+.hdr-more.on{border-color:var(--g);color:var(--g-tx)}
+.ms-prefs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid var(--bd)}
+.ms-prefs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--bd2);border-radius:var(--r-pill);background:transparent;color:var(--tx);font:inherit;font-weight:500;cursor:pointer}
+@media(max-width:600px){header.hdr .hdr-pref{display:none!important}}
+@media(max-width:420px){header.hdr:has(>a.btn) .logo.h .lg>span{display:none}header.hdr .btn{padding:0 14px;min-height:38px}}
+@media(max-width:350px){header.hdr .logo.h .lg>span{display:none}}

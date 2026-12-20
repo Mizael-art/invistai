@@ -9,9 +9,11 @@ import { clock, money, pct, relTime } from "@/lib/format";
 import { isStale } from "@/lib/freshness";
 import { Coin } from "@/components/ui/Coin";
 import { Chg } from "@/components/ui/Chg";
-import { LineChart, Spark } from "@/components/ui/LineChart";
+import { Spark } from "@/components/ui/LineChart";
 import { FavoriteButton } from "./FavoriteButton";
 import { RefreshButton } from "./RefreshButton";
+import { HeroChart } from "./HeroChart";
+import { priceHistory, type History } from "@/lib/market/history";
 import type { ProviderErrorCode } from "@/services/types";
 import type { Key } from "@/lib/i18n/dictionary";
 import { dict } from "@/lib/i18n/dictionary";
@@ -31,31 +33,41 @@ function Meta({ updatedAt, source, lang, tr }: { updatedAt: string | null; sourc
   return (<p className="src">{tr("home.updated")}: {clock(updatedAt, lang)} · {tr("home.source")}: {source}{isStale(updatedAt) && <span className="bd a stale">{tr("home.stale")}</span>}</p>);
 }
 
-/** Destaque do Início (estilo "patrimônio" da referência, com dados reais de mercado): BTC/USD, preço, variação 24h, gráfico de 7 dias e indicadores do período. */
+/** Destaque do Início: ativo, preço atual (CoinGecko, BTC/USD), variação 24h e o gráfico principal com períodos (Binance, BTC/USDT). */
 export async function MainChart() {
   const { lang, tr } = await getPrefs(); const r = await getTopCrypto();
   if (!r.ok) return <ProviderNotice code={r.error} />;
   const btc = r.data.find((a) => a.symbol === "BTC") ?? r.data[0];
   if (!btc) return <p className="note">{tr("home.noData")}</p>;
-  const sl = btc.sparkline, ch7 = sl.length > 1 && sl[0] ? ((sl[sl.length - 1] - sl[0]) / sl[0]) * 100 : null;   // derivado da própria série de 7 dias
-  const hi = sl.length ? Math.max(...sl) : null, lo = sl.length ? Math.min(...sl) : null;
+  const init: History | null = (await priceHistory(`${btc.symbol}USDT`, "1S").catch(() => null))
+    ?? (btc.sparkline.length > 1 ? { symbol: `${btc.symbol}USDT`, display: `${btc.symbol}/USD`, period: "1S", points: btc.sparkline.map((v) => [0, v] as [number, number]), source: "CoinGecko (7 dias)", fetchedAt: btc.updatedAt ?? "", noTime: true } : null);
+  const pt = lang === "pt";
+  const up = btc.changePct24h !== null && btc.changePct24h >= 0;
   return (<>
-    <div className="hero-top">
-      <div className="hero-head">
-        <div className="row" style={{ gap: 10 }}><Coin symbol={btc.symbol} /><span className="mt">{tr("home.hero")}</span><b>{btc.symbol}/USD</b></div>
-        <div className="row" style={{ gap: 12, alignItems: "center", marginTop: 10 }}><span className="num hero-price">{money(btc.price, lang)}</span><Chg v={btc.changePct24h} lang={lang} title={tr("ch.chg24h")} /></div>
-        <span className="bd" style={{ background: "var(--sf2)", color: "var(--mt)", marginTop: 12 }}>{tr("home.chart")}</span>
-      </div>
-      <div className="hero-chart"><LineChart tone="accent" values={sl} height={220} label={`${btc.name} — ${tr("home.chart")}`} labels={sl.length > 1 ? { max: money(Math.max(...sl), lang), min: money(Math.min(...sl), lang), start: tr("ch.7dAgo"), end: tr("ch.now") } : undefined} /></div>
+    <div className="hc-head">
+      <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Coin symbol={btc.symbol} /><span className="hc-name">{btc.name} · <b>{btc.symbol}/USD</b></span></div>
+      <span className="num hero-price">{money(btc.price, lang)}</span>
+      <span className={`hc-chg num ${btc.changePct24h === null ? "" : up ? "up" : "dn"}`}>{btc.changePct24h === null ? "—" : `${up ? "▲" : "▼"} ${pct(btc.changePct24h, lang)} (24h)`}</span>
     </div>
-    <div className="hero-kpis">
-      <div><small>{tr("home.k.24h")}</small><span className={`num ${btc.changePct24h === null ? "" : btc.changePct24h >= 0 ? "up" : "dn"}`}>{pct(btc.changePct24h, lang)}</span></div>
-      <div><small>{tr("home.k.7d")}</small><span className={`num ${ch7 === null ? "" : ch7 >= 0 ? "up" : "dn"}`}>{pct(ch7, lang)}</span></div>
-      <div><small>{tr("home.k.hi")}</small><span className="num">{hi === null ? "—" : money(hi, lang)}</span></div>
-      <div><small>{tr("home.k.lo")}</small><span className="num">{lo === null ? "—" : money(lo, lang)}</span></div>
-    </div>
-    <div style={{ marginTop: 12 }}><Meta updatedAt={btc.updatedAt} source="CoinGecko" lang={lang} tr={tr} /></div>
+    <HeroChart symbol={`${btc.symbol}USDT`} initial={init} lang={lang} labels={{ periods: { "1D": pt ? "1 dia" : "1 day", "1S": pt ? "1 semana" : "1 week", "1M": pt ? "1 mês" : "1 month", "3M": pt ? "3 meses" : "3 months", "1A": pt ? "1 ano" : "1 year" },
+      loading: tr("home.refreshing"), error: pt ? "Não foi possível carregar o gráfico agora." : "Could not load the chart right now.", retry: tr("err.retry"), empty: tr("home.noData"), source: pt ? "Gráfico" : "Chart", label: `${btc.name} — ${pt ? "período do gráfico" : "chart period"}` }} />
+    <div style={{ marginTop: 4 }}><Meta updatedAt={btc.updatedAt} source="CoinGecko" lang={lang} tr={tr} /></div>
   </>);
+}
+
+/** "Seus ativos favoritos": cartões com preço e variação 24h (CoinGecko) dos ativos que o usuário favoritou. Sem favoritos, não aparece. */
+export async function AssetTiles() {
+  const { lang } = await getPrefs(); const user = await getSessionUser(); if (!user) return null;
+  const favs = await listFavoriteIds(user.id, "asset"); if (!favs.size) return null;
+  const r = await getTopCrypto(); if (!r.ok) return null;
+  const list = r.data.filter((a) => favs.has(a.id)).slice(0, 6); if (!list.length) return null;
+  return (<section className="card tiles-card" data-testid="fav-tiles">
+    <div className="row sp"><h2>{lang === "pt" ? "Seus ativos favoritos" : "Your favorite assets"}</h2><Link href="/favoritos" className="lnk">{lang === "pt" ? "Ver todos" : "See all"} →</Link></div>
+    <div className="tiles">{list.map((a) => {
+      const up = a.changePct24h !== null && a.changePct24h >= 0;
+      return (<Link key={a.id} href={`/mercado/${a.id}`} className="tile" data-fav-tile={a.id}><Coin symbol={a.symbol} /><b>{a.symbol}</b><span className="num">{money(a.price, lang)}</span>
+        <span className={`num tile-c ${a.changePct24h === null ? "" : up ? "up" : "dn"}`}>{a.changePct24h === null ? "—" : `${up ? "▲" : "▼"} ${pct(a.changePct24h, lang)}`}</span></Link>);
+    })}</div></section>);
 }
 
 export async function Featured() {
