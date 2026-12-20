@@ -19,6 +19,13 @@ export interface AccountSnapshot {
 export class BrokerError extends Error {
   constructor(public code: "invalid_key" | "permission_denied" | "ip_not_allowed" | "rate_limited" | "unavailable" | "invalid_response" | "withdraw_enabled" | "read_disabled", msg?: string) { super(msg ?? code); }
 }
-export interface Creds { apiKey: string; apiSecret: string }
+export type Env = "live" | "testnet";
+export interface Creds { apiKey: string; apiSecret: string; env?: Env }
+/** Ordem de futuros perpétuos USDT (modo de posição única). Stop-loss é obrigatório. */
+export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit"; qty: number; price: number | null; stopLoss: number; takeProfit: number | null; leverage: number; clientId: string }
+export type OrderStatus = "accepted" | "filled" | "partially_filled" | "rejected" | "cancelled" | "unknown";
+export interface OrderResult { status: OrderStatus; exchangeOrderId: string | null; avgPrice: number | null; filledQty: number | null; error: string | null; protection: "attached" | "placed" | "failed" | null }
+export interface SymbolRules { qtyStep: number; minQty: number; minNotional: number; tickSize: number; maxLeverage: number }
+export class ExchangeReject extends Error { constructor(public reason: string) { super(reason); } }
 export const num = (v: unknown): number | null => { const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN; return Number.isFinite(n) ? n : null; };
 export const iso = (ms: unknown): string => { const n = num(ms); return n ? new Date(n).toISOString() : new Date(0).toISOString(); };

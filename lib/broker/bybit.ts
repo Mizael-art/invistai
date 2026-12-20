@@ -1,24 +1,28 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, iso, num, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
-/** Bybit API v5 (somente leitura nesta etapa). Assinatura: HMAC-SHA256(timestamp + apiKey + recvWindow + query). */
-const base = () => (process.env.BYBIT_BASE_URL || "https://api.bybit.com").replace(/\/$/, "");
+/** Bybit API v5. Assinatura: HMAC-SHA256(timestamp + apiKey + recvWindow + query|corpo JSON). Conta real ou testnet conforme a conexão. */
+const base = (c?: Creds) => (c?.env === "testnet" ? process.env.BYBIT_TESTNET_URL || "https://api-testnet.bybit.com" : process.env.BYBIT_BASE_URL || "https://api.bybit.com").replace(/\/$/, "");
 const RECV = "10000";
-async function get(c: Creds, path: string, params: Record<string, string> = {}): Promise<Record<string, unknown>> {
-  const qs = new URLSearchParams(params).toString(); const ts = String(Date.now());
-  const sign = createHmac("sha256", c.apiSecret).update(ts + c.apiKey + RECV + qs).digest("hex");
+type BybitRes = { retCode?: number; retMsg?: string; result?: Record<string, unknown> };
+async function raw(c: Creds, method: "GET" | "POST", path: string, params: Record<string, string> = {}, body?: Record<string, unknown>): Promise<BybitRes> {
+  const qs = new URLSearchParams(params).toString(); const ts = String(Date.now()); const payload = method === "POST" ? JSON.stringify(body ?? {}) : qs;
+  const sign = createHmac("sha256", c.apiSecret).update(ts + c.apiKey + RECV + payload).digest("hex");
   let res: Response;
-  try { res = await fetch(`${base()}${path}${qs ? `?${qs}` : ""}`, { headers: { "X-BAPI-API-KEY": c.apiKey, "X-BAPI-TIMESTAMP": ts, "X-BAPI-RECV-WINDOW": RECV, "X-BAPI-SIGN": sign }, cache: "no-store", signal: AbortSignal.timeout(10_000) }); }
+  try { res = await fetch(`${base(c)}${path}${qs ? `?${qs}` : ""}`, { method, body: method === "POST" ? payload : undefined, headers: { "X-BAPI-API-KEY": c.apiKey, "X-BAPI-TIMESTAMP": ts, "X-BAPI-RECV-WINDOW": RECV, "X-BAPI-SIGN": sign, ...(method === "POST" ? { "content-type": "application/json" } : {}) }, cache: "no-store", signal: AbortSignal.timeout(10_000) }); }
   catch { throw new BrokerError("unavailable"); }
   if (res.status === 403) throw new BrokerError("ip_not_allowed");
   if (res.status === 429) throw new BrokerError("rate_limited");
-  const j = (await res.json().catch(() => null)) as { retCode?: number; retMsg?: string; result?: Record<string, unknown> } | null;
+  const j = (await res.json().catch(() => null)) as BybitRes | null;
   if (!j || typeof j.retCode !== "number") throw new BrokerError(res.ok ? "invalid_response" : "unavailable");
-  if (j.retCode === 0) return j.result ?? {};
   if ([10003, 10004, 33004].includes(j.retCode)) throw new BrokerError("invalid_key");               // chave inválida / assinatura / expirada
   if (j.retCode === 10010) throw new BrokerError("ip_not_allowed");
   if (j.retCode === 10005) throw new BrokerError("permission_denied");
   if (j.retCode === 10006 || j.retCode === 10018) throw new BrokerError("rate_limited");
+  return j;
+}
+async function get(c: Creds, path: string, params: Record<string, string> = {}): Promise<Record<string, unknown>> {
+  const j = await raw(c, "GET", path, params); if (j.retCode === 0) return j.result ?? {};
   throw new BrokerError("unavailable", `bybit_${j.retCode}`);
 }
 const list = (r: Record<string, unknown>) => (Array.isArray(r.list) ? (r.list as Record<string, unknown>[]) : []);
@@ -58,4 +62,42 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
     equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: acct ? num(acct.totalAvailableBalance) : null, unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
     realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
     balances, positions: pos, openOrders: ord, trades: [...tr(execLinear, "Futuros USDT"), ...tr(execSpot, "Spot")].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors };
+}
+
+// ------------------------------------------------------------------ negociação (futuros lineares USDT, modo de posição única)
+const pub = async (c: Creds, path: string, params: Record<string, string>) => {
+  let r: Response; try { r = await fetch(`${base(c)}${path}?${new URLSearchParams(params)}`, { cache: "no-store", signal: AbortSignal.timeout(8_000) }); } catch { throw new BrokerError("unavailable"); }
+  const j = (await r.json().catch(() => null)) as BybitRes | null; if (!j || j.retCode !== 0) throw new BrokerError("unavailable"); return j.result ?? {};
+};
+export async function bybitRules(c: Creds, symbol: string): Promise<SymbolRules | null> {
+  const x = list(await pub(c, "/v5/market/instruments-info", { category: "linear", symbol }))[0]; if (!x || x.status !== "Trading") return null;
+  const lot = (x.lotSizeFilter ?? {}) as Record<string, unknown>, pf = (x.priceFilter ?? {}) as Record<string, unknown>, lf = (x.leverageFilter ?? {}) as Record<string, unknown>;
+  return { qtyStep: num(lot.qtyStep) ?? 0, minQty: num(lot.minOrderQty) ?? 0, minNotional: num(lot.minNotionalValue) ?? 0, tickSize: num(pf.tickSize) ?? 0, maxLeverage: num(lf.maxLeverage) ?? 1 };
+}
+export async function bybitMark(c: Creds, symbol: string): Promise<number | null> {
+  const x = list(await pub(c, "/v5/market/tickers", { category: "linear", symbol }))[0]; return x ? num(x.markPrice) ?? num(x.lastPrice) : null;
+}
+const STATUS: Record<string, OrderStatus> = { New: "accepted", Untriggered: "accepted", PartiallyFilled: "partially_filled", Filled: "filled", Cancelled: "cancelled", PartiallyFilledCanceled: "filled", Deactivated: "cancelled", Rejected: "rejected" };
+/** Situação da ordem pelo nosso ID (orderLinkId): abertas e, se já saiu delas, histórico. null = a corretora não conhece a ordem. */
+export async function bybitQuery(c: Creds, symbol: string, clientId: string): Promise<OrderResult | null> {
+  for (const path of ["/v5/order/realtime", "/v5/order/history"]) {
+    const o = list(await get(c, path, { category: "linear", symbol, orderLinkId: clientId }))[0];
+    if (o) return { status: STATUS[String(o.orderStatus)] ?? "unknown", exchangeOrderId: String(o.orderId), avgPrice: num(o.avgPrice) || null, filledQty: num(o.cumExecQty), error: o.orderStatus === "Rejected" ? String(o.rejectReason ?? "rejeitada") : null, protection: num(o.stopLoss) ? "attached" : null };
+  }
+  return null;
+}
+export async function bybitPlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string; tp: string | null }): Promise<OrderResult> {
+  const lev = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol: o.symbol, buyLeverage: String(o.leverage), sellLeverage: String(o.leverage) });
+  if (lev.retCode !== 0 && lev.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${lev.retMsg ?? lev.retCode}`);   // 110043 = já está nessa alavancagem
+  const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "long" ? "Buy" : "Sell", orderType: o.type === "market" ? "Market" : "Limit", qty: fmt.qty,
+    timeInForce: o.type === "market" ? "IOC" : "GTC", positionIdx: 0, orderLinkId: o.clientId, stopLoss: fmt.sl, slTriggerBy: "MarkPrice", tpslMode: "Full", slOrderType: "Market" };
+  if (fmt.price) body.price = fmt.price; if (fmt.tp) { body.takeProfit = fmt.tp; body.tpTriggerBy = "MarkPrice"; body.tpOrderType = "Market"; }
+  const r = await raw(c, "POST", "/v5/order/create", {}, body);
+  if (r.retCode !== 0) throw new ExchangeReject(r.retCode === 10001 && /position idx/i.test(r.retMsg ?? "") ? "conta em modo hedge — mude para modo de posição única" : `${r.retMsg ?? "recusada"} (${r.retCode})`);
+  const q = await bybitQuery(c, o.symbol, o.clientId).catch(() => null);
+  return q ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: "attached" };
+}
+export async function bybitCancel(c: Creds, symbol: string, clientId: string): Promise<void> {
+  const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderLinkId: clientId });
+  if (r.retCode !== 0 && r.retCode !== 110001) throw new ExchangeReject(`${r.retMsg ?? "cancelamento recusado"} (${r.retCode})`);   // 110001 = já não existe
 }

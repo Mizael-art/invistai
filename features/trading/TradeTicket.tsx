@@ -9,17 +9,37 @@ const TRADE_URL = { bybit: (s: string, spot: boolean) => (spot ? `https://www.by
   binance: (s: string, spot: boolean) => (spot ? `https://www.binance.com/pt-BR/trade/${s.replace(/USDT$/, "")}_USDT` : `https://www.binance.com/pt-BR/futures/${s}`) } as const;
 
 /** Tela de confirmação do trade: corretora/conta, ordem, tamanho, margem, perda no stop, custos e avisos.
- *  Nesta versão a TRADEON NÃO envia a ordem: o usuário copia os parâmetros ou abre a corretora. Nada é marcado como executado. */
+ *  Envio direto (futuros) só com a conexão com envio ligado, a caixa de confirmação marcada e o clique em "Enviar ordem".
+ *  O resultado mostrado é o que a CORRETORA respondeu: "executada" só quando ela confirma a execução. */
+const ERRMSG: Record<string, string> = { trading_disabled: "Envio desligado nesta conexão.", trade_permission_required: "A chave não tem permissão de negociar futuros.", risk_limit: "A perda estimada passa do seu limite por ordem.",
+  leverage_limit: "Alavancagem acima do seu limite.", daily_limit: "Limite de ordens do dia atingido.", stop_crossed: "O preço já passou do stop — setup inválido agora.", stop_wrong_side: "Stop do lado errado.",
+  below_min_qty: "Quantidade abaixo do mínimo do contrato.", below_min_notional: "Valor abaixo do mínimo da corretora.", symbol_unavailable: "Contrato indisponível nesta corretora.", price_far: "Preço limite muito longe do atual.",
+  plan_required: "Envio de ordens é do plano MAX.", rate_limited: "Muitas ordens seguidas. Aguarde.", invalid_key: "A corretora recusou a chave.", withdraw_enabled: "A chave tem saque habilitado — bloqueado.", ip_not_allowed: "A corretora bloqueou o IP.",
+  unavailable: "A corretora não respondeu. Nada foi confirmado — confira em Minha corretora antes de tentar de novo." };
+type Sent = { status: string; error: string | null; exchangeOrderId: string | null; id: string; avgPrice?: number | null; filledQty?: number | null; protection?: string | null } | { fail: string };
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: ConnLite[]; onClose: () => void }) {
   const [conn, setConn] = useState(conns[0]?.id ?? ""); const [type, setType] = useState<"mercado" | "limite">(op.entryType);
   const [tp, setTp] = useState(op.targets.length - 1); const [risk, setRisk] = useState(op.riskUsd); const [ok, setOk] = useState(false); const [copied, setCopied] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null); const clientId = useRef(newId()); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<Sent | null>(null);
   useEffect(() => { box.current?.focus(); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   const s = useMemo(() => sizePosition({ side: op.side, entry: op.entry, stop: op.stop, riskUsd: risk, capitalUsd: null, maxLeverage: op.sizing.leverage, feeRate: op.feeRate, slipPct: type === "mercado" ? op.slipPct : 0, rules: op.rulesVerified ? { qtyStep: 0, minQty: 0, minNotional: 0, tickSize: 0, maxLeverage: null, verified: true } : null, market: op.market }), [op, risk, type]);
-  const qty = risk === op.riskUsd ? op.sizing.qty : s.qty; const lev = op.sizing.leverage; const notional = qty * op.entry; const margin = op.market === "futures" ? notional / lev : notional;
+  const c0 = conns.find((x) => x.id === conn) ?? null;
+  const qty = risk === op.riskUsd ? op.sizing.qty : s.qty; const lev = Math.max(1, c0?.tradingEnabled ? Math.min(op.sizing.leverage, c0.maxLeverage) : op.sizing.leverage); const notional = qty * op.entry; const margin = op.market === "futures" ? notional / lev : notional;
   const loss = qty * Math.abs(op.entry - op.stop) + notional * op.feeRate * 2 + (type === "mercado" ? notional * op.slipPct / 100 : 0);
   const over = loss > op.riskUsd * 1.02;
-  const c = conns.find((x) => x.id === conn) ?? null;
+  const c = c0;
+  const canSend = !!c && c.tradingEnabled && op.market === "futures";
+  const overCap = !!c && c.tradingEnabled && loss > c.maxRiskUsd * 1.02;
+  const sendOrder = async () => {
+    if (!c || busy || sent) return; setBusy(true);
+    try {
+      const r = await fetch(`/api/broker/${c.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: clientId.current, symbol: op.symbol, side: op.side, type: type === "mercado" ? "market" : "limit",
+        qty, price: type === "limite" ? op.entry : null, stopLoss: op.stop, takeProfit: op.targets[tp] ?? null, leverage: lev, confirmed: true }) });
+      const j = await r.json().catch(() => ({})); setSent(r.ok ? j : { fail: j.error ?? "unavailable" });
+    } catch { setSent({ fail: "unavailable" }); } finally { setBusy(false); }
+  };
+  const verify = async () => { if (!sent || "fail" in sent) return; setBusy(true); const r = await fetch(`/api/broker/orders/${sent.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: '{"action":"sync"}' }).catch(() => null); const j = r ? await r.json().catch(() => null) : null; if (r?.ok && j) setSent({ ...sent, ...j }); setBusy(false); };
   const text = [`${op.display} ${op.side === "long" ? "LONG (compra)" : "SHORT (venda)"} — ${op.market === "futures" ? `futuros perpétuos, ${lev}x` : "spot"}`,
     `Ordem: ${type === "mercado" ? "a mercado" : `limitada em ${p(op.entry)}`}`, `Quantidade: ${qty}`, `Stop-loss: ${p(op.stop)}`, `Take-profit: ${p(op.targets[tp])}`,
     `Risco no stop (estimado, com custos): ${f(loss)} USDT`].join("\n");
@@ -29,9 +49,9 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
       <div className="row sp"><h2 id="tt-h">Confirmar trade</h2><button type="button" className="ic" aria-label="Fechar" onClick={onClose}>✕</button></div>
       <div className="tt-acc">
         <label className="field"><span>Corretora e conta de destino</span>
-          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "bybit" ? "Bybit" : "Binance"}{x.label ? ` · ${x.label}` : ""}{x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
+          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "bybit" ? "Bybit" : "Binance"}{x.label ? ` · ${x.label}` : ""}{x.env === "testnet" ? " (testnet)" : ""}{x.tradingEnabled ? " — envio ligado" : x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
             : <span className="src">Nenhuma corretora conectada. <a className="lnk" href="/corretora">Conectar</a></span>}</label>
-        <span className="bd v">Conta real</span>
+        {c?.env === "testnet" ? <span className="bd" data-testid="tt-env">Testnet</span> : <span className="bd r" data-testid="tt-env">Conta real</span>}
       </div>
       <dl className="tt-g">
         <div><dt>Ativo e direção</dt><dd><b>{op.display}</b> <span className={`dirb ${op.side}`}>{op.side === "long" ? "Long" : "Short"}</span></dd></div>
@@ -51,17 +71,31 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
       {risk !== op.riskUsd && <p className="src">Com risco de {f(risk)} USDT a quantidade passa a {s.qty}{s.ok ? "" : ` — ${s.reason}`}.</p>}
       <ul className="tt-w">
         {over && <li className="dn">A perda estimada passa do risco configurado — revise antes de operar.</li>}
+        {overCap && <li className="dn">A perda estimada ({f(loss)} USDT) passa do seu limite por ordem nesta conexão ({f(c!.maxRiskUsd)} USDT). Reduza o risco.</li>}
+        {c?.tradingEnabled && op.sizing.leverage > c.maxLeverage && <li>Alavancagem ajustada para {lev}x (seu limite nesta conexão). O risco no stop não muda.</li>}
         {op.funding && <li>{op.funding.note}</li>}
         {op.market === "futures" && <li>Alavancagem {lev}x: liquidação aproximada a ~{f(op.sizing.liqDistancePct, 1)}% da entrada (o stop está a {f(Math.abs(op.entry - op.stop) / op.entry * 100, 2)}%).</li>}
         {!op.rulesVerified && <li>Regras de quantidade/preço da corretora não verificadas — a corretora pode ajustar ou recusar.</li>}
         <li>Configure o stop-loss e o take-profit na própria corretora junto com a ordem. Este setup é análise técnica, não garantia.</li>
       </ul>
       <label className="tt-ok"><input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} /> Revisei os valores e entendo os riscos desta operação.</label>
-      <div className="tt-note" role="note"><b>Envio direto ainda não ativo.</b> Nesta versão a TRADEON não envia ordens para a corretora — nada foi enviado. Copie a ordem ou abra a corretora para executar você mesmo.</div>
+      {canSend ? (<div className={`tt-note${c!.env === "live" ? " live" : ""}`} role="note">{c!.env === "live" ? <><b>Conta real.</b> Ao clicar em Enviar ordem, a TRADEON envia esta ordem à {c!.exchange === "binance" ? "Binance" : "Bybit"} com stop-loss{op.targets[tp] ? " e take-profit" : ""}. Dinheiro real em risco.</> : <><b>Testnet.</b> Ordem de teste, sem dinheiro real.</>}</div>)
+        : <div className="tt-note" role="note"><b>Envio direto desligado.</b> {op.market === "spot" ? "Envio automático é só para futuros; no spot, " : c?.canTrade ? "Ligue o envio em Minha corretora → Envio de ordens, ou " : "Conecte uma chave com permissão de negociar (sem saque) e ligue o envio, ou "}copie a ordem / abra a corretora. Nada foi enviado.</div>}
+      {sent && ("fail" in sent ? <p className="note" role="alert" data-testid="tt-result" data-status="error">{ERRMSG[sent.fail] ?? ERRMSG.unavailable}</p>
+        : <div className={`tt-res ${sent.status}`} role="status" data-testid="tt-result" data-status={sent.status}>
+          <b>{sent.status === "filled" ? "Ordem executada pela corretora." : sent.status === "partially_filled" ? "Ordem executada parcialmente." : sent.status === "accepted" ? "Ordem aceita pela corretora — aberta, aguardando execução." : sent.status === "rejected" ? "A corretora recusou a ordem." : sent.status === "cancelled" ? "Ordem cancelada." : "Sem confirmação da corretora."}</b>
+          {sent.exchangeOrderId && <span className="src"> ID na corretora: {sent.exchangeOrderId}</span>}
+          {sent.avgPrice ? <span className="src"> · preço médio {p(sent.avgPrice)}</span> : null}
+          {sent.protection === "failed" && <div className="dn">O stop não foi aceito, então a entrada foi desfeita.</div>}
+          {sent.error && sent.status !== "filled" && <div className="src">{sent.error}</div>}
+          {sent.status === "unknown" && <div className="src">Não reenvie: confira o estado primeiro.</div>}
+          <div className="row" style={{ gap: 8, marginTop: 8 }}>{(sent.status === "unknown" || sent.status === "accepted" || sent.status === "partially_filled") && <button type="button" className="btn s sm" disabled={busy} onClick={verify} data-testid="tt-verify">Verificar na corretora</button>}<a className="btn s sm" href="/corretora?o=1">Ver em Minha corretora</a></div>
+        </div>)}
       <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
-        <button type="button" className="btn s" onClick={onClose}>Cancelar</button>
+        <button type="button" className="btn s" onClick={onClose}>{sent && !("fail" in sent) ? "Fechar" : "Cancelar"}</button>
         <button type="button" className="btn s" disabled={!ok} onClick={copy} data-testid="tt-copy">{copied ? "Copiado ✓" : "Copiar ordem"}</button>
-        <a className={`btn${ok ? "" : " dis"}`} aria-disabled={!ok} href={ok ? TRADE_URL[c?.exchange ?? "bybit"](op.symbol, op.market === "spot") : undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => !ok && e.preventDefault()} data-testid="tt-open">Abrir na {c?.exchange === "binance" ? "Binance" : "Bybit"} ↗</a>
+        {canSend ? <button type="button" className="btn" disabled={!ok || busy || overCap || !!(sent && !("fail" in sent))} onClick={sendOrder} data-testid="tt-send">{busy ? "Enviando…" : sent && !("fail" in sent) ? "Enviada" : c!.env === "live" ? "Enviar ordem (conta real)" : "Enviar ordem (testnet)"}</button>
+          : <a className={`btn${ok ? "" : " dis"}`} aria-disabled={!ok} href={ok ? TRADE_URL[c?.exchange ?? "bybit"](op.symbol, op.market === "spot") : undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => !ok && e.preventDefault()} data-testid="tt-open">Abrir na {c?.exchange === "binance" ? "Binance" : "Bybit"} ↗</a>}
       </div>
     </div>
   </div>);

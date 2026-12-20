@@ -40,11 +40,11 @@ const subRow = (uid) => subs.get(uid) || { plan_id: "free", status: "none", prov
 const aiTables = { ai_conversations: [], ai_messages: [] }; let aiSeq = 0; const aiRpc = [];
 const admins = new Set(); const vipCalls = []; const vipEvents = []; const audit = []; let evSeq = 0;
 const train = { instructions: '', instructions_updated_at: null, docs: [], examples: [] };
-const brokers = [];
+const brokers = []; const bkOrders = [];
 // ----- Achador de calls (espelha a migração 17; a lógica SQL real é testada no PGlite) -----
 const finder = { signals: [], runs: [], alerts: new Map(), push: [] };
 const canFinder = (uid) => !!uid && (["pro", "max"].includes(curPlan(uid)) || admins.has(uid));
-const resetBilling = () => { finder.signals.length = 0; finder.runs.length = 0; finder.alerts.clear(); finder.push.length = 0; grants.clear(); brokers.length = 0; train.instructions = ''; train.instructions_updated_at = null; train.docs.length = 0; train.examples.length = 0; admins.clear(); vipCalls.length = 0; vipEvents.length = 0; audit.length = 0; aiTables.ai_conversations.length = 0; aiTables.ai_messages.length = 0; aiRpc.length = 0; subs.clear(); payments.length = 0; subEvents.length = 0; aiUsage.clear(); webhookEvents.clear(); };
+const resetBilling = () => { finder.signals.length = 0; finder.runs.length = 0; finder.alerts.clear(); finder.push.length = 0; grants.clear(); brokers.length = 0; bkOrders.length = 0; train.instructions = ''; train.instructions_updated_at = null; train.docs.length = 0; train.examples.length = 0; admins.clear(); vipCalls.length = 0; vipEvents.length = 0; audit.length = 0; aiTables.ai_conversations.length = 0; aiTables.ai_messages.length = 0; aiRpc.length = 0; subs.clear(); payments.length = 0; subEvents.length = 0; aiUsage.clear(); webhookEvents.clear(); };
 const readBody = (req) => new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => { try { r(JSON.parse(d || "{}")); } catch { r({}); } }); });
 http.createServer(async (req, res) => {
   const u = new URL(req.url, "http://x"), send = (c, b, h = {}) => { res.writeHead(c, { "content-type": "application/json", ...h }); res.end(b === undefined ? "" : JSON.stringify(b)); };
@@ -307,7 +307,7 @@ http.createServer(async (req, res) => {
     return send(404, { code: "PGRST202" });
   }
   // ----- Corretoras: metadados por RLS (sem colunas cifradas); escrita/credenciais só via RPC com segredo -----
-  const BK_COLS = ["id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "status", "last_error", "last_checked_at", "created_at"];
+  const BK_COLS = ["id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "env", "trading_enabled", "max_order_risk_usd", "max_orders_day", "max_leverage", "status", "last_error", "last_checked_at", "created_at"];
   if (u.pathname === "/rest/v1/broker_connections") {
     const sub = subOf(req); if (!sub) return send(401, { code: "42501" });
     const cols = (u.searchParams.get("select") || "*").split(","); if (cols.some((c) => c === "*" || !BK_COLS.includes(c.trim()))) return send(403, { code: "42501", message: "permission denied for column" });
@@ -318,19 +318,51 @@ http.createServer(async (req, res) => {
     if (req.method === "PATCH") { const body = await readBody(req); if (Object.keys(body).some((k) => !["label", "bots_allowed"].includes(k))) return send(403, { code: "42501" }); mine.forEach((b) => Object.assign(b, body)); return send(200, mine.map(pick)); }
     return send(403, { code: "42501" });
   }
+  // ----- Envio de ordens (mesmas regras da migração 23, testada em Postgres real) -----
+  if (u.pathname === "/rest/v1/rpc/broker_trading_set") {
+    const b = await readBody(req), sub = subOf(req); if (!sub) return send(401, { code: "28000" });
+    const row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" });
+    if (b.p_enabled && (row.status !== "active" || !row.can_trade || !row.permissions?.futuresTrade)) return send(400, { code: "22023", message: "trade_permission_required" });
+    if ((b.p_max_risk !== null && b.p_max_risk !== undefined && (b.p_max_risk <= 0 || b.p_max_risk > 100000)) || (b.p_max_leverage != null && (b.p_max_leverage < 1 || b.p_max_leverage > 50))) return send(400, { code: "22023", message: "invalid" });
+    Object.assign(row, { trading_enabled: b.p_enabled ?? row.trading_enabled, max_order_risk_usd: b.p_max_risk ?? row.max_order_risk_usd, max_orders_day: b.p_max_orders ?? row.max_orders_day, max_leverage: b.p_max_leverage ?? row.max_leverage });
+    return send(200, null);
+  }
+  if (u.pathname === "/rest/v1/rpc/broker_order_begin" || u.pathname === "/rest/v1/rpc/broker_order_update") {
+    const b = await readBody(req), sub = subOf(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" }); if (!sub) return send(401, { code: "28000" });
+    if (u.pathname.endsWith("update")) { const o = bkOrders.find((x) => x.id === b.p_id && x.user_id === sub); if (o) Object.assign(o, { status: b.p_status, exchange_order_id: b.p_exchange_order_id ?? o.exchange_order_id, avg_price: b.p_avg ?? o.avg_price, filled_qty: b.p_filled ?? o.filled_qty, protection: b.p_protection ?? o.protection, error: b.p_error, updated_at: new Date().toISOString() }); return send(200, null); }
+    const ex = bkOrders.find((x) => x.client_order_id === b.p_client_id);
+    if (ex) return ex.user_id !== sub ? send(409, { code: "23505", message: "conflict" }) : send(200, [{ id: ex.id, existing: true, status: ex.status, exchange_order_id: ex.exchange_order_id, error: ex.error }]);
+    const c = brokers.find((x) => x.id === b.p_conn && x.user_id === sub); if (!c) return send(400, { code: "P0002", message: "not_found" });
+    if (c.status !== "active" || !c.can_trade) return send(400, { code: "22023", message: "trade_permission_required" });
+    if (!c.trading_enabled) return send(400, { code: "22023", message: "trading_disabled" });
+    if (b.p_est_loss > c.max_order_risk_usd * 1.02) return send(400, { code: "22023", message: "risk_limit" });
+    if (b.p_leverage > c.max_leverage) return send(400, { code: "22023", message: "leverage_limit" });
+    if (bkOrders.filter((x) => x.connection_id === c.id && Date.now() - Date.parse(x.created_at) < 864e5).length >= c.max_orders_day) return send(400, { code: "22023", message: "daily_limit" });
+    const o = { id: crypto.randomUUID(), user_id: sub, connection_id: c.id, exchange: c.exchange, env: c.env || "live", source: b.p_source, client_order_id: b.p_client_id, symbol: b.p_symbol, side: b.p_side, order_type: b.p_type, qty: b.p_qty, price: b.p_price, stop_loss: b.p_sl, take_profit: b.p_tp, leverage: b.p_leverage, est_loss_usd: b.p_est_loss, status: "pending", exchange_order_id: null, avg_price: null, filled_qty: null, protection: null, error: null, created_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    bkOrders.push(o); return send(200, [{ id: o.id, existing: false, status: o.status, exchange_order_id: null, error: null }]);
+  }
+  if (u.pathname === "/rest/v1/broker_orders") {
+    const sub = subOf(req); if (!sub) return send(401, { code: "42501" }); if (req.method !== "GET") return send(403, { code: "42501" });
+    const f = (k) => (u.searchParams.get(k) || "").replace(/^eq\./, ""); const cols = (u.searchParams.get("select") || "*").split(",");
+    let mine = bkOrders.filter((x) => x.user_id === sub && (!f("id") || x.id === f("id")) && (!f("client_order_id") || x.client_order_id === f("client_order_id"))).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const pick = (o) => (cols[0] === "*" ? o : Object.fromEntries(cols.map((c) => [c, o[c]])));
+    if (wantsObject) return mine.length === 1 ? send(200, pick(mine[0])) : mine.length === 0 ? send(406, { code: "PGRST116", details: "The result contains 0 rows" }) : send(406, { code: "PGRST116" });
+    return send(200, mine.slice(0, +(u.searchParams.get("limit") || 100)).map(pick));
+  }
+  if (u.pathname === "/__orders") return send(200, bkOrders);
   if (["/rest/v1/rpc/broker_save", "/rest/v1/rpc/broker_credentials", "/rest/v1/rpc/broker_mark"].includes(u.pathname)) {
     const b = await readBody(req), sub = subOf(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" }); if (!sub) return send(401, { code: "28000" });
     if (u.pathname.endsWith("broker_save")) {
       if (b.p_permissions?.withdraw) return send(400, { code: "22023", message: "withdraw_enabled" });
       if (brokers.filter((x) => x.user_id === sub).length >= 5) return send(400, { code: "22023", message: "too_many_connections" });
-      let row = brokers.find((x) => x.user_id === sub && x.exchange === b.p_exchange && x.key_hint === b.p_key_hint);
-      if (!row) { row = { id: crypto.randomUUID(), user_id: sub, created_at: new Date().toISOString(), bots_allowed: false }; brokers.push(row); }
-      Object.assign(row, { exchange: b.p_exchange, label: b.p_label || "", key_hint: b.p_key_hint, key_enc: b.p_key_enc, secret_enc: b.p_secret_enc, permissions: b.p_permissions, can_trade: !!b.p_can_trade, ip_restricted: !!b.p_ip_restricted, status: "active", last_error: null, last_checked_at: new Date().toISOString() });
+      let row = brokers.find((x) => x.user_id === sub && x.exchange === b.p_exchange && (x.env || "live") === (b.p_env || "live") && x.key_hint === b.p_key_hint);
+      if (!row) { row = { id: crypto.randomUUID(), user_id: sub, created_at: new Date().toISOString(), bots_allowed: false, max_order_risk_usd: 20, max_orders_day: 20, max_leverage: 10 }; brokers.push(row); }
+      Object.assign(row, { env: b.p_env || "live", trading_enabled: false, exchange: b.p_exchange, label: b.p_label || "", key_hint: b.p_key_hint, key_enc: b.p_key_enc, secret_enc: b.p_secret_enc, permissions: b.p_permissions, can_trade: !!b.p_can_trade, ip_restricted: !!b.p_ip_restricted, status: "active", last_error: null, last_checked_at: new Date().toISOString() });
       return send(200, row.id);
     }
     const row = brokers.find((x) => x.id === b.p_id && x.user_id === sub);
-    if (u.pathname.endsWith("broker_credentials")) return send(200, row ? [{ exchange: row.exchange, key_enc: row.key_enc, secret_enc: row.secret_enc }] : []);
-    if (row) Object.assign(row, { status: b.p_status, permissions: b.p_permissions ?? row.permissions, last_error: b.p_error, last_checked_at: new Date().toISOString(), bots_allowed: b.p_status === "invalid" ? false : row.bots_allowed });
+    if (u.pathname.endsWith("broker_credentials")) return send(200, row ? [{ exchange: row.exchange, env: row.env || "live", key_enc: row.key_enc, secret_enc: row.secret_enc, trading_enabled: !!row.trading_enabled, max_order_risk_usd: row.max_order_risk_usd, max_orders_day: row.max_orders_day, max_leverage: row.max_leverage, status: row.status, can_trade: row.can_trade }] : []);
+    if (row) { const lostTrade = b.p_permissions && !b.p_permissions.futuresTrade; Object.assign(row, { status: b.p_status, permissions: b.p_permissions ?? row.permissions, last_error: b.p_error, last_checked_at: new Date().toISOString(), bots_allowed: b.p_status === "invalid" ? false : row.bots_allowed, trading_enabled: b.p_status === "invalid" || lostTrade ? false : row.trading_enabled }); }
     return send(200, null);
   }
   // ----- Etapa 3: Calls VIP (RLS e funções admin_* simuladas; a lógica SQL real é testada no PGlite) -----
