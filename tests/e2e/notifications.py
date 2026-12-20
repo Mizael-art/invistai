@@ -50,9 +50,9 @@ try:
         pg.goto(B + "/notificacoes?cat=market&state=unread"); pg.wait_for_selector(".nt-item"); check("filtros combinados", pg.locator(".nt-item").count() == 1)
         pg.goto(B + "/notificacoes?cat=xx&state=zz&page=-3"); pg.wait_for_selector(".nt-item"); check("parâmetros inválidos caem no padrão", pg.locator(".nt-item").count() == 5)
         # abrir com destino → marca lida e navega
-        page(pg); pg.locator(".nt-item", has_text="Aviso de mercado").get_by_role("button", name="Abrir").click(); pg.wait_for_url("**/mercado"); pg.wait_for_selector("tbody tr", timeout=20000)
+        page(pg); pg.locator(".nt-item", has_text="Aviso de mercado").get_by_role("button", name="Abrir").click(); pg.wait_for_url("**/mercado"); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         ok_db = [n for n in notifs() if n["kind"] == "custom_market"][0]["read_at"] is not None
-        pg.reload(); pg.wait_for_selector("tbody tr", timeout=20000)
+        pg.reload(); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         check("abrir: navega ao destino e marca como lida", ok_db and bell(pg) == "3", f"db={ok_db} bell={bell(pg)}")
         page(pg); check("notificação sem destino não tem botão 'Abrir'", pg.locator(".nt-item", has_text="Aviso de notícias").get_by_role("button", name="Abrir").count() == 0)
         # marcar todas

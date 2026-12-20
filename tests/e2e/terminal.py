@@ -135,8 +135,9 @@ try:
         # mobile
         mb = b.new_context(viewport={"width": 390, "height": 844}, storage_state=c3.storage_state()).new_page(); mb.on("pageerror", lambda e: errs.append(str(e)))
         mb.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), ws_mock); mb.goto(B + "/trade"); mb.wait_for_selector(".tt-top")
-        check("mobile: abas Gráfico/Livro/Operar e sem rolagem horizontal", mb.locator(".tt-mtabs").is_visible() and not mb.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
-        mb.get_by_role("button", name="Operar").click(); check("mobile: aba Operar mostra o formulário", mb.locator(".tt-form").is_visible() and not mb.locator(".tt-chart").is_visible())
+        check("mobile (estilo app de corretora): formulário e livro lado a lado, gráfico recolhido, sem rolagem horizontal", mb.locator(".tt-form").is_visible() and mb.locator(".tt-book").is_visible() and not mb.locator(".tt-chart").is_visible() and not mb.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+        fb, bb = mb.locator(".tt-form").bounding_box(), mb.locator(".tt-book").bounding_box(); check("mobile: livro à direita do formulário", bb["x"] > fb["x"] + fb["width"] - 2 and abs(bb["y"] - fb["y"]) < 40, f"{fb} {bb}")
+        mb.click("[data-testid=tt-chart-toggle]"); check("mobile: botão mostra o gráfico", mb.locator(".tt-chart").is_visible())
         mb.screenshot(path="tests/e2e/shot_trade_mobile.png"); p3.screenshot(path="tests/e2e/shot_trade_desktop.png")
         check_js(errs)
         b.close()

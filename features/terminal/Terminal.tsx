@@ -25,7 +25,7 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
   const [connId, setConnId] = useState(conns[0]?.id ?? ""); const conn = conns.find((c) => c.id === connId) ?? null;
   const [snap, setSnap] = useState<AccountSnapshot | null>(null); const [snapErr, setSnapErr] = useState<string | null>(null); const [snapLoading, setSnapLoading] = useState(false);
   const [draft, setDraft] = useState<Level[]>([]); const [drawn, setDrawn] = useState<number[]>([]); const [drawMode, setDrawMode] = useState(false); const [picked, setPicked] = useState<number | null>(null);
-  const [mTab, setMTab] = useState<"chart" | "book" | "trade">("chart");
+  const [chartOpen, setChartOpen] = useState(false);
   const stream = useStream(symbol, interval);
   const inst = instruments.find((i) => i.symbol === symbol) ?? null; const tick = inst?.tickSize ?? 0.01;
   const tk = stream.ticker ?? tickers.get(symbol) ?? null;
@@ -61,7 +61,7 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
   const ch = tk?.change24hPct ?? null; const dp = decimals(tick); const fp = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
   const cd = useCountdown(tk?.nextFundingTime ?? null); const [feedLabel, feedTone] = FEED[stream.feed];
   return (
-    <div className="tt" data-mtab={mTab}>
+    <div className="tt" data-chart={chartOpen ? "open" : "closed"}>
       <header className="tt-top">
         <button type="button" className="tt-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`}>
           <b>{inst?.base ?? symbol.replace(/USDT$/, "")}<span>USDT</span></b><span className="bd">Perpétuo</span><span aria-hidden>▾</span></button>
@@ -79,11 +79,12 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
       </header>
       {catErr && <p className="note warn" role="alert">Não foi possível carregar o catálogo de contratos da Bybit agora. O gráfico continua funcionando para {symbol}.</p>}
       {conn?.exchange === "binance" && <p className="note">Os dados de mercado aqui são da Bybit. Sua conta é Binance: preços podem diferir levemente; o servidor valida tudo com os dados da Binance antes de enviar.</p>}
-      <nav className="tt-mtabs seg" aria-label="Seções do terminal"><button type="button" aria-pressed={mTab === "chart"} onClick={() => setMTab("chart")}>Gráfico</button><button type="button" aria-pressed={mTab === "book"} onClick={() => setMTab("book")}>Livro</button><button type="button" aria-pressed={mTab === "trade"} onClick={() => setMTab("trade")}>Operar</button></nav>
+      <div className="tt-mbar"><button type="button" className="chip" aria-pressed={chartOpen} aria-expanded={chartOpen} onClick={() => setChartOpen((v) => !v)} data-testid="tt-chart-toggle">{chartOpen ? "Ocultar gráfico" : "Mostrar gráfico"}</button>
+        <span className="mt">Marcação {fp(tk?.mark)} · Funding {tk?.fundingRate != null ? `${(tk.fundingRate * 100).toFixed(4)}%` : "—"} · {cd}</span></div>
       <div className="tt-grid">
         <div className="tt-a"><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} />
           {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</div>
-        <div className="tt-b"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => { setPicked(p); setMTab("trade"); }} /></div>
+        <div className="tt-b"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
         <div className="tt-c"><OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} /></div>
         <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} /></div>
       </div>

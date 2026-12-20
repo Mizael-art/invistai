@@ -24,7 +24,7 @@ export function BottomNav({ labels }: { labels: Record<string, string> }) {
     <nav id="bn" aria-label="Navegação inferior">
       {BOTTOM.map((n) => {
         const on = isActive(path, n.href), center = n.href === BOTTOM_CENTER;
-        return (<Link key={n.href} href={n.href} className={`${on ? "on" : ""}${center ? " bn-c" : ""}`} aria-current={on ? "page" : undefined} aria-label={center ? labels["nav.ai"] : undefined}>
+        return (<Link key={n.href} href={n.href} className={`${on ? "on" : ""}${center ? " bn-c" : ""}`} aria-current={on ? "page" : undefined} aria-label={center ? labels[n.key] : undefined}>
           {center ? <i className="bn-fab"><Icon name={n.icon} size={24} /></i> : <Icon name={n.icon} size={22} />}<span>{labels[n.key]}</span>
         </Link>);
       })}
