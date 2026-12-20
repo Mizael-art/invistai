@@ -7,6 +7,10 @@ import { fetchForexPairs } from "@/services/market/forex";
 import { getAssetNews, getLatestNews } from "@/services/news";
 import { listFavorites } from "@/services/favorites";
 import { toItems } from "@/lib/favorites";
+import { findOpportunities, DEFAULT_REQ, type Mode } from "@/lib/trading/opportunities";
+import { getEntitlements } from "@/services/subscription";
+import { can } from "@/lib/plans";
+import { listConnections, loadSnapshot } from "@/services/broker";
 
 /** Ferramentas do backend expostas ao modelo. Toda informação de mercado vem daqui (dados reais, com fonte e horário);
  *  o modelo só interpreta. Cada execução devolve `result` (JSON compacto para o modelo) e `blocks` (cartões para a interface). */
@@ -17,7 +21,9 @@ export type Block =
   | { type: "scan"; direction: string; items: { symbol: string; price: number; changePct24h: number; score: number; verdict: string; highlights: string[] }[]; scanned: number; source: string; asOf: string }
   | { type: "compare"; items: { symbol: string; currency: string; price: number | null; changePct24h: number | null; score: number; verdict: string; regime: string }[]; source: string; asOf: string }
   | { type: "news"; items: { title: string; source: string; url: string; publishedAt: string }[]; source: string; asOf: string }
-  | { type: "overview"; items: { symbol: string; name: string; price: number; changePct24h: number | null; currency: string }[]; source: string; asOf: string };
+  | { type: "overview"; items: { symbol: string; name: string; price: number; changePct24h: number | null; currency: string }[]; source: string; asOf: string }
+  | { type: "setups"; mode: string; items: { rank: number; display: string; side: "long" | "short"; setup: string; entry: number; stop: number; targets: number[]; rr: number; qty: number; lossAtStop: number; leverage: number; status: string; score: number }[]; scanned: number; source: string; asOf: string }
+  | { type: "account"; exchange: string; equity: number | null; available: number | null; upnl: number | null; rpnl7d: number | null; positions: { symbol: string; side: string; size: number; entry: number; pnl: number | null }[]; openOrders: number; source: string; asOf: string };
 export interface ToolCtx { userId: string; lang: "pt" | "en"; kb?: (q: string) => Promise<{ title: string; source: string | null; content: string }[]> }
 export interface ToolOut { result: unknown; blocks: Block[] }
 
@@ -35,6 +41,9 @@ export const TOOL_SCHEMAS = {
   search_knowledge_base: z.object({ query: z.string().trim().min(2).max(300) }),
   get_user_portfolio: z.object({}),
   get_economic_calendar: z.object({}),
+  find_trade_setups: z.object({ mode: z.enum(["scalp", "day", "swing", "hold"]).default("day"), market: z.enum(["futures", "spot"]).default("futures"), symbols: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/)).max(10).optional(),
+    risk_usdt: z.number().positive().max(100000).default(10), capital_usdt: z.number().positive().optional(), max_leverage: z.number().int().min(1).max(50).default(5), min_rr: z.number().min(1).max(10).optional() }),
+  get_broker_account: z.object({}),
 };
 export type ToolName = keyof typeof TOOL_SCHEMAS;
 const CLASS_DESC = "Classe do ativo: crypto (cripto, padrão), forex (pares de moedas, ex.: USD/BRL, EUR/USD — só diário). stock_br, stock_intl, fii e etf ainda não têm fonte integrada.";
@@ -49,6 +58,8 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
   { name: "search_market_news", description: "Notícias recentes de mercado (fonte e horário). Sem `query`, traz as últimas gerais.", parameters: { type: "object", properties: { query: { type: "string" } } } },
   { name: "get_user_portfolio", description: "Ativos que o usuário marcou como favoritos na plataforma (lista de acompanhamento; não há quantidades nem preço médio).", parameters: { type: "object", properties: {} } },
   { name: "search_knowledge_base", description: "Busca na base de conhecimento da TRADEON (métodos, playbooks, gestão de risco, glossário e materiais da equipe). Use para conceitos, metodologia e regras da casa.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
+  { name: "find_trade_setups", description: "IA de oportunidades: examina o mercado (velas fechadas, livro de ofertas, regras e funding dos perpétuos) no horizonte pedido (scalp, day, swing, hold), descarta o que não passa nos filtros (liquidez, spread, stop × volatilidade, R:R, quantidade mínima, risco, custos) e devolve até 3 setups com entrada, stop, alvos, R:R, tamanho pela regra de risco, alavancagem, taxas, funding, riscos e invalidação. Pode não haver nenhum — diga isso. Use para 'quero um trade agora', 'setup de scalp', 'as 3 melhores oportunidades', 'risco máximo de 10 USDT'. Nunca invente níveis: use só o que a ferramenta devolver. Nada é enviado à corretora.", parameters: { type: "object", properties: { mode: { type: "string", enum: ["scalp", "day", "swing", "hold"] }, market: { type: "string", enum: ["futures", "spot"] }, symbols: { type: "array", items: { type: "string" }, description: "Bases, ex.: BTC, ETH" }, risk_usdt: { type: "number", description: "Risco máximo por operação em USDT (padrão 10)" }, capital_usdt: { type: "number" }, max_leverage: { type: "integer" }, min_rr: { type: "number" } } } },
+  { name: "get_broker_account", description: "Conta da corretora conectada (somente leitura, plano MAX): patrimônio, disponível, P&L não realizado, P&L realizado em 7 dias, posições e ordens abertas, com horário. Use para 'como está minha carteira', 'minhas posições'.", parameters: { type: "object", properties: {} } },
   { name: "get_economic_calendar", description: "Calendário econômico (agenda de indicadores macro).", parameters: { type: "object", properties: {} } },
 ];
 
@@ -134,6 +145,22 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
         if (!ctx.kb) return { result: { available: false, message: "Base de conhecimento indisponível." }, blocks: [] };
         const hits = await ctx.kb(a.query as string);
         return { result: hits.length ? { items: hits.map((h) => ({ document: h.title, source: h.source, text: h.content })) } : { items: [], message: "Nada encontrado na base para essa busca." }, blocks: [] };
+      }
+      case "find_trade_setups": {
+        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "calls")) return { result: { error: "plan_required", message: "A IA de oportunidades é dos planos PRO e MAX." }, blocks: [] };
+        const r = await findOpportunities({ ...DEFAULT_REQ, mode: a.mode as Mode, market: a.market as "futures" | "spot", symbols: (a.symbols as string[] | undefined)?.length ? (a.symbols as string[]).map((x) => x.replace(/USDT$/, "")) : null,
+          riskUsd: a.risk_usdt as number, capitalUsd: (a.capital_usdt as number | undefined) ?? null, maxLeverage: a.max_leverage as number, minRR: (a.min_rr as number | undefined) ?? null });
+        const items = r.opportunities.map((o) => ({ rank: o.rank, display: o.display, side: o.side, setup: o.setup, entry: o.entry, stop: o.stop, targets: o.targets, rr: o.rr, qty: o.sizing.qty, lossAtStop: Number(o.sizing.lossAtStop.toFixed(2)), leverage: o.sizing.leverage, status: o.status, score: o.score }));
+        return { result: { ...r, opportunities: r.opportunities.map((o) => ({ ...o, sizing: { qty: o.sizing.qty, notional: o.sizing.notional, leverage: o.sizing.leverage, margin: o.sizing.margin, lossAtStop: o.sizing.lossAtStop, feesEst: o.sizing.feesEst } })), note: "Para operar, o usuário abre /oportunidades e confirma no ticket. A TRADEON ainda não envia ordens." },
+          blocks: [{ type: "setups", mode: r.request.mode, items, scanned: r.scanned, source: r.source, asOf: r.generatedAt }] };
+      }
+      case "get_broker_account": {
+        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "broker_api")) return { result: { error: "plan_required", message: "Conexão com corretora é do plano MAX." }, blocks: [] };
+        const conns = (await listConnections())?.filter((c) => c.status === "active") ?? []; if (!conns.length) return { result: { error: "no_connection", message: "Nenhuma corretora conectada. Conecte em /corretora." }, blocks: [] };
+        const r = await loadSnapshot(ctx.userId, conns[0].id); if (!r.ok) return { result: { error: r.code }, blocks: [] };
+        const s = r.data; const pos = s.positions.map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, mark: p.mark, pnl: p.pnl, pnlPct: p.pnlPct, leverage: p.leverage, sl: p.sl, tp: p.tp }));
+        return { result: { exchange: s.exchange, fetchedAt: s.fetchedAt, equityUsd: s.equityUsd, availableUsd: s.availableUsd, unrealizedPnlUsd: s.unrealizedPnlUsd, realizedPnl7dUsd: s.realizedPnl7dUsd, positions: pos, openOrders: s.openOrders.length, partialErrors: s.errors },
+          blocks: [{ type: "account", exchange: s.exchange === "bybit" ? "Bybit" : "Binance", equity: s.equityUsd, available: s.availableUsd, upnl: s.unrealizedPnlUsd, rpnl7d: s.realizedPnl7dUsd, positions: pos.slice(0, 6).map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, pnl: p.pnl })), openOrders: s.openOrders.length, source: s.exchange === "bybit" ? "Bybit (somente leitura)" : "Binance (somente leitura)", asOf: s.fetchedAt }] };
       }
       case "get_economic_calendar":
         return { result: { available: false, message: "O calendário econômico ainda não está integrado a uma fonte de dados. Não informe datas ou valores de indicadores sem fonte." }, blocks: [] };

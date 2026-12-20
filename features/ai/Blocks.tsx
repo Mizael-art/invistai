@@ -25,6 +25,18 @@ export function Blocks({ blocks, l, lang }: { blocks: Block[]; l: L; lang: Lang 
   if (!blocks?.length) return null;
   return (<div className="ai-blocks">{blocks.map((b, i) => {
     switch (b.type) {
+      case "setups": return (<section key={i} className="ai-card" data-testid="ai-setups" aria-label="Oportunidades">
+        <div className="row sp"><b>Oportunidades · {b.mode}</b><a className="lnk" href="/oportunidades">Abrir e confirmar →</a></div>
+        {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <ul className="ai-setups">{b.items.map((o) => (
+          <li key={o.rank}><b>{o.rank}. {o.display}</b> <span className={`dirb ${o.side}`}>{o.side === "long" ? "Long" : "Short"}</span> <span className="src">{o.setup}</span>
+            <div className="num src">Entrada {o.entry} · Stop {o.stop} · Alvos {o.targets.join(" / ")} · R:R {o.rr} · {o.qty} un. · risco {o.lossAtStop} USDT{o.leverage > 1 ? ` · ${o.leverage}x` : ""} · {o.status === "pronta" ? "pronta" : "aguardando entrada"}</div></li>))}</ul>}
+        <Src b={b} l={l} lang={lang} /></section>);
+      case "account": return (<section key={i} className="ai-card" data-testid="ai-account" aria-label="Conta">
+        <div className="row sp"><b>{b.exchange}</b><a className="lnk" href="/corretora">Ver conta →</a></div>
+        <div className="ai-acc"><div><span className="src">Patrimônio</span><b className="num">{b.equity === null ? "—" : `US$ ${b.equity.toFixed(2)}`}</b></div><div><span className="src">Disponível</span><b className="num">{b.available === null ? "—" : `US$ ${b.available.toFixed(2)}`}</b></div>
+          <div><span className="src">P&L aberto</span><b className={`num ${b.upnl !== null && b.upnl < 0 ? "dn" : "up"}`}>{b.upnl === null ? "—" : b.upnl.toFixed(2)}</b></div><div><span className="src">P&L 7 dias</span><b className={`num ${b.rpnl7d !== null && b.rpnl7d < 0 ? "dn" : "up"}`}>{b.rpnl7d === null ? "—" : b.rpnl7d.toFixed(2)}</b></div></div>
+        <p className="src">{b.positions.length} posição(ões) aberta(s) · {b.openOrders} ordem(ns) pendente(s)</p>
+        <Src b={b} l={l} lang={lang} /></section>);
       case "asset": return (<section key={i} className="ai-card" data-testid="ai-asset" aria-label={b.symbol}>
         <div className="row sp"><div><b className="ai-sym">{b.symbol}</b><div className="row" style={{ gap: 8, marginTop: 4 }}><span className="num">{px(b.price, b.currency, lang)}</span>{b.changePct24h !== null && <Chg v={b.changePct24h} lang={lang} />}</div></div>
           <div className="row" style={{ gap: 10 }}><span className={`bd ${VCLS[b.verdict] ?? "v"}`} data-testid="ai-verdict">{l[`ai.v.${b.verdict}`] ?? b.verdict}</span><Score v={b.score} /></div></div>

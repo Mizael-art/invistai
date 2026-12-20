@@ -35,6 +35,8 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/rss+xml; charset=utf-8" }); return res.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>${name}</title>${items}</channel></rss>`);
   }
   // Bybit pública (lista de pares spot): só alguns ativos do mock "existem" na Bybit.
+  if (u.pathname === "/bybitpub/v5/market/instruments-info" && u.searchParams.get("category") === "linear") return send(200, { retCode: 0, result: { list: ["SIGUSDT", "SHTUSDT", "SWPUSDT", "BTCUSDT"].map((symbol) => ({ symbol, status: "Trading", quoteCoin: "USDT", lotSizeFilter: { qtyStep: "0.001", minOrderQty: "0.001", minNotionalValue: "5" }, priceFilter: { tickSize: "0.0001" }, leverageFilter: { maxLeverage: "50" } })), nextPageCursor: "" } });
+  if (u.pathname === "/bybitpub/v5/market/tickers") return send(200, { retCode: 0, result: { list: [{ symbol: "SIGUSDT", fundingRate: "0.0001", nextFundingTime: String(Date.now() + 3600e3), markPrice: "1" }, { symbol: "SHTUSDT", fundingRate: "-0.0002", nextFundingTime: String(Date.now() + 3600e3), markPrice: "1" }] } });
   if (u.pathname === "/bybitpub/v5/market/instruments-info") return send(200, { retCode: 0, result: { list: [...["BTC", "ETH", "SOL", "XRP", "C7", "C8", "C9", "SIG", "SHT", "SWP"].map((b) => ({ baseCoin: b, quoteCoin: "USDT", status: "Trading" })), { baseCoin: "C10", quoteCoin: "USDT", status: "Closed" }, { baseCoin: "C11", quoteCoin: "USDC", status: "Trading" }] } });
   if (u.pathname === "/__search_calls") return send(200, { n: globalThis.__searchCalls || 0 });
   if (u.pathname.startsWith("/ok/fx")) return send(200, fx);
@@ -101,6 +103,7 @@ http.createServer(async (req, res) => {
       if (tf === "15m" && st.mode === "target" && sym === "SHTUSDT") { const l = cs[cs.length - 1]; cs = [...cs, { t: l.t + ms, o: l.c, h: l.c * 1.3, l: l.c * 0.999, c: l.c * 1.25, v: 500 }]; }
       return send(200, fmt(cs.slice(-lim), ms));
     }
+    if (u.pathname === "/finder/ticker/bookTicker") { const want = JSON.parse(u.searchParams.get("symbols") || "[]"); return send(200, want.filter((x) => SC[x]).map((sym) => { const c = SC[sym]().c15; const l = c[c.length - 1].c; return { symbol: sym, bidPrice: String(l * 0.99999), askPrice: String(l * 1.00001) }; })); }
     if (u.pathname === "/finder/ticker/24hr") return send(200, Object.keys(SC).map((sym, i) => { const c = SC[sym]().c15; const l = c[c.length - 1].c; return { symbol: sym, lastPrice: String(l), priceChangePercent: "1.5", highPrice: String(l * 1.02), lowPrice: String(l * 0.98), quoteVolume: String(9e8 - i * 1e7), closeTime: now }; }));
     return send(404, {});
   }

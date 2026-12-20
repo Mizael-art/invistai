@@ -100,3 +100,12 @@ export const PENDING_CLASSES: AssetClass[] = ["stock_br", "stock_intl", "fii", "
 export function providerFor(cls: AssetClass): MarketProvider { const p = PROVIDERS[cls]; if (!p) throw new EngineError("unsupported_asset_class"); return p; }
 /** Detecta a classe quando não informada: par de moedas fiduciárias conhecido → forex; caso contrário cripto. */
 export function guessClass(input: string): AssetClass { return forexProvider.resolve(input) && /^[A-Z]{3}[/ ]?[A-Z]{3}$/i.test(input.trim()) && !/USDT|USDC/i.test(input) ? "forex" : "crypto"; }
+
+/** Melhor oferta de compra/venda (spread) dos pares pedidos — dados públicos da Binance. Falha = sem filtro de spread (informado ao usuário). */
+const BOOK = z.array(z.object({ symbol: z.string(), bidPrice: z.string(), askPrice: z.string() }));
+export async function cryptoBook(symbols: string[]): Promise<Map<string, { bid: number; ask: number; spreadPct: number; mid: number }>> {
+  if (!symbols.length) return new Map();
+  const json = await getJson(`${cryptoBase()}/ticker/bookTicker?symbols=${encodeURIComponent(JSON.stringify(symbols))}`, 0);
+  const p = BOOK.safeParse(json); if (!p.success) throw new EngineError("invalid_response");
+  return new Map(p.data.map((b) => { const bid = +b.bidPrice, ask = +b.askPrice, mid = (bid + ask) / 2; return [b.symbol, { bid, ask, mid, spreadPct: mid > 0 ? ((ask - bid) / mid) * 100 : NaN }]; }));
+}

@@ -72,7 +72,7 @@ export interface MultiTf {
   regime: string; evidence: { favor: Evidence[]; contra: Evidence[]; risco: Evidence[] };
   reference: { invalidation: number | null; targets: number[]; rr: (number | null)[]; note: string } | null;
 }
-const W: Record<Timeframe, number> = { "1d": 0.35, "4h": 0.3, "1h": 0.2, "15m": 0.15 };
+const W: Record<Timeframe, number> = { "1w": 0.4, "1d": 0.35, "4h": 0.3, "1h": 0.2, "15m": 0.15, "5m": 0.1 };
 
 export function consolidate(tfs: Partial<Record<Timeframe, TfAnalysis>>, opts: { minTfs?: number; expected?: Timeframe[] } = {}): MultiTf {
   const minTfs = opts.minTfs ?? 2; const expected = opts.expected ?? (Object.keys(W) as Timeframe[]);
