@@ -28,7 +28,7 @@ try:
         pg.screenshot(path="docs/screenshots/etapa06_desktop_light_en.png"); ctx.clear_cookies()
         check("sem erros de JS", not errs, "; ".join(errs)[:200])
         mb = b.new_context(viewport={"width": 390, "height": 844}).new_page(); mb.goto(B + "/vip"); mb.wait_for_selector("h1")
-        check("mobile: 'Mais' ativo com VIP marcado na folha", mb.locator("#bn .on").inner_text().strip() == "Mais" and (mb.get_by_test_id("bn-more").click() or mb.locator("#more-sheet a.on").inner_text().strip() == "VIP"))
+        check("mobile: botão ⋯ marcado e VIP marcado na folha", "on" in (mb.get_by_test_id("bn-more").get_attribute("class") or "") and (mb.get_by_test_id("bn-more").click() or mb.locator("#more-sheet a.on").inner_text().strip() == "VIP"))
         check("mobile: sem rolagem horizontal", not mb.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
         mb.screenshot(path="docs/screenshots/etapa06_mobile.png")
         b.close()

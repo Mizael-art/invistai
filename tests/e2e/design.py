@@ -38,15 +38,15 @@ try:
         check("tipografia Inter servida pelo próprio app (sem Google Fonts)", "Inter" in fam and loaded and not ext, f"{fam} {loaded} {ext[:1]}")
         btn = pg.get_by_role("button", name="Atualizar dados")
         pb = pg.evaluate("()=>{const a=document.createElement('a');a.className='btn';document.querySelector('main').append(a);const c=getComputedStyle(a);const r=[c.backgroundImage,c.color,c.backgroundColor];a.remove();return r}")
-        check("botão principal dourado sólido com texto escuro; secundário neutro", pb[0] == "none" and pb[2] == "rgb(245, 166, 35)" and pb[1] == "rgb(11, 11, 13)" and btn.evaluate("e=>getComputedStyle(e).backgroundImage") == "none", str(pb))
+        check("botão principal em pílula dourada (degradê) com texto escuro; secundário neutro", "linear-gradient" in pb[0] and pb[1] == "rgb(20, 16, 5)" and btn.evaluate("e=>getComputedStyle(e).backgroundImage") == "none", str(pb))
         r = pg.evaluate(CONTRAST, [["#F4F1EA", "#0B0B0D"], ["#A6A098", "#171719"], ["#A6A098", "#1F1F22"], ["#0B0B0D", "#F5A623"], ["#F5A623", "#171719"], ["#20C997", "#171719"], ["#FF6474", "#171719"], ["#60A5FA", "#171719"], ["#171719", "#F5F5F3"], ["#66645F", "#FFFFFF"], ["#9A6206", "#FFFFFF"], ["#171719", "#F5A623"], ["#087F5B", "#FFFFFF"], ["#C83E50", "#FFFFFF"], ["#2563A6", "#FFFFFF"]])
         check("contraste AA (≥ 4,5:1) para texto principal, secundário, positivo e negativo nos dois temas", all(x >= 4.5 for x in r), str([round(x, 1) for x in r]))
         lc = b.new_context(viewport={"width": 1440, "height": 900}); lc.add_cookies([{"name": "iv_theme", "value": "light", "url": B}]); lp = lc.new_page(); lp.goto(B + "/"); lp.wait_for_selector(".lrow", timeout=20000)
         check("tema claro projetado: fundo #F5F5F3, cards brancos, dourado escuro para texto, positivo legível", lp.evaluate("document.documentElement.dataset.theme") == "light" and [var(lp, v).upper() for v in ["--background", "--surface", "--surface-elevated", "--border", "--accent-text", "--accent-soft", "--text-secondary", "--positive", "--negative"]] == ["#F5F5F3", "#FFFFFF", "#F0F0ED", "#E4E2DC", "#9A6206", "#FFF0D2", "#66645F", "#087F5B", "#C83E50"])
-        rad = pg.locator("main .card").first.evaluate("e=>getComputedStyle(e).borderRadius"); check("cards com raio de 16px e borda discreta", rad == "16px")
+        rad = pg.locator("main .card").first.evaluate("e=>getComputedStyle(e).borderRadius"); check("cards com raio de 18px e borda discreta", rad == "18px")
         # ===== gráfico =====
-        ch = pg.locator("main svg.linechart").first
-        check("gráfico do Início: área, grade, rótulos de máxima/mínima e período", ch.locator("polygon").count() == 1 and ch.locator("line").count() >= 3 and pg.locator(".chart-mm span").count() == 2 and "há 7 dias" in pg.locator(".chart-ax").last.inner_text())
+        ch = pg.locator("main svg.hc-svg").first
+        check("gráfico do Início: área, grade, eixo de preço, bolha do último preço e períodos 1D–1A", ch.locator("polygon").count() == 1 and ch.locator("line").count() >= 3 and pg.locator(".hc-ax span").count() == 4 and pg.locator(".hc-tip").count() == 1 and pg.locator(".hc-per button").all_inner_texts() == ["1D", "1S", "1M", "3M", "1A"])
         # ===== navegação desktop =====
         groups = pg.locator("aside [role=group]").evaluate_all("g=>g.map(x=>x.getAttribute('aria-label'))")
         check("menu lateral agrupado: Explorar, Aprenda e evolua, Minha conta", groups == ["Explorar", "Aprenda e evolua", "Minha conta"])
@@ -59,13 +59,13 @@ try:
         check("menu: cada item abre a tela certa e fica marcado como ativo", not bad, ", ".join(bad))
         # ===== mobile: barra inferior + Mais =====
         mc = b.new_context(viewport={"width": 390, "height": 844}); mp = mc.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)[:60] + " @ mobile | após: " + LAST[0])); login(mp, "ok4002@teste.com")
-        check("mobile: barra inferior com Início, Mercado, Achador de calls, Aprender e Mais", mp.locator("#bn > *").all_inner_texts() == ["Início", "Mercado", "Achador de calls", "Aprender", "Mais"])
+        check("mobile: barra inferior com Início, Mercado, IA no centro, Calls e Aprender", [t.strip() for t in mp.locator("#bn > *").all_inner_texts()] == ["Início", "Mercado", "IA", "Calls", "Aprender"] and mp.locator("#bn > *").nth(2).evaluate("e=>e.classList.contains('bn-c')"))
         mp.get_by_test_id("bn-more").click(); mp.wait_for_selector("#more-sheet")
-        check("'Mais' abre folha com TRADEON AI, Notícias, VIP, Favoritos, Corretora, Notificações, Perfil, Assinatura e Suporte (foco no primeiro item)", mp.locator("#more-sheet a").all_inner_texts() == ["TRADEON AI", "Notícias", "VIP", "Favoritos", "Corretora", "Notificações", "Perfil", "Assinatura", "Suporte"] and mp.get_by_test_id("bn-more").get_attribute("aria-expanded") == "true" and mp.evaluate("document.activeElement.textContent") == "TRADEON AI")
+        check("'Mais' (⋯ no cabeçalho) abre folha com Notícias, VIP, Favoritos, Corretora, Notificações, Perfil, Assinatura e Suporte (foco no primeiro item)", mp.locator("#more-sheet a").all_inner_texts() == ["Notícias", "VIP", "Favoritos", "Corretora", "Notificações", "Perfil", "Assinatura", "Suporte"] and mp.get_by_test_id("bn-more").get_attribute("aria-expanded") == "true" and mp.evaluate("document.activeElement.textContent") == "Notícias")
         mp.keyboard.press("Escape"); check("Esc fecha a folha e devolve o foco ao botão", mp.locator("#more-sheet").count() == 0 and mp.evaluate("document.activeElement.dataset.testid") == "bn-more")
         mp.get_by_test_id("bn-more").click(); mp.mouse.click(195, 60); check("tocar fora fecha a folha", mp.locator("#more-sheet").count() == 0)
         mp.get_by_test_id("bn-more").click(); mp.locator("#more-sheet a", has_text="Perfil").click(); mp.wait_for_url("**/perfil"); mp.wait_for_selector("#pf-name", timeout=15000)
-        check("item da folha navega, a folha fecha e 'Mais' fica ativo", mp.locator("#more-sheet").count() == 0 and mp.locator("#bn .on").inner_text().strip() == "Mais")
+        check("item da folha navega, a folha fecha e o botão ⋯ fica marcado", mp.locator("#more-sheet").count() == 0 and "on" in (mp.get_by_test_id("bn-more").get_attribute("class") or ""))
         mp.locator("#bn a", has_text="Aprender").click(); mp.wait_for_url("**/aprender"); mp.wait_for_load_state("domcontentloaded"); check("atalho Aprender na barra inferior", mp.locator("#bn a.on").inner_text().strip() == "Aprender")
         mp.goto(B + "/"); mp.wait_for_selector(".lrow", timeout=20000)
         hb = mp.locator("header").bounding_box(); kids = mp.locator("header > *:visible").evaluate_all("e=>e.map(x=>{const r=x.getBoundingClientRect();return [r.left,r.right]})")

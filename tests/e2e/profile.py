@@ -56,7 +56,7 @@ try:
         r = pg.request.put(B + "/api/profile", headers={"content-type": "application/json"}, data="{x"); check("API: JSON inválido → 400", r.status == 400)
         codes = pg.evaluate("Promise.all(Array.from({length:24},()=>fetch('/api/profile',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify({name:'Ana Souza',phone:'(21) 98765-4321'})}).then(r=>r.status)))"); check("API: limite de requisições → 429", 429 in codes, str(sorted(set(codes))))
         # --- preferências do app ---
-        perfil(pg); pg.get_by_role("button", name="Claro").click(); pg.wait_for_function("document.documentElement.dataset.theme==='light'", timeout=10000); reload_wait(pg)
+        perfil(pg); pg.get_by_role("button", name="Claro").click(); pg.wait_for_function("document.documentElement.dataset.theme==='light'", timeout=10000); pg.get_by_text("Preferência salva na sua conta.").wait_for(timeout=10000); reload_wait(pg)
         check("tema Claro: aplicado, salvo na conta e marcado", stats()["profileWrites"][-1].get("theme") == "light" and pg.get_by_role("button", name="Claro").get_attribute("aria-pressed") == "true")
         pg.get_by_role("button", name="English (US)").click(); pg.wait_for_function("document.documentElement.lang==='en'", timeout=10000); reload_wait(pg)
         check("idioma English: interface em inglês, salvo na conta", stats()["profileWrites"][-1].get("lang") == "en" and "My profile" in pg.inner_text("h1") and pg.get_by_role("button", name="English (US)").get_attribute("aria-pressed") == "true")

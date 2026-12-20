@@ -36,7 +36,7 @@ try:
         check("A: não marca como desatualizado", "Desatualizado" not in txt)
         pg.wait_for_function("document.querySelector('main').innerText.includes('ainda não configurada')", timeout=10000); check("A: mensagem de outras categorias pendentes", "ainda não configurada" in pg.inner_text("main"))
         check("A: notícias com fonte e link externo seguro", pg.locator("a[href^='https://exemplo.test'][rel*='noopener']").count() == 3)
-        check("A: gráfico principal SVG", pg.locator("svg.linechart").count() == 1)
+        check("A: gráfico principal SVG", pg.locator("svg.hc-svg").count() == 1)
         check("A: sidebar com Início ativo", pg.locator("aside a.nav.on").inner_text().strip() == "Início")
         # favorito sem Supabase -> mensagem e estado revertido
         btn = pg.locator(".lrow button[aria-label='Favoritar']").first; btn.click(); pg.wait_for_selector(".fav-msg", timeout=5000)
@@ -60,7 +60,7 @@ try:
         # --- Mobile ---
         ctx = b.new_context(viewport={"width": 390, "height": 844}); m = ctx.new_page()
         m.goto("http://127.0.0.1:3101/"); m.wait_for_selector(".lrow", timeout=15000)
-        check("A-mobile: barra inferior com 4 atalhos + 'Mais' visível", m.locator("#bn a").count() == 4 and m.get_by_test_id("bn-more").is_visible() and m.locator("#bn").is_visible())
+        check("A-mobile: barra inferior com 5 atalhos (IA no centro) + '⋯' visível no cabeçalho", m.locator("#bn a").count() == 5 and m.locator("#bn a.bn-c").count() == 1 and m.get_by_test_id("bn-more").is_visible() and m.locator("#bn").is_visible())
         check("A-mobile: sidebar oculta", not m.locator("aside").is_visible())
         check("A-mobile: sem rolagem horizontal", not m.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
         m.screenshot(path="tests/e2e/shot_mobile_dark.png", full_page=True)
