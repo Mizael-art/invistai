@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -593,5 +593,22 @@ describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket priva
       expect(await fails(db.query("insert into public.app_downloads (release_id) values ($1)", [rid]))).toBe(true);
       expect((await db.query("select id from public.app_downloads")).rows).toEqual([]);
     });
+  });
+  it("bot simulado: escrita só com segredo, leitura só para admin, posição aberta única por estratégia/ativo", async () => {
+    const S = "s".repeat(40), Adm = "88888888-8888-4888-8888-888888888888";
+    await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
+    const ops = { accounts: [{ id: "principal", name: "Bot", start_equity: 1000, equity: 1000, peak: 1000, validated: true }],
+      open: [{ id: "99999999-9999-4999-8999-999999999999", account_id: "principal", strategy_id: "s1", symbol: "BTCUSDT", side: "long", entry: 100, qty: 1, stop: 95, target: "", trail_atr: 3, risk_usd: 5, opened_at: new Date().toISOString(), signal_bar: new Date().toISOString(), max_until: "", last_check: new Date().toISOString() }],
+      events: [{ account_id: "principal", kind: "open", message: "Long BTC" }], equity: [{ account_id: "principal", at: new Date().toISOString(), equity: 1000 }], state: [{ key: "meta:last_tick", value: "x" }] };
+    expect(await fails(as(null, () => db.query("select public.bot_apply($1, $2)", ["errado".repeat(8), JSON.stringify(ops)])))).toBe(true);
+    await as(null, () => db.query("select public.bot_apply($1, $2)", [S, JSON.stringify(ops)]));
+    await as(null, () => db.query("select public.bot_apply($1, $2)", [S, JSON.stringify({ open: [{ ...ops.open[0], id: "99999999-9999-4999-8999-999999999998" }] })]));
+    const l = (await as(null, () => db.query<{ j: { open: unknown[]; accounts: unknown[] } }>("select public.bot_load($1) j", [S]))).rows[0].j; expect(l.open).toHaveLength(1); expect(l.accounts).toHaveLength(1);
+    await as(null, () => db.query("select public.bot_apply($1, $2)", [S, JSON.stringify({ update: [{ id: ops.open[0].id, status: "closed", exit: 95, pnl: -5.2, r: -1.04, reason: "stop", closed_at: new Date().toISOString() }] })]));
+    expect((await db.query<{ status: string }>("select status from public.bot_positions where id = $1", [ops.open[0].id])).rows[0].status).toBe("closed");
+    expect(await fails(as(A, () => db.query("select public.bot_view()")))).toBe(true);
+    expect(await fails(as(A, () => db.query("select * from public.bot_positions")))).toBe(true);
+    await db.query("insert into auth.users (id, email, encrypted_password) values ($1, 'adm@t.com', 'h') on conflict do nothing", [Adm]); await db.query("insert into public.app_admins (user_id) values ($1) on conflict do nothing", [Adm]);
+    const v = (await as(Adm, () => db.query<{ j: { positions: unknown[]; events: unknown[] } }>("select public.bot_view() j"))).rows[0].j; expect(v.positions).toHaveLength(1); expect(v.events.length).toBeGreaterThan(0);
   });
 });

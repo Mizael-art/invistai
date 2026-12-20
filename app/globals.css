@@ -1266,3 +1266,25 @@ button.tt-brow{cursor:pointer}button.tt-brow:hover{background:var(--sf2)}
 }
 .tt-sel,.tt-lev select{padding:4px 26px 4px 10px!important;background-position:calc(100% - 15px) 50%,calc(100% - 10px) 50%!important;width:auto}
 .tt-qty .tt-sel{min-width:86px}
+
+/* ---------- Bot simulado (/bot) ---------- */
+.bot{display:flex;flex-direction:column;gap:14px;min-width:0}
+.bot-sim{border-color:color-mix(in srgb,var(--am) 45%,transparent);background:var(--am-bg);color:var(--tx)}
+.bot-accs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px}
+.bot-acc{display:flex;flex-direction:column;gap:8px}
+.bot-acc-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.bot-acc-h .bd{margin-left:6px}
+.bd.warnb{background:var(--am-bg);color:var(--am)}
+.bot-ret{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.bot-eq{display:flex;flex-direction:column}.bot-eq .mono{font-size:22px;font-weight:600}.bot-eq .mt{font-size:12.5px}
+.bot-spark{width:100%;height:64px}.bot-spark-empty{font-size:12.5px;padding:18px 0}
+.bot-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0}.bot-kpi dt{font-size:11.5px;color:var(--mt)}.bot-kpi dd{margin:0;font-weight:600}
+.bot-desc{font-size:12.5px;margin:0}
+.bot-tabs{width:auto}
+.bot-tbl{overflow-x:auto;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r)}
+.bot-tr{display:grid;grid-template-columns:1.2fr 1.8fr 1fr 1fr 1fr 1.3fr 1fr;gap:10px;align-items:center;padding:9px 12px;border-top:1px solid var(--bd);font-size:13px;min-width:760px}
+.bot-tr.bot-r{grid-template-columns:2.2fr 1fr 1fr 1fr 1fr 1fr 1fr}
+.bot-th{border-top:0;color:var(--mt);font-size:11.5px}
+.bot-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r)}
+.bot-log li{padding:8px 12px;border-top:1px solid var(--bd);font-size:13px}.bot-log li:first-child{border-top:0}.bot-log time{font-size:11.5px;margin-right:6px}
+.bot-log li[data-kind=open]{border-left:3px solid var(--pu)}.bot-log li[data-kind=close]{border-left:3px solid var(--g)}.bot-log li[data-kind=pause],.bot-log li[data-kind=warn]{border-left:3px solid var(--am)}
+.bot-res{display:flex;flex-direction:column;gap:10px}.bot-res p{margin:0;font-size:13px}
