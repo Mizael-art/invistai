@@ -26,12 +26,18 @@ export async function exchange(req, res, u, send) {
       if (st.mode.create === "reject") { send(200, { retCode: 110007, retMsg: "ab not enough for new order", result: {} }); return true; }
       if (st.orders.has(b.orderLinkId)) { send(200, { retCode: 10001, retMsg: "OrderLinkedID is duplicate", result: {} }); return true; }
       const o = { ex: "bybit", env, orderLinkId: b.orderLinkId, orderId: `by-${st.orders.size + 1}`, symbol: b.symbol, side: b.side, orderType: b.orderType, qty: b.qty, price: b.price ?? "", stopLoss: b.stopLoss ?? "", takeProfit: b.takeProfit ?? "",
-        orderStatus: b.orderType === "Market" ? "Filled" : "New", avgPrice: b.orderType === "Market" ? String(MARK[b.symbol]) : "", cumExecQty: b.orderType === "Market" ? b.qty : "0" };
+        reduceOnly: !!b.reduceOnly, orderStatus: b.orderType === "Market" ? "Filled" : "New", avgPrice: b.orderType === "Market" ? String(MARK[b.symbol]) : "", cumExecQty: b.orderType === "Market" ? b.qty : "0" };
       st.orders.set(b.orderLinkId, o);
       if (st.mode.create === "drop") { res.writeHead(502); res.end("bad gateway"); return true; }       // a corretora recebeu, mas a resposta se perdeu
       R({ orderId: o.orderId, orderLinkId: o.orderLinkId }); return true;
     }
-    if (p === "/v5/order/cancel") { const o = st.orders.get(b.orderLinkId); if (!o || o.orderStatus !== "New") send(200, { retCode: 110001, retMsg: "order not exists or too late to cancel", result: {} }); else { o.orderStatus = "Cancelled"; R({ orderId: o.orderId }); } return true; }
+    if (p === "/v5/order/cancel") { const o = b.orderId ? [...st.orders.values()].find((x) => x.orderId === b.orderId) : st.orders.get(b.orderLinkId); if (!o || o.orderStatus !== "New") send(200, { retCode: 110001, retMsg: "order not exists or too late to cancel", result: {} }); else { o.orderStatus = "Cancelled"; R({ orderId: o.orderId }); } return true; }
+    // conta simulada (terminal): saldo fixo, posição líquida a partir das ordens a mercado executadas
+    if (p === "/v5/account/wallet-balance") { R({ list: [{ totalEquity: "1000", totalAvailableBalance: "900", totalPerpUPL: "0", coin: [{ coin: "USDT", walletBalance: "1000", availableToWithdraw: "900", usdValue: "1000" }] }] }); return true; }
+    if (p === "/v5/position/list") { const net = new Map(); for (const o of st.orders.values()) if (o.ex === "bybit" && o.env === env && o.orderStatus === "Filled") { const q = +o.cumExecQty * (o.side === "Buy" ? 1 : -1); net.set(o.symbol, (net.get(o.symbol) ?? 0) + q); }
+      R({ list: [...net.entries()].filter(([, q]) => Math.abs(q) > 1e-9).map(([sym, q]) => ({ symbol: sym, side: q > 0 ? "Buy" : "Sell", size: String(Math.abs(+q.toFixed(8))), avgPrice: String(MARK[sym]), markPrice: String(MARK[sym]), unrealisedPnl: "0", leverage: st.lev.get(sym) ?? "1", liqPrice: "", takeProfit: "", stopLoss: String(MARK[sym] * (q > 0 ? 0.98 : 1.02)), positionValue: String(Math.abs(q) * MARK[sym]) })) }); return true; }
+    if (p === "/v5/order/realtime" && !u.searchParams.get("orderLinkId")) { R({ list: [...st.orders.values()].filter((o) => o.ex === "bybit" && o.env === env && o.orderStatus === "New").map((o) => ({ ...o, createdTime: String(Date.now()) })) }); return true; }
+    if (p === "/v5/execution/list" || p === "/v5/position/closed-pnl") { R({ list: [] }); return true; }
     if (p === "/v5/order/realtime" || p === "/v5/order/history") {
       const id = u.searchParams.get("orderLinkId"); if (!id) return false;
       const o = st.orders.get(id); const open = o && ["New", "PartiallyFilled"].includes(o.orderStatus);

@@ -14,13 +14,13 @@ import { sizePosition, type InstrumentRules, type SizingOut } from "./risk";
  *  Nada aqui envia ordem. Pontuação = critérios transparentes, não probabilidade de acerto. */
 export type Mode = "scalp" | "day" | "swing" | "hold";
 export type Market = "futures" | "spot";
-export interface Request { mode: Mode; market: Market; symbols: string[] | null; riskUsd: number; capitalUsd: number | null; maxLeverage: number; minRR: number | null; universe?: number }
+export interface Request { mode: Mode; market: Market; symbols: string[] | null; riskUsd: number; capitalUsd: number | null; maxLeverage: number; minRR: number | null; universe?: number; allowFallback?: boolean }
 interface ModeCfg { label: string; horizon: string; profile: SetupProfile | null; minVolUsd: number; maxSpreadPct: number; slipPct: number; universe: number; validForMs: number; feeFut: number; feeSpot: number }
 export const MODES: Record<Mode, ModeCfg> = {
   scalp: { label: "Scalp", horizon: "minutos a poucas horas", profile: { tf: ["1h", "15m", "5m"], stopPct: [0.15, 1.5], minRR: 1.5, triggerAgeMs: 12 * 60_000, minQuality: 55 }, minVolUsd: 150e6, maxSpreadPct: 0.03, slipPct: 0.05, universe: 20, validForMs: 90 * 60_000, feeFut: 0.00055, feeSpot: 0.001 },
   day: { label: "Day trade", horizon: "dentro do dia (até ~24h)", profile: DAY_PROFILE, minVolUsd: 40e6, maxSpreadPct: 0.06, slipPct: 0.03, universe: 30, validForMs: 6 * 3600_000, feeFut: 0.00055, feeSpot: 0.001 },
   swing: { label: "Swing trade", horizon: "dias a algumas semanas", profile: { tf: ["1d", "4h", "1h"], stopPct: [1, 12], minRR: 2, triggerAgeMs: 100 * 60_000, minQuality: 55 }, minVolUsd: 20e6, maxSpreadPct: 0.1, slipPct: 0.02, universe: 30, validForMs: 48 * 3600_000, feeFut: 0.00055, feeSpot: 0.001 },
-  hold: { label: "Hold", horizon: "meses (posição estrutural no spot)", profile: null, minVolUsd: 20e6, maxSpreadPct: 0.15, slipPct: 0.02, universe: 25, validForMs: 7 * 86_400_000, feeFut: 0.00055, feeSpot: 0.001 },
+  hold: { label: "Hold", horizon: "semanas a meses (futuros 1x, só compra)", profile: null, minVolUsd: 20e6, maxSpreadPct: 0.15, slipPct: 0.02, universe: 25, validForMs: 7 * 86_400_000, feeFut: 0.00055, feeSpot: 0.001 },
 };
 /** Alavancagem que a IA usa por estilo (sempre limitada pelo limite da conexão e pelo risco). */
 export const MODE_LEVERAGE: Record<Mode, number> = { scalp: 10, day: 5, swing: 3, hold: 1 };
@@ -56,7 +56,8 @@ export function parseRequest(text: string, base: Request = DEFAULT_REQ): Request
   else if (/day ?trade|intraday|hoje|agora/.test(t)) { r.mode = "day"; u.push("modo day trade"); }
   else if (/swing|semana|dias/.test(t)) { r.mode = "swing"; u.push("modo swing"); }
   else if (/hold|longo prazo|segurar|carregar|investir/.test(t)) { r.mode = "hold"; u.push("modo hold"); }
-  if (/\bspot\b|a vista/.test(t) || r.mode === "hold") { r.market = "spot"; u.push("mercado spot"); } else if (/futur|perpet|alavanc/.test(t)) { r.market = "futures"; u.push("futuros perpétuos"); }
+  // Nesta versão só há FUTUROS. Pedido de spot vira futuros 1x só de compra (exposição equivalente, com funding).
+  r.market = "futures"; if (/\bspot\b|a vista/.test(t)) { r.maxLeverage = 1; u.push("spot ainda não disponível — usando futuros 1x"); } else if (/futur|perpet|alavanc/.test(t)) u.push("futuros perpétuos");
   const risk = t.match(/risco(?: maximo)?(?: de)?\s*(\d+(?:[.,]\d+)?)\s*(usdt|usd|dolares|\$)?/) ?? t.match(/(\d+(?:[.,]\d+)?)\s*(usdt|usd|dolares)\s*(?:de )?risco/);
   if (risk) { r.riskUsd = +risk[1].replace(",", "."); u.push(`risco máximo ${r.riskUsd} USDT`); }
   const cap = t.match(/(?:capital|banca|saldo)(?: de)?\s*(\d+(?:[.,]\d+)?)/); if (cap) { r.capitalUsd = +cap[1].replace(",", "."); u.push(`capital ${r.capitalUsd} USDT`); }
@@ -65,7 +66,6 @@ export function parseRequest(text: string, base: Request = DEFAULT_REQ): Request
   if (/conservador|seguro|baixo risco/.test(t)) { r.maxLeverage = Math.min(r.maxLeverage, 3); r.minRR = Math.max(r.minRR ?? 0, 2.5); u.push("perfil conservador (até 3x, R:R ≥ 2,5)"); }
   const syms = [...t.toUpperCase().matchAll(/\b([A-Z]{2,10})(?:\/?USDT)?\b/g)].map((m) => m[1]).filter((s) => KNOWN.has(s));
   if (syms.length) { r.symbols = [...new Set(syms)].slice(0, 10); u.push(`ativos: ${r.symbols.join(", ")}`); }
-  if (r.market === "spot" && r.mode !== "hold") u.push("no spot só entram compras (long)");
   return { ...r, understood: u };
 }
 const KNOWN = new Set(["BTC", "ETH", "SOL", "BNB", "XRP", "DOGE", "ADA", "AVAX", "LINK", "TON", "TRX", "DOT", "LTC", "BCH", "NEAR", "APT", "SUI", "ARB", "OP", "PEPE", "SHIB", "WIF", "INJ", "TIA", "ATOM", "FIL", "RNDR", "RENDER", "FET", "UNI", "AAVE", "XLM", "HBAR", "ICP", "TAO", "ENA", "ONDO", "JUP", "WLD", "POL", "HYPE", "TRUMP", "BONK", "FLOKI", "STX", "KAS", "ALGO", "VET", "SAND", "MANA", "AXS", "GALA", "CRV", "LDO", "MKR", "RUNE", "ORDI", "PENDLE", "JTO", "PYTH", "STRK", "ZK", "NOT", "PNUT", "XMR", "ZEC"]);
@@ -102,7 +102,7 @@ export function fallbackSetup(hi: Candle[], mid: Candle[], tfs: [Timeframe, Time
   const px = M[M.length - 1].c; const atrM = I.lastFinite(I.atr(M.map((c) => c.h), M.map((c) => c.l), M.map((c) => c.c)));
   if (!(px > 0) || !(atrM > 0) || !(atrH > 0) || !Number.isFinite(e50)) return null;
   const strength = (hc[hc.length - 1] - e50) / atrH; const trendUp = strength >= 0;
-  const side: "long" | "short" = market === "spot" ? "long" : trendUp ? "long" : "short";
+  const side: "long" | "short" = market === "spot" || mode === "hold" ? "long" : trendUp ? "long" : "short";
   const range = mode === "hold" ? [8, 30] : MODES[mode].profile!.stopPct; const minRR = mode === "hold" ? 2 : MODES[mode].profile!.minRR;
   const recent = M.slice(-12); const swing = side === "long" ? Math.min(...recent.map((c) => c.l)) - 0.25 * atrM : Math.max(...recent.map((c) => c.h)) + 0.25 * atrM;
   let dPct = (Math.abs(px - swing) / px) * 100; dPct = Math.max(range[0], Math.min(range[1], dPct));
@@ -129,7 +129,7 @@ function revalidate(sg: SetupSignal, px: number | null): { status: Opportunity["
 }
 
 export async function findOpportunities(req0: Request, now = Date.now()): Promise<Result> {
-  const req: Request = { ...req0, market: req0.mode === "hold" ? "spot" : req0.market, riskUsd: Math.max(0.5, Math.min(100_000, req0.riskUsd || 10)), maxLeverage: Math.max(1, Math.min(50, req0.maxLeverage || 1)) };
+  const req: Request = { ...req0, market: "futures", riskUsd: Math.max(0.5, Math.min(100_000, req0.riskUsd || 10)), maxLeverage: req0.mode === "hold" ? 1 : Math.max(1, Math.min(50, req0.maxLeverage || 1)) };
   const cfg = MODES[req.mode]; const minRR = Math.max(1, req.minRR ?? cfg.profile?.minRR ?? 2);
   const warnings: string[] = []; const discarded: Record<string, number> = {}; const drop = (k: string) => { discarded[k] = (discarded[k] ?? 0) + 1; };
   const all = await cryptoUniverse(Math.max(60, cfg.universe));
@@ -187,7 +187,7 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
     const dir = sg.side === "long" ? "alta" : "baixa";
     return ({ id: createHash("sha1").update(`${req.mode}|${u.symbol}|${sg.side}|${entry}|${stop}|${sg.confirmAt}`).digest("hex").slice(0, 16), rank: 0, mode: req.mode, modeLabel: cfg.label, horizon: cfg.horizon,
       market: req.market, symbol: u.symbol, display: `${u.symbol.replace(/USDT$/, "")}/USDT`, side: sg.side, setup: fb ? `Melhor disponível (tendência do ${tfs[0]})` : req.mode === "hold" ? "Tendência estrutural (semanal + diário)" : SETUP_NAMES[sg.setup],
-      entry, entryType: v.status === "pronta" ? "mercado" : "limite", trigger: fb ? "Entrada a mercado agora (sem gatilho confirmado)" : req.mode === "hold" ? "Compra no spot no preço de entrada (limite)" : `Confirmado no fechamento do ${tfs[2]} (${new Date(sg.confirmAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})`,
+      entry, entryType: v.status === "pronta" ? "mercado" : "limite", trigger: fb ? "Entrada a mercado agora (sem gatilho confirmado)" : req.mode === "hold" ? "Compra em futuros 1x no preço de entrada (limite)" : `Confirmado no fechamento do ${tfs[2]} (${new Date(sg.confirmAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})`,
       stop, targets, rr: Number(rr.toFixed(2)), rr1: Number((Math.abs(targets[0] - entry) / Math.abs(entry - stop)).toFixed(2)), quality: sg.quality, score, scoreParts: parts,
       sizing, riskUsd: req.riskUsd, feeRate, slipPct: cfg.slipPct, spreadPct: b && Number.isFinite(b.spreadPct) ? Number(b.spreadPct.toFixed(4)) : null, quoteVolume: u.quoteVolume, funding,
       evidence: sg.evidence, risks, invalidation: [`Fechamento além do stop ${stop} (${tfs[1]}).`, `Estrutura de ${dir} perdida no ${tfs[1]} antes da entrada.`, `Sem entrada até ${new Date(Date.parse(sg.confirmAt) + cfg.validForMs).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })} — o setup expira.`],
@@ -198,8 +198,10 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
   const ops: Opportunity[] = found.map(({ u, sg, closedAt }) => build(u, sg, closedAt, false)).filter((o): o is Opportunity => o !== null);
   // ranking transparente; um setup por ativo; no máximo 3
   const seen = new Set<string>(); const top = ops.sort((a, b) => b.score - a.score).filter((o) => (seen.has(o.symbol) ? false : (seen.add(o.symbol), true))).slice(0, 3).map((o, i) => ({ ...o, rank: i + 1 }));
-  // Todo pedido recebe ao menos um trade: sem setup aprovado, entrega o melhor disponível entre os mais líquidos (marcado como tal).
-  if (!top.length) {
+  // Sem setup aprovado: por padrão recomenda AGUARDAR. Só com allowFallback (o usuário pediu "ver mesmo assim")
+  // entrega o melhor disponível entre os mais líquidos, marcado como abaixo dos critérios.
+  if (!top.length && !req.allowFallback) warnings.unshift("Nenhuma oportunidade atende aos critérios mínimos agora. Recomendação: aguardar um setup melhor.");
+  if (!top.length && req.allowFallback) {
     const pool = (req.symbols?.length ? all.filter((u) => req.symbols!.includes(u.symbol.replace(/USDT$/, ""))) : all).filter((u) => !(req.market === "futures" && rules && !rules.has(u.symbol))).slice(0, 8);
     const tf3: [Timeframe, Timeframe, Timeframe] = req.mode === "hold" ? ["1w", "1d", "4h"] : tfs;
     const cand = (await Promise.allSettled(pool.map(async (u) => {
@@ -209,5 +211,6 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
     for (const c of cand) { const o = build(c.u, c.sg, c.closedAt, true); if (o) { top.push({ ...o, rank: 1 }); break; } }
     if (top.length) warnings.unshift("Nenhum setup confirmado passou nos critérios agora. Abaixo está o melhor trade disponível para este estilo — mais fraco que o normal.");
   }
+  if (req.mode === "hold" && top.length) warnings.push("Hold em futuros: a posição paga ou recebe funding a cada 8h. Confira a taxa no terminal antes de entrar.");
   return { request: req, opportunities: top, scanned: uni.length, eligible, discarded, generatedAt: new Date(now).toISOString(), source: "Binance (dados públicos)", warnings, disclaimer: DISCLAIMER };
 }

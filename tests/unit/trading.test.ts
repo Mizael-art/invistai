@@ -32,8 +32,9 @@ describe("pedido em linguagem natural", () => {
     const r = parseRequest("Quero um setup de scalp em BTC e ETH com risco de 10 USDT, R:R 2:1 e alavancagem 5x");
     expect(r.mode).toBe("scalp"); expect(r.symbols).toEqual(["BTC", "ETH"]); expect(r.riskUsd).toBe(10); expect(r.minRR).toBe(2); expect(r.maxLeverage).toBe(5);
   });
-  it("hold vai para o spot; conservador limita alavancagem e sobe o R:R", () => {
-    expect(parseRequest("analise o mercado e encontre uma posição para hold").market).toBe("spot");
+  it("só futuros: hold e pedido de spot viram futuros (spot → 1x); conservador limita alavancagem e sobe o R:R", () => {
+    const h = parseRequest("analise o mercado e encontre uma posição para hold"); expect(h.mode).toBe("hold"); expect(h.market).toBe("futures");
+    const s = parseRequest("quero comprar no spot"); expect(s.market).toBe("futures"); expect(s.maxLeverage).toBe(1);
     const c = parseRequest("quero uma operação conservadora"); expect(c.maxLeverage).toBeLessThanOrEqual(3); expect(c.minRR).toBeGreaterThanOrEqual(2.5);
   });
   it("o que não foi dito fica no padrão", () => { const r = parseRequest("oi"); expect(r.riskUsd).toBe(DEFAULT_REQ.riskUsd); expect(r.symbols).toBeNull(); expect(r.understood).toEqual([]); });
@@ -51,7 +52,7 @@ describe("melhor trade disponível (quando nada passa nos critérios)", () => {
   it("tendência de baixa em futuros → short; no spot continua long e avisa que é contra a tendência", () => {
     const hi = mk(200, 4 * H, (i) => 200 - i * 0.5), mid = mk(200, H, (i) => 100 + Math.sin(i) * 0.3);
     expect(fallbackSetup(hi, mid, ["4h", "1h", "15m"], "swing", "futures", now)!.side).toBe("short");
-    const sp = fallbackSetup(hi, mid, ["1w", "1d", "4h"], "hold", "spot", now)!; expect(sp.side).toBe("long"); expect(sp.counterTrend).toBe(true); expect(sp.riskPct).toBeGreaterThanOrEqual(8);
+    const sp = fallbackSetup(hi, mid, ["1w", "1d", "4h"], "hold", "futures", now)!; expect(sp.side).toBe("long"); expect(sp.counterTrend).toBe(true); expect(sp.riskPct).toBeGreaterThanOrEqual(8);
   });
   it("histórico curto → não inventa trade", () => { expect(fallbackSetup(mk(20, H, () => 1), mk(20, H, () => 1), ["4h", "1h", "15m"], "day", "futures", now)).toBeNull(); });
 });

@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 const Body = z.object({
   text: z.string().trim().max(500).optional(),
-  mode: z.enum(["scalp", "day", "swing", "hold"]).optional(), market: z.enum(["futures", "spot"]).optional(),
+  mode: z.enum(["scalp", "day", "swing", "hold"]).optional(), market: z.enum(["futures", "spot"]).optional(), allowFallback: z.boolean().optional(),
   symbols: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/)).max(10).nullable().optional(),
   riskUsd: z.number().positive().max(100_000).optional(), capitalUsd: z.number().positive().max(100_000_000).nullable().optional(),
   maxLeverage: z.number().int().min(1).max(50).optional(), minRR: z.number().min(1).max(10).nullable().optional(),
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   if (!can(ent.plan, "calls") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
-  if (!rateLimit(`opp:${ent.user.id}`, 8, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!rateLimit(`opp:${ent.user.id}`, Number(process.env.OPP_RATE_PER_MIN) || 8, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const { text, ...form } = b.data;
   const base: OppReq = { ...DEFAULT_REQ, ...Object.fromEntries(Object.entries(form).filter(([, v]) => v !== undefined)) } as OppReq;
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   const conn = can(ent.plan, "broker_api") || (await isAdmin()) ? ((await listConnections()) ?? []).find((c) => c.status === "active" && c.trading_enabled) ?? null : null;
   if (form.riskUsd === undefined && !/\d+(?:[.,]\d+)?\s*(?:usdt|usd|d[oó]lares|\$)/i.test(text ?? "")) request.riskUsd = conn ? Math.max(1, Math.floor(Number(conn.max_order_risk_usd) * 0.95 * 100) / 100) : 10;
   if (form.maxLeverage === undefined && !/\d+\s*x\b/i.test(text ?? "")) request.maxLeverage = Math.min(MODE_LEVERAGE[request.mode], conn?.max_leverage ?? 50);
-  if (request.mode === "hold") { request.market = "spot"; request.maxLeverage = 1; }
+  request.market = "futures"; if (request.mode === "hold") request.maxLeverage = 1;
   // Com corretora conectada, o saldo disponível vira o capital: a IA escolhe a menor alavancagem que cabe nele.
   if (conn && form.capitalUsd === undefined && !request.capitalUsd) { const snap = await loadSnapshot(ent.user.id, conn.id).catch(() => null); if (snap?.ok && snap.data.availableUsd && snap.data.availableUsd > 0) request.capitalUsd = snap.data.availableUsd; }
   try {

@@ -6,7 +6,7 @@ from common import *
 
 shutil.rmtree(".next/cache/fetch-cache", ignore_errors=True)
 m = mock(); sb = subprocess.Popen(["node", "tests/mock-supabase.mjs"], stdout=subprocess.DEVNULL, preexec_fn=os.setsid); time.sleep(1)
-ENV = {"SUPABASE_URL": "http://127.0.0.1:4020", "SUPABASE_ANON_KEY": "anon-test", "COINGECKO_BASE_URL": "http://127.0.0.1:4010/ok", "NEWS_API_BASE_URL": "http://127.0.0.1:4010/ok", "NEWS_API_KEY": "t",
+ENV = {"OPP_RATE_PER_MIN": "200", "SUPABASE_URL": "http://127.0.0.1:4020", "SUPABASE_ANON_KEY": "anon-test", "COINGECKO_BASE_URL": "http://127.0.0.1:4010/ok", "NEWS_API_BASE_URL": "http://127.0.0.1:4010/ok", "NEWS_API_KEY": "t",
        "REGISTER_RATE_IP_PER_HOUR": "1000", "BILLING_DB_SECRET": "test-billing-secret-0123456789abcdef-0123",
        "ENGINE_CRYPTO_BASE_URL": "http://127.0.0.1:4010/finder", "BYBIT_PUBLIC_URL": "http://127.0.0.1:4010/bybitpub"}
 s1 = start(3973, ENV); B = "http://127.0.0.1:3973"
@@ -53,15 +53,20 @@ try:
         href = tt.get_by_test_id("tt-open").get_attribute("href") or ""
         check("após confirmar: link para a corretora no par certo", href.startswith("https://www.bybit.com/trade/usdt/") and href.endswith("USDT"), href)
         pg.keyboard.press("Escape"); check("Esc fecha o ticket", pg.get_by_test_id("trade-ticket").count() == 0)
-        # sem setup confirmado (scalp no mock): a IA é obrigada a entregar o melhor trade disponível, marcado como mais fraco
+        # sem setup confirmado: por padrão recomenda AGUARDAR; "ver mesmo assim" traz o melhor disponível, marcado como mais fraco
         for mode, label in [("scalp", "Scalp"), ("swing", "Swing"), ("hold", "Hold")]:
             pg.locator(".op-m", has_text=label).click(); pg.get_by_test_id("op-run").click()
             pg.wait_for_function("document.querySelector('[data-testid=op-run]') && !document.querySelector('[data-testid=op-run]').disabled", timeout=90000); pg.wait_for_selector("[data-testid=op-result]", timeout=10000)
-            n2 = pg.get_by_test_id("setup-card").count(); check(f"{label}: entrega pelo menos um trade (nunca vazio)", n2 >= 1 and pg.get_by_test_id("op-none").count() == 0, str(n2))
+            n2 = pg.get_by_test_id("setup-card").count()
+            if n2 == 0:
+                check(f"{label}: sem setup aprovado → recomenda aguardar e oferece 'ver mesmo assim'", "aguardar" in pg.inner_text("[data-testid=op-result]").lower() and pg.get_by_test_id("op-fallback").count() == 1)
+                pg.get_by_test_id("op-fallback").click(); pg.wait_for_function("document.querySelector('[data-testid=op-run]') && !document.querySelector('[data-testid=op-run]').disabled", timeout=90000); pg.wait_for_selector("[data-testid=op-result]", timeout=10000)
+                n2 = pg.get_by_test_id("setup-card").count()
+            check(f"{label}: entrega trade quando há setup ou quando o usuário pede o melhor disponível", n2 >= 1, str(n2))
             if mode == "scalp":
                 c1 = pg.get_by_test_id("setup-card").first
                 check("scalp sem setup aprovado: cartão 'Melhor disponível', aviso claro, stop e alvo definidos", c1.get_by_test_id("sc-fallback").count() == 1 and "melhor trade disponível" in pg.inner_text(".op-sum").lower() and "STOP-LOSS" in c1.inner_text().upper())
-            if mode == "hold": check("hold: spot sem alavancagem", "spot, sem alavancagem" in pg.inner_text(".op-sum"))
+            if mode == "hold": check("hold: futuros 1x (sem spot)", "futuros · alavancagem até 1x" in pg.inner_text(".op-sum"), pg.inner_text(".op-sum")[:120])
         # limites do usuário respeitados na API
         st, body = pg.evaluate("()=>fetch('/api/trading/opportunities',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'day',riskUsd:3,maxLeverage:2})}).then(async r=>[r.status,await r.json()])")
         ok = st == 200 and all(o["sizing"]["lossAtStop"] <= 3.06 and o["sizing"]["leverage"] <= 2 for o in body["opportunities"])

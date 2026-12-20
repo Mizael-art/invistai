@@ -1,6 +1,6 @@
 export const dict = {
   pt: {
-    "nav.home": "Início", "nav.opps": "Oportunidades IA", "nav.aiShort": "IA", "nav.callsShort": "Calls", "nav.market": "Mercado", "nav.news": "Notícias", "nav.learn": "Aprender", "nav.vip": "VIP", "nav.favorites": "Favoritos", "nav.notifications": "Notificações", "nav.profile": "Perfil", "nav.more": "Mais", "nav.sec.explore": "Explorar", "nav.sec.grow": "Aprenda e evolua", "nav.sec.account": "Minha conta", "nav.tagline": "Seu mercado financeiro em um só lugar.",
+    "nav.home": "Início", "nav.opps": "Oportunidades IA", "nav.trade": "Operar futuros", "nav.aiShort": "IA", "nav.callsShort": "Calls", "nav.market": "Mercado", "nav.news": "Notícias", "nav.learn": "Aprender", "nav.vip": "VIP", "nav.favorites": "Favoritos", "nav.notifications": "Notificações", "nav.profile": "Perfil", "nav.more": "Mais", "nav.sec.explore": "Explorar", "nav.sec.grow": "Aprenda e evolua", "nav.sec.account": "Minha conta", "nav.tagline": "Seu mercado financeiro em um só lugar.",
     "hdr.search": "Buscar ativo ou mercado (Ctrl+K)", "hdr.searchSoon": "Busca global disponível em etapa futura", "hdr.theme": "Alternar tema", "hdr.lang": "Alternar idioma", "hdr.bell": "Notificações", "hdr.profile": "Perfil", "hdr.menu": "Menu da conta", "hdr.langLabel": "Idioma", "hdr.themeLabel": "Tema", "hdr.login": "Entrar",
     "home.hello": "Olá, {name}!", "home.helloGuest": "Olá! Bem-vindo ao TRADEON", "home.sub": "Acompanhe o mercado e as principais notícias.",
     "home.summary": "Resumo do mercado", "home.featured": "Ativos em destaque", "home.news": "Notícias recentes", "home.chart": "Variação em 7 dias",
@@ -110,7 +110,7 @@ export const dict = {
     "demoNone": "Os dados exibidos vêm de provedores externos e podem sofrer atraso.",
   },
   en: {
-    "nav.home": "Home", "nav.opps": "AI Opportunities", "nav.aiShort": "AI", "nav.callsShort": "Calls", "nav.market": "Market", "nav.news": "News", "nav.learn": "Learn", "nav.vip": "VIP", "nav.favorites": "Favorites", "nav.notifications": "Notifications", "nav.profile": "Profile", "nav.more": "More", "nav.sec.explore": "Explore", "nav.sec.grow": "Learn and grow", "nav.sec.account": "My account", "nav.tagline": "Your financial market in one place.",
+    "nav.home": "Home", "nav.opps": "AI Opportunities", "nav.trade": "Trade futures", "nav.aiShort": "AI", "nav.callsShort": "Calls", "nav.market": "Market", "nav.news": "News", "nav.learn": "Learn", "nav.vip": "VIP", "nav.favorites": "Favorites", "nav.notifications": "Notifications", "nav.profile": "Profile", "nav.more": "More", "nav.sec.explore": "Explore", "nav.sec.grow": "Learn and grow", "nav.sec.account": "My account", "nav.tagline": "Your financial market in one place.",
     "hdr.search": "Search asset or market (Ctrl+K)", "hdr.searchSoon": "Global search available in a future step", "hdr.theme": "Toggle theme", "hdr.lang": "Toggle language", "hdr.bell": "Notifications", "hdr.profile": "Profile", "hdr.menu": "Account menu", "hdr.langLabel": "Language", "hdr.themeLabel": "Theme", "hdr.login": "Sign in",
     "home.hello": "Hello, {name}!", "home.helloGuest": "Hello! Welcome to TRADEON", "home.sub": "Follow the market and top news.",
     "home.summary": "Market summary", "home.featured": "Featured assets", "home.news": "Latest news", "home.chart": "7-day change",

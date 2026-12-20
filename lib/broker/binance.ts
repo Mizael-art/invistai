@@ -115,3 +115,11 @@ export async function binanceCancel(c: Creds, symbol: string, clientId: string):
   const q = await binanceQuery(c, symbol, clientId).catch(() => null); if (!q || (q.filledQty ?? 0) > 0) return;   // houve execução: a posição existe e mantém stop/alvo
   for (const tag of ["s", "t"]) await call(c, "DELETE", futBase(c), "/fapi/v1/algoOrder", { clientAlgoId: `${clientId}${tag}` }).catch(() => null);   // ordem de entrada cancelada → remove stop/alvo
 }
+export async function binanceClose(c: Creds, symbol: string, posSide: "long" | "short", qty: string, clientId: string): Promise<OrderResult> {
+  const r = await call(c, "POST", futBase(c), "/fapi/v1/order", { symbol, side: posSide === "long" ? "SELL" : "BUY", type: "MARKET", quantity: qty, reduceOnly: "true", newClientOrderId: clientId, newOrderRespType: "RESULT" });
+  if (!r.ok) throw reject(r); return toRes(r.j as Record<string, unknown>);
+}
+export async function binanceCancelById(c: Creds, symbol: string, orderId: string): Promise<void> {
+  const r = await call(c, "DELETE", futBase(c), "/fapi/v1/order", { symbol, orderId });
+  if (!r.ok && (r.j as BnErr | null)?.code !== -2011) throw reject(r);
+}

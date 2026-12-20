@@ -1,5 +1,5 @@
-import { bybitCancel, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
-import { binanceCancel, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
+import { bybitCancel, bybitCancelById, bybitClose, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
+import { binanceCancel, binanceCancelById, binanceClose, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
 import { validateKey } from "./index";
 import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
 
@@ -8,8 +8,8 @@ import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, 
  *  - alavancagem ≤ limite da conexão e da corretora; - quantidade/preço arredondados às regras da corretora (sempre para menos risco);
  *  - a chave precisa ter negociação de futuros e NÃO pode ter saque (revalidado na hora). */
 const A = {
-  bybit: { rules: bybitRules, mark: bybitMark, place: bybitPlace, query: bybitQuery, cancel: bybitCancel, fee: 0.00055 },
-  binance: { rules: binanceRules, mark: binanceMark, place: binancePlace, query: binanceQuery, cancel: binanceCancel, fee: 0.0005 },
+  bybit: { close: bybitClose, cancelById: bybitCancelById, rules: bybitRules, mark: bybitMark, place: bybitPlace, query: bybitQuery, cancel: bybitCancel, fee: 0.00055 },
+  binance: { close: binanceClose, cancelById: binanceCancelById, rules: binanceRules, mark: binanceMark, place: binancePlace, query: binanceQuery, cancel: binanceCancel, fee: 0.0005 },
 } as const;
 export const SLIP_PCT = 0.1;
 
@@ -61,3 +61,17 @@ export async function send(ex: Exchange, c: Creds, plan: Plan): Promise<OrderRes
 }
 export const query = (ex: Exchange, c: Creds, symbol: string, clientId: string) => A[ex].query(c, symbol, clientId);
 export const cancel = (ex: Exchange, c: Creds, symbol: string, clientId: string) => A[ex].cancel(c, symbol, clientId);
+
+/** Fechamento reduceOnly. A quantidade é arredondada PARA BAIXO e limitada ao tamanho atual da posição. */
+export async function closePosition(ex: Exchange, c: Creds, symbol: string, posSide: "long" | "short", qty: number, posSize: number, clientId: string): Promise<OrderResult> {
+  const rules = await A[ex].rules(c, symbol); if (!rules) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: "symbol_unavailable", protection: null };
+  const q = Math.min(posSize, floorTo(qty, rules.qtyStep)); const full = qty >= posSize - 1e-12;
+  const send = full ? posSize : q; if (!(send > 0)) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: "below_min_qty", protection: null };
+  try { return await A[ex].close(c, symbol, posSide, fmtNum(send, rules.qtyStep), clientId); }
+  catch (e) {
+    if (e instanceof ExchangeReject) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e.reason.slice(0, 190), protection: null };
+    const r = await A[ex].query(c, symbol, clientId).catch(() => undefined); if (r) return r;
+    return { status: "unknown", exchangeOrderId: null, avgPrice: null, filledQty: null, error: "sem confirmação da corretora — confira a posição antes de repetir", protection: null };
+  }
+}
+export const cancelById = (ex: Exchange, c: Creds, symbol: string, orderId: string) => A[ex].cancelById(c, symbol, orderId);
