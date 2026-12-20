@@ -20,7 +20,7 @@ type Sent = { status: string; error: string | null; exchangeOrderId: string | nu
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: ConnLite[]; onClose: () => void }) {
   const [conn, setConn] = useState(conns[0]?.id ?? ""); const [type, setType] = useState<"mercado" | "limite">(op.entryType);
-  const [tp, setTp] = useState(op.targets.length - 1); const [risk, setRisk] = useState(op.riskUsd); const [ok, setOk] = useState(false); const [copied, setCopied] = useState(false);
+  const [tp, setTp] = useState(op.targets.length - 1); const risk = op.riskUsd; const [ok, setOk] = useState(false); const [copied, setCopied] = useState(false);
   const box = useRef<HTMLDivElement>(null); const clientId = useRef(newId()); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<Sent | null>(null);
   useEffect(() => { box.current?.focus(); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   const s = useMemo(() => sizePosition({ side: op.side, entry: op.entry, stop: op.stop, riskUsd: risk, capitalUsd: null, maxLeverage: op.sizing.leverage, feeRate: op.feeRate, slipPct: type === "mercado" ? op.slipPct : 0, rules: op.rulesVerified ? { qtyStep: 0, minQty: 0, minNotional: 0, tickSize: 0, maxLeverage: null, verified: true } : null, market: op.market }), [op, risk, type]);
@@ -66,9 +66,8 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
         <div><dt>Perda estimada no stop</dt><dd className={`num ${over ? "dn" : ""}`}><b>{f(loss)} USDT</b></dd></div>
         <div><dt>Taxas estimadas (entrada + saída)</dt><dd className="num">{f(notional * op.feeRate * 2)} USDT</dd></div>
         <div><dt>Slippage potencial</dt><dd className="num">{type === "mercado" ? `${f(notional * op.slipPct / 100)} USDT` : "— (limitada)"}</dd></div>
-        <div><dt>Risco máximo</dt><dd><input type="number" min={0.5} step={0.5} value={risk} onChange={(e) => setRisk(Math.max(0.5, +e.target.value || 0))} aria-label="Risco máximo em USDT" style={{ width: 110 }} /> USDT</dd></div>
+        <div><dt>Risco definido pela IA</dt><dd className="num">{f(op.riskUsd)} USDT</dd></div>
       </dl>
-      {risk !== op.riskUsd && <p className="src">Com risco de {f(risk)} USDT a quantidade passa a {s.qty}{s.ok ? "" : ` — ${s.reason}`}.</p>}
       <ul className="tt-w">
         {over && <li className="dn">A perda estimada passa do risco configurado — revise antes de operar.</li>}
         {overCap && <li className="dn">A perda estimada ({f(loss)} USDT) passa do seu limite por ordem nesta conexão ({f(c!.maxRiskUsd)} USDT). Reduza o risco.</li>}

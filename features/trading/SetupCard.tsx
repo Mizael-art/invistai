@@ -8,7 +8,7 @@ const p = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: n >=
 const hm = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 /** Cartão de setup: o essencial à vista (entrada, stop, alvos, R:R, risco e tamanho) e a análise completa sob demanda. */
-export function SetupCard({ op, busy, onRefresh, onTrade, onAdjust }: { op: Opportunity; busy: boolean; onRefresh: () => void; onTrade: () => void; onAdjust: () => void }) {
+export function SetupCard({ op, busy, onRefresh, onTrade }: { op: Opportunity; busy: boolean; onRefresh: () => void; onTrade: () => void }) {
   const [view, setView] = useState<"none" | "full" | "chart">("none");
   const pct = (x: number) => `${x >= op.entry ? "+" : ""}${f(((x - op.entry) / op.entry) * 100, 2)}%`;
   return (<article className="sc" data-testid="setup-card" aria-labelledby={`sc-${op.id}`}>
@@ -16,7 +16,7 @@ export function SetupCard({ op, busy, onRefresh, onTrade, onAdjust }: { op: Oppo
       <span className="sc-rank" aria-label={`Posição ${op.rank}`}>{op.rank}</span>
       <div className="sc-t"><h3 id={`sc-${op.id}`}>{op.display} <span className={`dirb ${op.side}`}>{op.side === "long" ? "Long" : "Short"}</span></h3>
         <span className="src">{op.modeLabel} · {op.market === "futures" ? "Futuros perpétuos" : "Spot"} · {op.setup}</span></div>
-      <span className={`sc-st ${op.status}`}>{op.status === "pronta" ? "Pronta para entrada" : "Aguardando entrada"}</span>
+      {op.fallback ? <span className="sc-st fb" data-testid="sc-fallback">Melhor disponível · abaixo dos critérios</span> : <span className={`sc-st ${op.status}`}>{op.status === "pronta" ? "Pronta para entrada" : "Aguardando entrada"}</span>}
     </header>
     <div className="sc-g">
       <div><span>Entrada {op.entryType === "limite" ? "(limite)" : "(mercado)"}</span><b className="num">{p(op.entry)}</b></div>
@@ -32,7 +32,6 @@ export function SetupCard({ op, busy, onRefresh, onTrade, onAdjust }: { op: Oppo
     <div className="sc-a">
       <button type="button" className="btn s sm" aria-expanded={view === "full"} onClick={() => setView(view === "full" ? "none" : "full")}>Ver análise completa</button>
       <button type="button" className="btn s sm" aria-expanded={view === "chart"} onClick={() => setView(view === "chart" ? "none" : "chart")}>Ver no gráfico</button>
-      <button type="button" className="btn s sm" onClick={onAdjust}>Ajustar parâmetros</button>
       <button type="button" className="btn s sm" onClick={onRefresh} disabled={busy} aria-busy={busy}>{busy ? "Atualizando…" : "Atualizar análise"}</button>
       <button type="button" className="btn sm" onClick={onTrade} data-testid="sc-trade">Fazer trade</button>
     </div>

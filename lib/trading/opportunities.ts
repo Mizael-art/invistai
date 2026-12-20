@@ -22,6 +22,8 @@ export const MODES: Record<Mode, ModeCfg> = {
   swing: { label: "Swing trade", horizon: "dias a algumas semanas", profile: { tf: ["1d", "4h", "1h"], stopPct: [1, 12], minRR: 2, triggerAgeMs: 100 * 60_000, minQuality: 55 }, minVolUsd: 20e6, maxSpreadPct: 0.1, slipPct: 0.02, universe: 30, validForMs: 48 * 3600_000, feeFut: 0.00055, feeSpot: 0.001 },
   hold: { label: "Hold", horizon: "meses (posição estrutural no spot)", profile: null, minVolUsd: 20e6, maxSpreadPct: 0.15, slipPct: 0.02, universe: 25, validForMs: 7 * 86_400_000, feeFut: 0.00055, feeSpot: 0.001 },
 };
+/** Alavancagem que a IA usa por estilo (sempre limitada pelo limite da conexão e pelo risco). */
+export const MODE_LEVERAGE: Record<Mode, number> = { scalp: 10, day: 5, swing: 3, hold: 1 };
 export const DEFAULT_REQ: Request = { mode: "day", market: "futures", symbols: null, riskUsd: 10, capitalUsd: null, maxLeverage: 5, minRR: null };
 
 export interface Opportunity {
@@ -33,6 +35,8 @@ export interface Opportunity {
   evidence: string[]; risks: string[]; invalidation: string[]; alternative: string;
   status: "pronta" | "aguardando_entrada"; statusNote: string; price: number | null;
   analyzedAt: string; candlesClosedAt: string; validUntil: string; source: string; rulesVerified: boolean; tf: [Timeframe, Timeframe, Timeframe];
+  /** true = nenhum setup passou nos critérios; este é o melhor trade disponível (mais fraco), entregue porque todo pedido recebe ao menos um. */
+  fallback: boolean;
 }
 export interface Result {
   request: Request; opportunities: Opportunity[]; scanned: number; eligible: number; discarded: Record<string, number>; generatedAt: string; source: string;
@@ -90,6 +94,29 @@ function holdSetup(w: Candle[], d: Candle[], now: number): { sg: SetupSignal | n
     riskPct: Number(riskPct.toFixed(2)), quality, confirmAt: ad.lastClosedAt, evidence: [...m.evidence.favor.slice(0, 4).map((e) => `${e.tf}: ${e.text}`), entry < px ? `Entrada em recuo até ${br(entry)} (suporte/EMA 50 diária)` : "Entrada no preço atual (perto do suporte/EMA 50 diária)"] }, why: "" };
 }
 
+/** Trade "melhor disponível": usado só quando nenhum setup passa nos critérios. Direção pela EMA 50 do tempo maior,
+ *  entrada no preço atual, stop além da mínima/máxima recente (ajustado à faixa de stop do estilo) e alvos por R:R. */
+export function fallbackSetup(hi: Candle[], mid: Candle[], tfs: [Timeframe, Timeframe, Timeframe], mode: Mode, market: Market, now: number): (SetupSignal & { strength: number }) | null {
+  const H = closed(hi, tfs[0], now), M = closed(mid, tfs[1], now); if (H.length < 60 || M.length < 30) return null;
+  const hc = H.map((c) => c.c), e50 = I.lastFinite(I.ema(hc, 50)), atrH = I.lastFinite(I.atr(H.map((c) => c.h), H.map((c) => c.l), hc));
+  const px = M[M.length - 1].c; const atrM = I.lastFinite(I.atr(M.map((c) => c.h), M.map((c) => c.l), M.map((c) => c.c)));
+  if (!(px > 0) || !(atrM > 0) || !(atrH > 0) || !Number.isFinite(e50)) return null;
+  const strength = (hc[hc.length - 1] - e50) / atrH; const trendUp = strength >= 0;
+  const side: "long" | "short" = market === "spot" ? "long" : trendUp ? "long" : "short";
+  const range = mode === "hold" ? [8, 30] : MODES[mode].profile!.stopPct; const minRR = mode === "hold" ? 2 : MODES[mode].profile!.minRR;
+  const recent = M.slice(-12); const swing = side === "long" ? Math.min(...recent.map((c) => c.l)) - 0.25 * atrM : Math.max(...recent.map((c) => c.h)) + 0.25 * atrM;
+  let dPct = (Math.abs(px - swing) / px) * 100; dPct = Math.max(range[0], Math.min(range[1], dPct));
+  const d = (px * dPct) / 100; const stop = side === "long" ? px - d : px + d;
+  const k = side === "long" ? 1 : -1; const targets = [1, minRR, minRR + 1].map((r) => sig(px + k * d * r));
+  const counter = side === "long" ? !trendUp : trendUp;
+  const quality = Math.max(15, Math.min(50, Math.round(30 + (counter ? -15 : Math.min(20, Math.abs(strength) * 8)))));
+  return { side, setup: "bos_pullback", htfTrend: trendUp ? "up" : "down", counterTrend: counter, entry: sig(px), stop: sig(stop), targets, rr: minRR + 1, riskPct: Number(dPct.toFixed(2)), quality,
+    confirmAt: new Date(now).toISOString(), strength: Math.abs(strength) * (counter ? -1 : 1),
+    evidence: [`${tfs[0]}: preço ${trendUp ? "acima" : "abaixo"} da EMA 50 (${Math.abs(strength).toFixed(1)} ATR) — direção ${trendUp ? "de alta" : "de baixa"}.`,
+      `Stop além da ${side === "long" ? "mínima" : "máxima"} recente do ${tfs[1]} (${dPct.toFixed(2)}% da entrada).`, `Alvos por R:R: 1, ${minRR} e ${minRR + 1}.`,
+      ...(counter ? ["Spot só permite compra: operação contra a tendência do tempo maior."] : [])] };
+}
+
 /** Valida o setup contra o preço de agora: pronto (perto da entrada), aguardando (limite na entrada) ou descartado. */
 function revalidate(sg: SetupSignal, px: number | null): { status: Opportunity["status"]; note: string } | null {
   if (px === null) return { status: "aguardando_entrada", note: "Preço atual indisponível — envie como ordem limitada na entrada." };
@@ -133,19 +160,18 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
     }));
     res.forEach((r) => { if (r.status === "rejected") drop("falha ao ler dados"); });
   }
-  const ops: Opportunity[] = [];
-  for (const { u, sg, closedAt } of found) {
+  const build = (u: (typeof uni)[number], sg: SetupSignal, closedAt: string, fb: boolean): Opportunity | null => {
     const b = book?.get(u.symbol) ?? null; const px = b ? b.mid : null;
-    const v = revalidate(sg, px); if (!v) { drop("preço já invalidou ou passou do alvo"); continue; }
-    const rr = Math.abs(sg.targets[sg.targets.length - 1] - sg.entry) / Math.abs(sg.entry - sg.stop); if (rr < minRR) { drop("R:R abaixo do mínimo"); continue; }
+    const v = fb ? { status: "pronta" as const, note: "Entrada no preço atual (melhor trade disponível)." } : revalidate(sg, px); if (!v) { drop("preço já invalidou ou passou do alvo"); return null; }
+    const rr = Math.abs(sg.targets[sg.targets.length - 1] - sg.entry) / Math.abs(sg.entry - sg.stop); if (!fb && rr < minRR) { drop("R:R abaixo do mínimo"); return null; }
     const r: InstrumentRules | null = req.market === "futures" ? rules?.get(u.symbol) ?? null : null;
     const t = r?.tickSize ?? 0; const entry = roundTick(sg.entry, t), stop = roundTick(sg.stop, t), targets = sg.targets.map((x) => roundTick(x, t));
     const feeRate = req.market === "futures" ? cfg.feeFut : cfg.feeSpot;
     const sizing = sizePosition({ side: sg.side, entry, stop, riskUsd: req.riskUsd, capitalUsd: req.capitalUsd, maxLeverage: req.market === "futures" ? req.maxLeverage : 1, feeRate, slipPct: cfg.slipPct, rules: r, market: req.market });
-    if (!sizing.ok) { drop("quantidade/risco incompatível com as regras"); continue; }
-    if (sizing.marginExceeds) { drop("margem maior que o capital"); continue; }
+    if (!sizing.ok) { drop("quantidade/risco incompatível com as regras"); return null; }
+    if (sizing.marginExceeds && !fb) { drop("margem maior que o capital"); return null; }
     const reward = Math.abs(targets[targets.length - 1] - entry) * sizing.qty; const costs = sizing.feesEst + sizing.slipEst + (b && Number.isFinite(b.spreadPct) ? sizing.notional * b.spreadPct / 100 : 0);
-    if (reward <= 0 || costs / reward > 0.25) { drop("custos eliminam a vantagem"); continue; }
+    if (reward <= 0 || (!fb && costs / reward > 0.25)) { drop("custos eliminam a vantagem"); return null; }
     const tk = tickers?.get(u.symbol) ?? null;
     const funding = req.market === "futures" ? { rate: tk?.fundingRate ?? null, next: tk?.nextFundingTime ?? null, note: tk?.fundingRate === null || !tk ? "Funding indisponível." : `${(tk.fundingRate! * 100).toFixed(4)}% a cada 8h — ${(sg.side === "long") === (tk.fundingRate! > 0) ? "esta posição PAGA" : "esta posição RECEBE"} (~${Math.abs(tk.fundingRate! * sizing.notional).toFixed(2)} USDT por período).` } : null;
     const liq = Math.max(0, Math.min(100, (Math.log10(u.quoteVolume) - 7) / 3 * 100));
@@ -157,18 +183,31 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
       ...(funding?.rate !== null && funding?.rate !== undefined && (sg.side === "long") === (funding.rate > 0) && Math.abs(funding.rate) > 0.0003 ? ["Funding alto contra a posição."] : []),
       ...(b && b.spreadPct > cfg.maxSpreadPct / 2 ? [`Spread de ${b.spreadPct.toFixed(3)}%.`] : []), ...sizing.notes,
       ...(req.market === "futures" ? ["Alavancagem acelera perdas; a liquidação é aproximada."] : [])];
+    if (fb) risks.unshift("Melhor trade disponível agora, abaixo dos critérios normais do estilo: nenhum setup confirmado passou nos filtros. Considere reduzir o risco.");
     const dir = sg.side === "long" ? "alta" : "baixa";
-    ops.push({ id: createHash("sha1").update(`${req.mode}|${u.symbol}|${sg.side}|${entry}|${stop}|${sg.confirmAt}`).digest("hex").slice(0, 16), rank: 0, mode: req.mode, modeLabel: cfg.label, horizon: cfg.horizon,
-      market: req.market, symbol: u.symbol, display: `${u.symbol.replace(/USDT$/, "")}/USDT`, side: sg.side, setup: req.mode === "hold" ? "Tendência estrutural (semanal + diário)" : SETUP_NAMES[sg.setup],
-      entry, entryType: v.status === "pronta" ? "mercado" : "limite", trigger: req.mode === "hold" ? "Compra no spot no preço de entrada (limite)" : `Confirmado no fechamento do ${tfs[2]} (${new Date(sg.confirmAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})`,
+    return ({ id: createHash("sha1").update(`${req.mode}|${u.symbol}|${sg.side}|${entry}|${stop}|${sg.confirmAt}`).digest("hex").slice(0, 16), rank: 0, mode: req.mode, modeLabel: cfg.label, horizon: cfg.horizon,
+      market: req.market, symbol: u.symbol, display: `${u.symbol.replace(/USDT$/, "")}/USDT`, side: sg.side, setup: fb ? `Melhor disponível (tendência do ${tfs[0]})` : req.mode === "hold" ? "Tendência estrutural (semanal + diário)" : SETUP_NAMES[sg.setup],
+      entry, entryType: v.status === "pronta" ? "mercado" : "limite", trigger: fb ? "Entrada a mercado agora (sem gatilho confirmado)" : req.mode === "hold" ? "Compra no spot no preço de entrada (limite)" : `Confirmado no fechamento do ${tfs[2]} (${new Date(sg.confirmAt).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})`,
       stop, targets, rr: Number(rr.toFixed(2)), rr1: Number((Math.abs(targets[0] - entry) / Math.abs(entry - stop)).toFixed(2)), quality: sg.quality, score, scoreParts: parts,
       sizing, riskUsd: req.riskUsd, feeRate, slipPct: cfg.slipPct, spreadPct: b && Number.isFinite(b.spreadPct) ? Number(b.spreadPct.toFixed(4)) : null, quoteVolume: u.quoteVolume, funding,
       evidence: sg.evidence, risks, invalidation: [`Fechamento além do stop ${stop} (${tfs[1]}).`, `Estrutura de ${dir} perdida no ${tfs[1]} antes da entrada.`, `Sem entrada até ${new Date(Date.parse(sg.confirmAt) + cfg.validForMs).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })} — o setup expira.`],
       alternative: `Se o preço perder ${stop}, o cenário de ${dir} fica invalidado e o mais provável passa a ser a continuação contrária até a próxima liquidez; não reentrar sem novo sinal.`,
       status: v.status, statusNote: v.note, price: px !== null ? sig(px) : null, analyzedAt: new Date(now).toISOString(), candlesClosedAt: closedAt, validUntil: new Date(Date.parse(sg.confirmAt) + cfg.validForMs).toISOString(),
-      source: "Binance (velas e livro públicos)" + (req.market === "futures" ? " · Bybit (contrato e funding)" : ""), rulesVerified: !!r?.verified, tf: tfs });
-  }
+      source: "Binance (velas e livro públicos)" + (req.market === "futures" ? " · Bybit (contrato e funding)" : ""), rulesVerified: !!r?.verified, tf: tfs, fallback: fb });
+  };
+  const ops: Opportunity[] = found.map(({ u, sg, closedAt }) => build(u, sg, closedAt, false)).filter((o): o is Opportunity => o !== null);
   // ranking transparente; um setup por ativo; no máximo 3
   const seen = new Set<string>(); const top = ops.sort((a, b) => b.score - a.score).filter((o) => (seen.has(o.symbol) ? false : (seen.add(o.symbol), true))).slice(0, 3).map((o, i) => ({ ...o, rank: i + 1 }));
+  // Todo pedido recebe ao menos um trade: sem setup aprovado, entrega o melhor disponível entre os mais líquidos (marcado como tal).
+  if (!top.length) {
+    const pool = (req.symbols?.length ? all.filter((u) => req.symbols!.includes(u.symbol.replace(/USDT$/, ""))) : all).filter((u) => !(req.market === "futures" && rules && !rules.has(u.symbol))).slice(0, 8);
+    const tf3: [Timeframe, Timeframe, Timeframe] = req.mode === "hold" ? ["1w", "1d", "4h"] : tfs;
+    const cand = (await Promise.allSettled(pool.map(async (u) => {
+      const sym = cryptoProvider.resolve(u.symbol)!; const [h, m] = await Promise.all([cryptoProvider.candles(sym, tf3[0], 200), cryptoProvider.candles(sym, tf3[1], 200, { fresh: true })]);
+      const sg = fallbackSetup(h.candles, m.candles, tf3, req.mode, req.market, now); return sg ? { u, sg, closedAt: new Date(closed(m.candles, tf3[1], now).slice(-1)[0].t + TF_MS[tf3[1]]).toISOString() } : null;
+    }))).flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])).sort((a, b) => b.sg.strength - a.sg.strength || b.u.quoteVolume - a.u.quoteVolume);
+    for (const c of cand) { const o = build(c.u, c.sg, c.closedAt, true); if (o) { top.push({ ...o, rank: 1 }); break; } }
+    if (top.length) warnings.unshift("Nenhum setup confirmado passou nos critérios agora. Abaixo está o melhor trade disponível para este estilo — mais fraco que o normal.");
+  }
   return { request: req, opportunities: top, scanned: uni.length, eligible, discarded, generatedAt: new Date(now).toISOString(), source: "Binance (dados públicos)", warnings, disclaimer: DISCLAIMER };
 }

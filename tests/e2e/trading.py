@@ -25,11 +25,12 @@ try:
         check("API recusa plano grátis (403)", st == 403)
         ctx.clear_cookies(); mk("/__set_plan?email=ok8802@teste.com&plan=pro"); login(pg, "ok8802@teste.com")
         pg.goto(B + "/oportunidades"); pg.wait_for_selector("[data-testid=op-run]")
-        check("página com pedido em texto, 4 modos e parâmetros de risco", pg.locator(".op-m").count() == 4 and pg.locator("textarea").count() == 1 and pg.get_by_label("Risco máximo (USDT)").count() == 1)
-        pg.fill("textarea", "quero um day trade com risco de 10 USDT, alavancagem 5x"); pg.get_by_test_id("op-run").click()
+        check("usuário escolhe SÓ o estilo: 4 modos e um botão, sem campos de risco/alavancagem/stop", pg.locator(".op-m").count() == 4 and pg.locator("main textarea, main input").count() == 0)
+        check("explica que a IA define o resto (risco padrão 10 USDT sem corretora)", "A IA escolhe o ativo" in pg.inner_text(".op-f") and "10 USDT" in pg.inner_text(".op-f"))
+        pg.get_by_test_id("op-run").click()
         pg.wait_for_selector("[data-testid=op-result]", timeout=60000)
         cards = pg.get_by_test_id("setup-card"); n = cards.count()
-        check("entendeu o pedido (modo, risco e alavancagem)", all(k in pg.inner_text(".op-sum") for k in ["day trade", "10 USDT", "5x"]))
+        check("IA definiu risco e alavancagem do estilo (day trade: 10 USDT, até 5x)", all(k in pg.inner_text(".op-sum") for k in ["Day trade", "10 USDT", "5x"]), pg.inner_text(".op-sum")[:120])
         check("até 3 setups distintos, ranqueados", 1 <= n <= 3 and pg.locator(".sc-rank").first.inner_text() == "1", str(n))
         c0 = cards.first; t0 = c0.inner_text()
         check("cartão: entrada, stop, alvos, R:R, risco no stop, tamanho, alavancagem e pontuação", all(k in t0.upper() for k in ["ENTRADA", "STOP-LOSS", "ALVO 1", "R:R", "RISCO NO STOP", "TAMANHO", "ALAVANCAGEM", "PONTUAÇÃO"]))
@@ -52,9 +53,15 @@ try:
         href = tt.get_by_test_id("tt-open").get_attribute("href") or ""
         check("após confirmar: link para a corretora no par certo", href.startswith("https://www.bybit.com/trade/usdt/") and href.endswith("USDT"), href)
         pg.keyboard.press("Escape"); check("Esc fecha o ticket", pg.get_by_test_id("trade-ticket").count() == 0)
-        # nenhum setup: scalp em ativo sem dados do tempo de 5m no mock
-        pg.fill("textarea", "scalp em BTC"); pg.get_by_test_id("op-run").click(); pg.wait_for_selector("[data-testid=op-none]", timeout=60000)
-        check("sem setup válido: diz que nenhuma operação atende e mostra os motivos", "Nenhuma operação atende" in pg.inner_text("[data-testid=op-none]") and pg.locator(".op-drop li").count() >= 1)
+        # sem setup confirmado (scalp no mock): a IA é obrigada a entregar o melhor trade disponível, marcado como mais fraco
+        for mode, label in [("scalp", "Scalp"), ("swing", "Swing"), ("hold", "Hold")]:
+            pg.locator(".op-m", has_text=label).click(); pg.get_by_test_id("op-run").click()
+            pg.wait_for_function("document.querySelector('[data-testid=op-run]') && !document.querySelector('[data-testid=op-run]').disabled", timeout=90000); pg.wait_for_selector("[data-testid=op-result]", timeout=10000)
+            n2 = pg.get_by_test_id("setup-card").count(); check(f"{label}: entrega pelo menos um trade (nunca vazio)", n2 >= 1 and pg.get_by_test_id("op-none").count() == 0, str(n2))
+            if mode == "scalp":
+                c1 = pg.get_by_test_id("setup-card").first
+                check("scalp sem setup aprovado: cartão 'Melhor disponível', aviso claro, stop e alvo definidos", c1.get_by_test_id("sc-fallback").count() == 1 and "melhor trade disponível" in pg.inner_text(".op-sum").lower() and "STOP-LOSS" in c1.inner_text().upper())
+            if mode == "hold": check("hold: spot sem alavancagem", "spot, sem alavancagem" in pg.inner_text(".op-sum"))
         # limites do usuário respeitados na API
         st, body = pg.evaluate("()=>fetch('/api/trading/opportunities',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:'day',riskUsd:3,maxLeverage:2})}).then(async r=>[r.status,await r.json()])")
         ok = st == 200 and all(o["sizing"]["lossAtStop"] <= 3.06 and o["sizing"]["leverage"] <= 2 for o in body["opportunities"])

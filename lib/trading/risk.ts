@@ -36,7 +36,7 @@ export function sizePosition(i: SizingIn): SizingOut {
   const capLev = Math.min(i.maxLeverage, i.rules?.maxLeverage ?? i.maxLeverage, Math.max(1, Math.floor(0.5 / riskPct)));
   let leverage = 1;
   if (i.market === "futures") {
-    const need = i.capitalUsd && i.capitalUsd > 0 ? Math.ceil(notional / (i.capitalUsd * 0.9)) : 1;
+    const need = i.capitalUsd && i.capitalUsd > 0 ? Math.ceil(notional / (i.capitalUsd * 0.9)) : capLev;   // sem capital informado: a maior alavancagem segura do estilo (menos margem presa)
     leverage = Math.max(1, Math.min(capLev, need));
     if (need > capLev) notes.push(`Para caber no capital seria preciso ${need}x; o limite aplicado é ${capLev}x.`);
   }
