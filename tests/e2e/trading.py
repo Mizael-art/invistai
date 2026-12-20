@@ -46,7 +46,7 @@ try:
         c0.get_by_test_id("sc-trade").click(); tt = pg.get_by_test_id("trade-ticket")
         tx = tt.inner_text()
         check("ticket: conta de destino, ativo/direção, tipo de ordem, quantidade, SL, TP, alavancagem, margem, perda no stop, taxas e slippage", all(k in tx for k in ["Corretora e conta de destino", "Ativo e direção", "Tipo de ordem", "Quantidade", "Stop-loss", "Take-profit", "Alavancagem", "Margem estimada", "Perda estimada no stop", "Taxas estimadas", "Slippage"]))
-        check("ticket deixa claro que nada é enviado", "nada foi enviado" in tx and "Envio direto ainda não ativo" in tx)
+        check("sem corretora com envio ligado: ticket deixa claro que nada é enviado", "nada foi enviado" in tx.lower() and "Envio direto desligado" in tx and tt.get_by_test_id("tt-send").count() == 0)
         check("copiar/abrir bloqueados até confirmar os riscos", tt.get_by_test_id("tt-copy").is_disabled() and tt.get_by_test_id("tt-open").get_attribute("aria-disabled") == "true")
         tt.get_by_role("checkbox").check()
         href = tt.get_by_test_id("tt-open").get_attribute("href") or ""

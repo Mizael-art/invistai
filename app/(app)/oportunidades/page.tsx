@@ -5,6 +5,7 @@ import { dict } from "@/lib/i18n/dictionary";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { listConnections } from "@/services/broker";
+import { toConnLite } from "@/features/trading/types";
 import { can } from "@/lib/plans";
 import { Paywall } from "@/features/calls/Paywall";
 import { Opportunities } from "@/features/trading/Opportunities";
@@ -21,6 +22,6 @@ export default async function Oportunidades() {
   return (<>
     <div className="page-h"><div><span className="kicker">TRADEON AI</span><h1>Oportunidades</h1>
       <p className="mt" style={{ margin: "4px 0 0" }}>Peça um trade em linguagem natural ou ajuste os parâmetros. A IA examina o mercado com dados reais, descarta o que não passa nos filtros e mostra até 3 setups com tamanho de posição pelo seu risco.</p></div></div>
-    <Opportunities conns={conns.filter((c) => c.status === "active").map((c) => ({ id: c.id, exchange: c.exchange, label: c.label, canTrade: c.can_trade, status: c.status }))} defaultCapital={null} />
+    <Opportunities conns={conns.filter((c) => c.status === "active").map(toConnLite)} defaultCapital={null} />
   </>);
 }

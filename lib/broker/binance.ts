@@ -1,24 +1,29 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, iso, num, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
-/** Binance: spot (api) e futuros USDT-M (fapi), somente leitura. Assinatura HMAC-SHA256 da query com timestamp. */
+/** Binance: spot (api) e futuros USDT-M (fapi). Assinatura HMAC-SHA256 da query com timestamp. Testnet: só futuros (testnet.binancefuture.com). */
 const spotBase = () => (process.env.BINANCE_BASE_URL || "https://api.binance.com").replace(/\/$/, "");
-const futBase = () => (process.env.BINANCE_FAPI_BASE_URL || "https://fapi.binance.com").replace(/\/$/, "");
-async function get(c: Creds, baseUrl: string, path: string, params: Record<string, string> = {}, signed = true): Promise<unknown> {
+const futBase = (c?: Creds) => (c?.env === "testnet" ? process.env.BINANCE_FAPI_TESTNET_URL || "https://testnet.binancefuture.com" : process.env.BINANCE_FAPI_BASE_URL || "https://fapi.binance.com").replace(/\/$/, "");
+type BnErr = { code?: number; msg?: string };
+async function call(c: Creds, method: "GET" | "POST" | "DELETE", baseUrl: string, path: string, params: Record<string, string> = {}, signed = true): Promise<{ ok: boolean; status: number; j: unknown }> {
   const q = new URLSearchParams({ ...params, ...(signed ? { recvWindow: "10000", timestamp: String(Date.now()) } : {}) });
   if (signed) q.set("signature", createHmac("sha256", c.apiSecret).update(q.toString()).digest("hex"));
   let res: Response;
-  try { res = await fetch(`${baseUrl}${path}?${q}`, { headers: signed ? { "X-MBX-APIKEY": c.apiKey } : {}, cache: "no-store", signal: AbortSignal.timeout(10_000) }); }
+  try { res = await fetch(`${baseUrl}${path}?${q}`, { method, headers: signed ? { "X-MBX-APIKEY": c.apiKey } : {}, cache: "no-store", signal: AbortSignal.timeout(10_000) }); }
   catch { throw new BrokerError("unavailable"); }
-  const j = (await res.json().catch(() => null)) as { code?: number; msg?: string } | unknown[] | null;
-  if (res.ok && j !== null) return j;
-  const code = j && !Array.isArray(j) ? (j as { code?: number }).code : undefined;
+  const j = (await res.json().catch(() => null)) as BnErr | unknown[] | null;
+  const code = j && !Array.isArray(j) ? (j as BnErr).code : undefined;
   if (res.status === 429 || res.status === 418) throw new BrokerError("rate_limited");
   if (code === -2015 || code === -2014 || code === -1022 || code === -2008) throw new BrokerError(code === -2015 ? "permission_denied" : "invalid_key");   // -2015: chave/IP/permissão
   if (res.status === 451 || res.status === 403) throw new BrokerError("ip_not_allowed");
-  throw new BrokerError("unavailable", `binance_${code ?? res.status}`);
+  return { ok: res.ok && j !== null, status: res.status, j };
+}
+async function get(c: Creds, baseUrl: string, path: string, params: Record<string, string> = {}, signed = true): Promise<unknown> {
+  const r = await call(c, "GET", baseUrl, path, params, signed); if (r.ok) return r.j;
+  throw new BrokerError("unavailable", `binance_${(r.j as BnErr | null)?.code ?? r.status}`);
 }
 export async function binancePermissions(c: Creds): Promise<Permissions> {
+  if (c.env === "testnet") { await get(c, futBase(c), "/fapi/v2/account"); return { read: true, spotTrade: false, futuresTrade: true, withdraw: false, ipRestricted: false, expiresAt: null }; }   // testnet não tem saque nem /sapi
   const r = (await get(c, spotBase(), "/sapi/v1/account/apiRestrictions")) as Record<string, unknown>;
   return { read: r.enableReading !== false, spotTrade: r.enableSpotAndMarginTrading === true, futuresTrade: r.enableFutures === true, withdraw: r.enableWithdrawals === true,
     ipRestricted: r.ipRestrict === true, expiresAt: num(r.tradingAuthorityExpirationTime) ? iso(r.tradingAuthorityExpirationTime) : null };
@@ -27,12 +32,12 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
   const errors: AccountSnapshot["errors"] = []; const take = async <T>(section: string, f: () => Promise<T>, fb: T): Promise<T> => { try { return await f(); } catch (e) { errors.push({ section, code: e instanceof BrokerError ? e.code : "unavailable" }); return fb; } };
   const since = String(Date.now() - 7 * 86_400_000);
   const [spot, prices, fAcct, fPos, fOrders, income] = await Promise.all([
-    take("balances", async () => (await get(c, spotBase(), "/api/v3/account", { omitZeroBalances: "true" })) as Record<string, unknown>, null as Record<string, unknown> | null),
+    take("balances", async () => c.env === "testnet" ? null : (await get(c, spotBase(), "/api/v3/account", { omitZeroBalances: "true" })) as Record<string, unknown>, null as Record<string, unknown> | null),
     take("prices", async () => (await get(c, spotBase(), "/api/v3/ticker/price", {}, false)) as { symbol: string; price: string }[], [] as { symbol: string; price: string }[]),
-    take("futures", async () => (await get(c, futBase(), "/fapi/v2/account")) as Record<string, unknown>, null as Record<string, unknown> | null),
-    take("positions", async () => (await get(c, futBase(), "/fapi/v2/positionRisk")) as Record<string, unknown>[], [] as Record<string, unknown>[]),
-    take("orders", async () => (await get(c, futBase(), "/fapi/v1/openOrders")) as Record<string, unknown>[], [] as Record<string, unknown>[]),
-    take("closed_pnl", async () => (await get(c, futBase(), "/fapi/v1/income", { incomeType: "REALIZED_PNL", startTime: since, limit: "200" })) as Record<string, unknown>[], [] as Record<string, unknown>[]),
+    take("futures", async () => (await get(c, futBase(c), "/fapi/v2/account")) as Record<string, unknown>, null as Record<string, unknown> | null),
+    take("positions", async () => (await get(c, futBase(c), "/fapi/v2/positionRisk")) as Record<string, unknown>[], [] as Record<string, unknown>[]),
+    take("orders", async () => (await get(c, futBase(c), "/fapi/v1/openOrders")) as Record<string, unknown>[], [] as Record<string, unknown>[]),
+    take("closed_pnl", async () => (await get(c, futBase(c), "/fapi/v1/income", { incomeType: "REALIZED_PNL", startTime: since, limit: "200" })) as Record<string, unknown>[], [] as Record<string, unknown>[]),
   ]);
   const px = new Map(prices.map((p) => [p.symbol, Number(p.price)]));
   const usd = (asset: string, qty: number) => (["USDT", "USDC", "FDUSD", "BUSD", "USD"].includes(asset) ? qty : px.get(`${asset}USDT`) ? qty * px.get(`${asset}USDT`)! : null);
@@ -48,7 +53,7 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
   const ord: OpenOrder[] = fOrders.map((o) => ({ id: String(o.orderId), symbol: String(o.symbol), side: o.side === "SELL" ? "sell" : "buy", type: String(o.type ?? ""), price: num(o.price) || num(o.stopPrice), qty: num(o.origQty) ?? 0, filled: num(o.executedQty) ?? 0, reduceOnly: o.reduceOnly === true, createdAt: iso(o.time), market: "Futuros USDT-M" }));
   // Histórico de execuções de futuros dos símbolos com P&L/posição recente (a API exige o símbolo).
   const symbols = [...new Set([...income.map((x) => String(x.symbol)), ...pos.map((p) => p.symbol)])].filter(Boolean).slice(0, 6);
-  const trades: Trade[] = (await Promise.all(symbols.map((s) => take("trades", async () => (await get(c, futBase(), "/fapi/v1/userTrades", { symbol: s, limit: "20" })) as Record<string, unknown>[], [] as Record<string, unknown>[]))))
+  const trades: Trade[] = (await Promise.all(symbols.map((s) => take("trades", async () => (await get(c, futBase(c), "/fapi/v1/userTrades", { symbol: s, limit: "20" })) as Record<string, unknown>[], [] as Record<string, unknown>[]))))
     .flat().map((t) => ({ id: String(t.id), symbol: String(t.symbol), side: t.side === "SELL" ? "sell" : "buy", price: num(t.price) ?? 0, qty: num(t.qty) ?? 0, fee: num(t.commission), feeAsset: typeof t.commissionAsset === "string" ? t.commissionAsset : null, time: iso(t.time), market: "Futuros USDT-M" }));
   const cp: ClosedPnl[] = income.map((x) => ({ symbol: String(x.symbol), side: "long", qty: 0, entry: null, exit: null, pnl: num(x.income) ?? 0, time: iso(x.time), market: "Futuros USDT-M" }));
   const fEquity = fAcct ? num(fAcct.totalMarginBalance) : null; const spotUsd = balances.filter((b) => b.account === "Spot").reduce((a, b) => a + (b.usdValue ?? 0), 0);
@@ -56,4 +61,57 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
     equityUsd: spot || fAcct ? spotUsd + (fEquity ?? 0) : null, availableUsd: fAcct ? num(fAcct.availableBalance) : null,
     unrealizedPnlUsd: fAcct ? num(fAcct.totalUnrealizedProfit) : null, realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
     balances, positions: pos, openOrders: ord, trades: trades.sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors: errors.filter((e) => e.section !== "prices") };
+}
+
+// ------------------------------------------------------------------ negociação (futuros USDT-M, modo de posição única)
+// Entrada em /fapi/v1/order; stop e alvo como ordens condicionais (Algo Service, /fapi/v1/algoOrder, closePosition).
+let infoCache: { at: number; env: string; map: Map<string, SymbolRules> } | null = null;
+export async function binanceRules(c: Creds, symbol: string): Promise<SymbolRules | null> {
+  const env = c.env ?? "live";
+  if (!infoCache || infoCache.env !== env || Date.now() - infoCache.at > 6 * 3600e3) {
+    const j = (await get(c, futBase(c), "/fapi/v1/exchangeInfo", {}, false)) as { symbols?: Record<string, unknown>[] };
+    const map = new Map<string, SymbolRules>();
+    for (const x of j.symbols ?? []) {
+      if (x.status !== "TRADING" || x.contractType !== "PERPETUAL") continue; const f = (t: string) => ((x.filters as Record<string, unknown>[]) ?? []).find((y) => y.filterType === t) ?? {};
+      map.set(String(x.symbol), { qtyStep: num(f("MARKET_LOT_SIZE").stepSize) ?? num(f("LOT_SIZE").stepSize) ?? 0, minQty: num(f("LOT_SIZE").minQty) ?? 0, minNotional: num(f("MIN_NOTIONAL").notional) ?? 5, tickSize: num(f("PRICE_FILTER").tickSize) ?? 0, maxLeverage: 125 });
+    }
+    infoCache = { at: Date.now(), env, map };
+  }
+  return infoCache.map.get(symbol) ?? null;
+}
+export async function binanceMark(c: Creds, symbol: string): Promise<number | null> {
+  const j = (await get(c, futBase(c), "/fapi/v1/premiumIndex", { symbol }, false)) as Record<string, unknown>; return num(j.markPrice);
+}
+const BST: Record<string, OrderStatus> = { NEW: "accepted", PARTIALLY_FILLED: "partially_filled", FILLED: "filled", CANCELED: "cancelled", EXPIRED: "cancelled", EXPIRED_IN_MATCH: "cancelled", REJECTED: "rejected" };
+const toRes = (o: Record<string, unknown>): OrderResult => ({ status: BST[String(o.status)] ?? "unknown", exchangeOrderId: o.orderId !== undefined ? String(o.orderId) : null, avgPrice: num(o.avgPrice) || null, filledQty: num(o.executedQty), error: null, protection: null });
+export async function binanceQuery(c: Creds, symbol: string, clientId: string): Promise<OrderResult | null> {
+  const r = await call(c, "GET", futBase(c), "/fapi/v1/order", { symbol, origClientOrderId: clientId });
+  if (r.ok) return toRes(r.j as Record<string, unknown>);
+  if ((r.j as BnErr | null)?.code === -2013) return null;            // ordem não existe
+  throw new BrokerError("unavailable");
+}
+const reject = (r: { j: unknown; status: number }) => { const e = r.j as BnErr | null; return new ExchangeReject(`${e?.msg ?? "recusada"} (${e?.code ?? r.status})`); };
+export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string; tp: string | null }): Promise<OrderResult> {
+  const fb = futBase(c); const side = o.side === "long" ? "BUY" : "SELL", exit = o.side === "long" ? "SELL" : "BUY";
+  const lev = await call(c, "POST", fb, "/fapi/v1/leverage", { symbol: o.symbol, leverage: String(o.leverage) }); if (!lev.ok) throw reject(lev);
+  const p: Record<string, string> = { symbol: o.symbol, side, type: o.type === "market" ? "MARKET" : "LIMIT", quantity: fmt.qty, newClientOrderId: o.clientId, newOrderRespType: "RESULT" };
+  if (o.type === "limit" && fmt.price) { p.price = fmt.price; p.timeInForce = "GTC"; }
+  const r = await call(c, "POST", fb, "/fapi/v1/order", p); if (!r.ok) throw reject(r);
+  const res = toRes(r.j as Record<string, unknown>);
+  // Proteção: stop obrigatório. Se o stop não entrar, desfaz a entrada (nunca deixa posição sem stop).
+  const algo = (type: string, trigger: string, tag: string) => call(c, "POST", fb, "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: o.symbol, side: exit, type, triggerPrice: trigger, closePosition: "true", workingType: "MARK_PRICE", clientAlgoId: `${o.clientId}${tag}` });
+  const sl = await algo("STOP_MARKET", fmt.sl, "s").catch(() => ({ ok: false, status: 0, j: null }));
+  if (!sl.ok) {
+    if (res.status === "filled" || res.status === "partially_filled") await call(c, "POST", fb, "/fapi/v1/order", { symbol: o.symbol, side: exit, type: "MARKET", quantity: fmt.qty, reduceOnly: "true", newClientOrderId: `${o.clientId}x` }).catch(() => null);
+    else await call(c, "DELETE", fb, "/fapi/v1/order", { symbol: o.symbol, origClientOrderId: o.clientId }).catch(() => null);
+    return { ...res, status: "cancelled", protection: "failed", error: `stop-loss recusado pela corretora (${(sl.j as BnErr | null)?.msg ?? "erro"}) — a entrada foi desfeita` };
+  }
+  if (fmt.tp) await algo("TAKE_PROFIT_MARKET", fmt.tp, "t").catch(() => null);
+  return { ...res, protection: "placed" };
+}
+export async function binanceCancel(c: Creds, symbol: string, clientId: string): Promise<void> {
+  const r = await call(c, "DELETE", futBase(c), "/fapi/v1/order", { symbol, origClientOrderId: clientId });
+  if (!r.ok && (r.j as BnErr | null)?.code !== -2011) throw reject(r);   // -2011 = já não existe
+  const q = await binanceQuery(c, symbol, clientId).catch(() => null); if (!q || (q.filledQty ?? 0) > 0) return;   // houve execução: a posição existe e mantém stop/alvo
+  for (const tag of ["s", "t"]) await call(c, "DELETE", futBase(c), "/fapi/v1/algoOrder", { clientAlgoId: `${clientId}${tag}` }).catch(() => null);   // ordem de entrada cancelada → remove stop/alvo
 }

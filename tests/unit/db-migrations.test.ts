@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "broker_connections", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -369,6 +369,55 @@ describe("Conexões com corretoras (Postgres real)", () => {
       await db.query("select public.broker_mark($1, $2, 'invalid', null, 'invalid_key')", [S, id]);
       expect((await db.query("select status, bots_allowed, last_error from public.broker_connections")).rows).toEqual([{ status: "invalid", bots_allowed: false, last_error: "invalid_key" }]);
       await db.query("delete from public.broker_connections where id = $1", [id]); expect((await db.query("select id from public.broker_connections")).rows).toEqual([]);
+    });
+  });
+});
+
+describe("Envio de ordens às corretoras (Postgres real)", () => {
+  const U1 = "9a9a9a9a-9a9a-4a9a-8a9a-9a9a9a9a9a9a", U2 = "9b9b9b9b-9b9b-4b9b-8b9b-9b9b9b9b9b9b", S = "s".repeat(40);
+  const cid = (n: number) => n.toString(16).padStart(32, "0");
+  const begin = (conn: string, client: string, loss = 5, lev = 3) => db.query<{ id: string; existing: boolean; status: string }>(
+    "select * from public.broker_order_begin($1, $2, $3, 'site', 'BTCUSDT', 'long', 'market', 0.01, null, 60000, 70000, $4, $5)", [S, conn, client, lev, loss]);
+  let conn = "";
+  beforeAll(async () => {
+    await db.query("insert into auth.users (id, email) values ($1, 'o1@t.com'), ($2, 'o2@t.com')", [U1, U2]);
+    conn = await as(U1, async () => (await db.query<{ id: string }>("select public.broker_save($1, 'bybit', '', 'TrAd…eKey', 'a', 'b', $2::jsonb, true, false, 'testnet') id", [S, JSON.stringify({ read: true, futuresTrade: true, withdraw: false })])).rows[0].id);
+  });
+  it("envio nasce desligado; só o dono liga, e só com permissão de negociação; o cliente não altera direto", async () => {
+    await as(U1, async () => {
+      expect((await db.query("select env, trading_enabled, max_order_risk_usd::float r, max_leverage from public.broker_connections")).rows).toEqual([{ env: "testnet", trading_enabled: false, r: 20, max_leverage: 10 }]);
+      expect(await fails(begin(conn, cid(1)))).toBe(true);                                                  // desligado → recusa
+      expect(await fails(db.query("update public.broker_connections set trading_enabled = true"))).toBe(true);
+      expect(await fails(db.query("select public.broker_trading_set($1, true, 0, null, null)", [conn]))).toBe(true);   // risco inválido
+      await db.query("select public.broker_trading_set($1, true, 10, 2, 5)", [conn]);
+    });
+    await as(U2, async () => { expect(await fails(db.query("select public.broker_trading_set($1, false, null, null, null)", [conn]))).toBe(true); });
+  });
+  it("limites do dono, idempotência, auditoria e isolamento", async () => {
+    await as(U1, async () => {
+      expect(await fails(begin(conn, cid(2), 10.5))).toBe(true);                     // acima do risco por ordem
+      expect(await fails(begin(conn, cid(3), 5, 6))).toBe(true);                     // acima da alavancagem máxima
+      const a = (await begin(conn, cid(4))).rows[0]; expect(a.existing).toBe(false); expect(a.status).toBe("pending");
+      const again = (await begin(conn, cid(4))).rows[0]; expect(again).toMatchObject({ id: a.id, existing: true });   // mesma ordem, sem duplicar
+      await db.query("select public.broker_order_update($1, $2, 'filled', 'ex-1', 60100, 0.01, 'attached', null)", [S, a.id]);
+      await begin(conn, cid(5)); expect(await fails(begin(conn, cid(6)))).toBe(true);   // limite diário (2)
+      expect(await fails(db.query("insert into public.broker_orders (user_id, exchange, env, source, client_order_id, symbol, side, order_type, qty, stop_loss, leverage, est_loss_usd) values ($1,'bybit','live','site',$2,'BTCUSDT','long','market',1,1,1,1)", [U1, cid(7)]))).toBe(true);
+      expect(await fails(db.query("update public.broker_orders set status = 'filled'"))).toBe(true);
+      expect((await db.query("select status, exchange_order_id, env from public.broker_orders where client_order_id = $1", [cid(4)])).rows).toEqual([{ status: "filled", exchange_order_id: "ex-1", env: "testnet" }]);
+    });
+    await as(U2, async () => {
+      expect((await db.query("select id from public.broker_orders")).rows).toEqual([]);
+      expect(await fails(begin(conn, cid(4)))).toBe(true);                           // ID de outra conta
+    });
+  });
+  it("chave invalidada ou sem negociação desliga o envio; reconectar também", async () => {
+    await as(U1, async () => {
+      await db.query("select public.broker_mark($1, $2, 'active', $3::jsonb, null)", [S, conn, JSON.stringify({ read: true, futuresTrade: false, withdraw: false })]);
+      expect((await db.query("select trading_enabled from public.broker_connections")).rows).toEqual([{ trading_enabled: false }]);
+      await db.query("select public.broker_mark($1, $2, 'active', $3::jsonb, null)", [S, conn, JSON.stringify({ read: true, futuresTrade: true, withdraw: false })]);
+      await db.query("select public.broker_trading_set($1, true, null, 50, null)", [conn]);
+      await db.query("select public.broker_save($1, 'bybit', '', 'TrAd…eKey', 'c', 'd', $2::jsonb, true, false, 'testnet')", [S, JSON.stringify({ read: true, futuresTrade: true, withdraw: false })]);
+      expect((await db.query("select trading_enabled from public.broker_connections")).rows).toEqual([{ trading_enabled: false }]);
     });
   });
 });

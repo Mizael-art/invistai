@@ -55,16 +55,17 @@ http.createServer(async (req, res) => {
     return send(200, { status: "ok", articles: list.slice((page - 1) * size, page * size) });
   }
   // ----- Corretoras (somente testes): Bybit v5 e Binance spot/futuros com verificação real da assinatura HMAC -----
-  if (u.pathname.startsWith("/bybitx/") || u.pathname.startsWith("/bnx/") || u.pathname.startsWith("/bnf/")) {
+  if (/^\/(bybitx|bybitt|bnf|bnft)\//.test(u.pathname) && (await (await import("./mock-exchange.mjs")).exchange(req, res, u, send))) return;
+  if (/^\/(bybitx|bybitt|bnx|bnf|bnft)\//.test(u.pathname)) {
     const { createHmac } = await import("node:crypto");
-    const KEYS = { TESTKEYBYBIT0001: { s: "TESTSECRETBYBIT0001", kind: "ok" }, WITHDRAWKEY00001: { s: "WITHDRAWSECRET0001", kind: "withdraw" }, TESTKEYBINANCE01: { s: "TESTSECRETBINANCE1", kind: "ok" }, BNWITHDRAWKEY001: { s: "BNWITHDRAWSECRET1", kind: "withdraw" } };
+    const KEYS = { TESTKEYBYBIT0001: { s: "TESTSECRETBYBIT0001", kind: "ok" }, WITHDRAWKEY00001: { s: "WITHDRAWSECRET0001", kind: "withdraw" }, TESTKEYBINANCE01: { s: "TESTSECRETBINANCE1", kind: "ok" }, BNWITHDRAWKEY001: { s: "BNWITHDRAWSECRET1", kind: "withdraw" }, TRADEKEYBYBIT001: { s: "TRADESECRETBYBIT1", kind: "ok" }, TESTKEYBNTRADE01: { s: "TESTSECRETBNTRAD1", kind: "ok" } };
     globalThis.__brokerCalls = (globalThis.__brokerCalls || 0) + 1;
     if (u.pathname === "/bybitx/__state" || u.pathname === "/bnx/__state") return send(200, { calls: globalThis.__brokerCalls });
-    if (u.pathname.startsWith("/bybitx/")) {
+    if (/^\/bybit[xt]\//.test(u.pathname)) {
       const k = req.headers["x-bapi-api-key"], ts = req.headers["x-bapi-timestamp"], rw = req.headers["x-bapi-recv-window"], sig = req.headers["x-bapi-sign"]; const entry = KEYS[k];
       const ok = entry && sig === createHmac("sha256", entry.s).update(ts + k + rw + u.search.slice(1)).digest("hex");
       if (!ok) return send(200, { retCode: 10003, retMsg: "API key is invalid.", result: {} });
-      const R = (result) => send(200, { retCode: 0, retMsg: "OK", result, time: Date.now() }); const now = Date.now(); const p = u.pathname.replace("/bybitx", "");
+      const R = (result) => send(200, { retCode: 0, retMsg: "OK", result, time: Date.now() }); const now = Date.now(); const p = u.pathname.replace(/^\/bybit[xt]/, "");
       if (p === "/v5/user/query-api") return R({ readOnly: 1, ips: ["*"], expiredAt: "", permissions: { ContractTrade: [], Spot: [], Wallet: entry.kind === "withdraw" ? ["AccountTransfer", "Withdraw"] : [], Options: [], Derivatives: [] } });
       if (p === "/v5/account/wallet-balance") return R({ list: [{ accountType: "UNIFIED", totalEquity: "10523.45", totalWalletBalance: "10400.00", totalAvailableBalance: "8123.10", totalPerpUPL: "123.45", coin: [{ coin: "USDT", walletBalance: "8400", availableToWithdraw: "8123.1", usdValue: "8400", unrealisedPnl: "123.45" }, { coin: "BTC", walletBalance: "0.03", availableToWithdraw: "0.03", usdValue: "1923.45" }, { coin: "ETH", walletBalance: "0", usdValue: "0" }] }] });
       if (p === "/v5/position/list") return R({ list: [{ symbol: "BTCUSDT", side: "Buy", size: "0.05", avgPrice: "62000", markPrice: "64469", unrealisedPnl: "123.45", leverage: "10", liqPrice: "56500", takeProfit: "70000", stopLoss: "60000", positionValue: "3100", createdTime: String(now - 864e5) }, { symbol: "ETHUSDT", side: "", size: "0", avgPrice: "0" }] });
@@ -75,11 +76,11 @@ http.createServer(async (req, res) => {
       return send(200, { retCode: 10001, retMsg: "unknown", result: {} });
     }
     // Binance
-    const k = req.headers["x-mbx-apikey"], entry = KEYS[k]; const p = u.pathname.replace(/^\/bn[xf]/, "");
+    const k = req.headers["x-mbx-apikey"], entry = KEYS[k]; const p = u.pathname.replace(/^\/bn(x|ft|f)/, "");
     if (p === "/api/v3/ticker/price") return send(200, [{ symbol: "BTCUSDT", price: "64000" }, { symbol: "ETHUSDT", price: "1800" }]);
     const q = new URLSearchParams(u.search); const sig = q.get("signature"); q.delete("signature");
     if (!entry || sig !== createHmac("sha256", entry.s).update(q.toString()).digest("hex")) return send(401, { code: -2014, msg: "API-key format invalid." });
-    if (p === "/sapi/v1/account/apiRestrictions") return send(200, { ipRestrict: false, enableReading: true, enableWithdrawals: entry.kind === "withdraw", enableSpotAndMarginTrading: false, enableFutures: false, createTime: Date.now() });
+    if (p === "/sapi/v1/account/apiRestrictions") return send(200, { ipRestrict: false, enableReading: true, enableWithdrawals: entry.kind === "withdraw", enableSpotAndMarginTrading: false, enableFutures: k === "TESTKEYBNTRADE01", createTime: Date.now() });
     if (p === "/api/v3/account") return send(200, { balances: [{ asset: "BTC", free: "0.01", locked: "0" }, { asset: "USDT", free: "500", locked: "20" }] });
     if (p === "/fapi/v2/account") return send(200, { totalWalletBalance: "1000", totalUnrealizedProfit: "-25.5", totalMarginBalance: "974.5", availableBalance: "800", assets: [{ asset: "USDT", walletBalance: "1000", availableBalance: "800" }] });
     if (p === "/fapi/v2/positionRisk") return send(200, [{ symbol: "ETHUSDT", positionAmt: "-0.5", entryPrice: "1750", markPrice: "1801", unRealizedProfit: "-25.5", leverage: "5", liquidationPrice: "2100", notional: "-900.5" }, { symbol: "BTCUSDT", positionAmt: "0" }]);
