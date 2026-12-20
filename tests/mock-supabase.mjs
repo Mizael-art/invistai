@@ -319,6 +319,25 @@ http.createServer(async (req, res) => {
     return send(403, { code: "42501" });
   }
   // ----- Envio de ordens (mesmas regras da migração 23, testada em Postgres real) -----
+  // bot simulado (espelho em memória das funções 24)
+  if (u.pathname === "/rest/v1/rpc/bot_load" || u.pathname === "/rest/v1/rpc/bot_apply") {
+    const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
+    const B = (globalThis.__bot ||= { accounts: new Map(), pos: new Map(), events: [], equity: [], state: {} });
+    if (u.pathname.endsWith("bot_load")) return send(200, { accounts: [...B.accounts.values()], open: [...B.pos.values()].filter((p) => p.status === "open"), state: B.state });
+    const o = b.ops ?? {};
+    for (const a of o.accounts ?? []) B.accounts.set(a.id, { ...(B.accounts.get(a.id) ?? {}), ...a });
+    for (const p of o.open ?? []) if (![...B.pos.values()].some((x) => x.status === "open" && x.account_id === p.account_id && x.strategy_id === p.strategy_id && x.symbol === p.symbol)) B.pos.set(p.id, { ...p, status: "open", initial_stop: p.stop, target: p.target === "" ? null : p.target, closed_at: null, exit: null, pnl: null, r: null, reason: null });
+    for (const x of o.update ?? []) { const p = B.pos.get(x.id); if (p && p.status === "open") Object.assign(p, Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null))); }
+    for (const e of o.events ?? []) B.events.unshift({ id: B.events.length + 1, at: new Date().toISOString(), ...e });
+    for (const e of o.equity ?? []) B.equity.push([e.account_id, e.at, e.equity]);
+    for (const st of o.state ?? []) B.state[st.key] = st.value;
+    return send(200, null);
+  }
+  if (u.pathname === "/rest/v1/rpc/bot_view") {
+    const sub = subOf(req); if (!sub || !admins.has(sub)) return send(403, { code: "42501", message: "forbidden" });
+    const B = (globalThis.__bot ||= { accounts: new Map(), pos: new Map(), events: [], equity: [], state: {} });
+    return send(200, { accounts: [...B.accounts.values()], positions: [...B.pos.values()].reverse(), events: B.events.slice(0, 120), equity: B.equity, state: Object.fromEntries(Object.entries(B.state).filter(([k]) => k.startsWith("meta:"))) });
+  }
   if (u.pathname === "/rest/v1/rpc/broker_trading_set") {
     const b = await readBody(req), sub = subOf(req); if (!sub) return send(401, { code: "28000" });
     const row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" });
