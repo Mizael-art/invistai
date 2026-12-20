@@ -1,0 +1,11 @@
+import { NextResponse } from "next/server";
+import { klines } from "@/lib/futures/server";
+import { isInterval, SYMBOL_RE } from "@/lib/futures/market";
+export const runtime = "nodejs";
+export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams; const s = q.get("symbol") ?? "", i = q.get("interval") ?? "15", cat = q.get("category") === "inverse" ? "inverse" : "linear";
+  const end = Number(q.get("end") ?? 0) || undefined, limit = Math.min(1000, Math.max(10, Number(q.get("limit") ?? 500) || 500));
+  if (!SYMBOL_RE.test(s) || !isInterval(i)) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  try { return NextResponse.json({ symbol: s, interval: i, candles: await klines(cat, s, i, limit, end), source: "Bybit v5 /market/kline" }, { headers: { "cache-control": end ? "public, max-age=60" : "public, max-age=2" } }); }
+  catch { return NextResponse.json({ error: "unavailable" }, { status: 502 }); }
+}

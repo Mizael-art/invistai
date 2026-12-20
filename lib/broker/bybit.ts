@@ -101,3 +101,15 @@ export async function bybitCancel(c: Creds, symbol: string, clientId: string): P
   const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderLinkId: clientId });
   if (r.retCode !== 0 && r.retCode !== 110001) throw new ExchangeReject(`${r.retMsg ?? "cancelamento recusado"} (${r.retCode})`);   // 110001 = já não existe
 }
+/** Fecha (total ou parcial) uma posição com ordem a mercado reduceOnly — nunca abre nem aumenta posição. */
+export async function bybitClose(c: Creds, symbol: string, posSide: "long" | "short", qty: string, clientId: string): Promise<OrderResult> {
+  const r = await raw(c, "POST", "/v5/order/create", {}, { category: "linear", symbol, side: posSide === "long" ? "Sell" : "Buy", orderType: "Market", qty, reduceOnly: true, closeOnTrigger: false, positionIdx: 0, timeInForce: "IOC", orderLinkId: clientId });
+  if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "recusada"} (${r.retCode})`);
+  const q = await bybitQuery(c, symbol, clientId).catch(() => null);
+  return q ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: null };
+}
+/** Cancela uma ordem aberta pelo ID da corretora (inclui ordens criadas fora do TRADEON). */
+export async function bybitCancelById(c: Creds, symbol: string, orderId: string): Promise<void> {
+  const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderId });
+  if (r.retCode !== 0 && r.retCode !== 110001) throw new ExchangeReject(`${r.retMsg ?? "cancelamento recusado"} (${r.retCode})`);
+}

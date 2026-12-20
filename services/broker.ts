@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/server";
 import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } from "@/lib/broker";
 import { open } from "@/lib/broker/vault";
 import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broker/types";
-import { cancel as exCancel, preflight, query as exQuery, send } from "@/lib/broker/execute";
+import { cancel as exCancel, cancelById, closePosition, preflight, query as exQuery, send } from "@/lib/broker/execute";
 
 /** Leitura das conexões do usuário (metadados via RLS) e do estado da conta na corretora (credenciais só no servidor). */
 export interface Conn { id: string; exchange: Exchange; label: string; key_hint: string; permissions: Partial<Permissions>; can_trade: boolean; ip_restricted: boolean; bots_allowed: boolean; env: "live" | "testnet"; trading_enabled: boolean; max_order_risk_usd: number; max_orders_day: number; max_leverage: number; status: "active" | "invalid"; last_error: string | null; last_checked_at: string | null; created_at: string }
@@ -49,7 +49,7 @@ export const ORDER_ERR: Record<string, string> = {
   price_far: "Preço limite muito distante do preço atual.", invalid_price: "Preço inválido.", withdraw_enabled: "A chave tem permissão de saque — envio bloqueado.", invalid_key: "A corretora recusou a chave.",
   ip_not_allowed: "A corretora bloqueou o IP. Chaves com restrição de IP não funcionam no site.", permission_denied: "A corretora recusou a permissão desta chave.", rate_limited: "Muitas requisições. Aguarde um instante.",
   not_cancellable: "Esta ordem não está aberta na corretora.", cancel_rejected: "A corretora recusou o cancelamento.", plan_required: "Envio de ordens é do plano MAX.", invalid: "Dados da ordem inválidos.",
-  conflict: "ID de ordem já usado.", not_found: "Conexão não encontrada.", vault_unavailable: "Cofre de credenciais indisponível no servidor.", unavailable: "A corretora não respondeu agora.",
+  no_position: "Não há posição aberta neste contrato.", conflict: "ID de ordem já usado.", not_found: "Conexão não encontrada.", vault_unavailable: "Cofre de credenciais indisponível no servidor.", unavailable: "A corretora não respondeu agora.",
 };
 export interface OrderView { id: string; status: OrderResult["status"] | "pending"; exchangeOrderId: string | null; error: string | null; existing?: boolean; estLossUsd?: number; avgPrice?: number | null; filledQty?: number | null; protection?: string | null; env?: Env }
 type R<T> = { ok: true; data: T } | { ok: false; code: string };
@@ -102,4 +102,21 @@ export async function cancelOrder(userId: string, orderId: string): Promise<R<Or
   const k = await creds(userId, o.connection_id); if (!k.ok) return k; const { row, c } = k.data;
   try { await exCancel(row.exchange, c, o.symbol, o.client_order_id); } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "cancel_rejected" }; }
   return syncOrder(userId, orderId);
+}
+
+/** Fecha posição (total/parcial) com reduceOnly. Revalida com a posição ATUAL da corretora: nunca vende mais do que existe. */
+export async function closeBrokerPosition(userId: string, connId: string, symbol: string, fraction: number, clientId: string): Promise<R<OrderView>> {
+  const k = await creds(userId, connId); if (!k.ok) return k; const { row, c } = k.data;
+  if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
+  let snap; try { snap = await accountSnapshot(row.exchange, c); } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
+  const pos = snap.positions.find((p) => p.symbol === symbol && p.market !== "Spot");
+  if (!pos || !(pos.size > 0)) return { ok: false, code: "no_position" };
+  const res = await closePosition(row.exchange, c, symbol, pos.side, pos.size * fraction, pos.size, clientId);
+  return { ok: true, data: { id: clientId, status: res.status, exchangeOrderId: res.exchangeOrderId, error: res.error, avgPrice: res.avgPrice, filledQty: res.filledQty, env: row.env } };
+}
+export async function cancelExchangeOrder(userId: string, connId: string, symbol: string, orderId: string): Promise<R<{ ok: true }>> {
+  const k = await creds(userId, connId); if (!k.ok) return k; const { row, c } = k.data;
+  if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
+  try { await cancelById(row.exchange, c, symbol, orderId); return { ok: true, data: { ok: true } }; }
+  catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "cancel_rejected" }; }
 }

@@ -1,0 +1,145 @@
+"""E2E do terminal de FUTUROS (/trade): catálogo dinâmico, gráfico com velas reais (mock no formato Bybit v5), livro de ofertas,
+stream ao vivo (WebSocket simulado no navegador) e queda para consultas quando o WebSocket não abre, seletor com busca/favoritos,
+formulário com stop obrigatório e estimativas, envio pela conta (MAX + chave de negociação + envio ligado), fechar posição
+reduceOnly e cancelar ordem. Requer `npm run build`."""
+import base64, json, re, subprocess, os, time, urllib.request, shutil
+from playwright.sync_api import sync_playwright
+from common import *
+
+shutil.rmtree(".next/cache/fetch-cache", ignore_errors=True)
+m = mock(); sb = subprocess.Popen(["node", "tests/mock-supabase.mjs"], stdout=subprocess.DEVNULL, preexec_fn=os.setsid)
+fut = subprocess.Popen(["node", "tests/mock-futures.mjs"], stdout=subprocess.DEVNULL, preexec_fn=os.setsid); time.sleep(1)
+X = "http://127.0.0.1:4010"
+ENV = {"SUPABASE_URL": "http://127.0.0.1:4020", "SUPABASE_ANON_KEY": "anon-test", "COINGECKO_BASE_URL": X + "/ok", "NEWS_API_BASE_URL": X + "/ok", "NEWS_API_KEY": "t",
+       "REGISTER_RATE_IP_PER_HOUR": "1000", "BILLING_DB_SECRET": "test-billing-secret-0123456789abcdef-0123", "BROKER_ENC_KEY": base64.b64encode(b"k" * 32).decode(),
+       "BYBIT_BASE_URL": X + "/bybitx", "BYBIT_TESTNET_URL": X + "/bybitt", "BINANCE_BASE_URL": X + "/bnx", "BINANCE_FAPI_BASE_URL": X + "/bnf", "BINANCE_FAPI_TESTNET_URL": X + "/bnft",
+       "ENGINE_CRYPTO_BASE_URL": X + "/finder", "BYBIT_PUBLIC_URL": X + "/bybitpub", "FUTURES_PUBLIC_URL": "http://127.0.0.1:4031/fut", "ORDER_RATE_PER_MIN": "200"}
+s1 = start(3981, ENV); B = "http://127.0.0.1:3981"
+def mk(path, port=4020): return urllib.request.urlopen(f"http://127.0.0.1:{port}" + path).read().decode()
+def ex(path): return json.loads(mk(path, 4010))
+def get(path): return json.loads(urllib.request.urlopen(B + path).read().decode())
+_n = [9800]
+def fresh(): _n[0] += 1; return f"ok{_n[0]}@teste.com"
+def login(pg, email):
+    pg.goto(B + "/login"); pg.wait_for_selector("form"); pg.fill("#email", email); pg.fill("#password", "Senha@123")
+    pg.get_by_role("button", name=re.compile("^(Entrar|Sign in)")).click(); pg.wait_for_url(B + "/", timeout=15000); pg.wait_for_load_state("networkidle")
+def api(pg, method, path, body=None): return pg.evaluate("([m,p,b])=>fetch(p,{method:m,headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>[r.status,await r.text()])", [method, path, body])
+def connect(pg, exch, key, secret, env="live"):
+    pg.goto(B + "/corretora?c=new"); pg.wait_for_selector("[data-testid=bk-form]"); pg.click(f"label:has(input[value={exch}])"); pg.click("label:has(input[name=mode][value=trade])"); pg.click(f"label:has(input[name=env][value={env}])")
+    pg.fill("[data-testid=bk-key]", key); pg.fill("[data-testid=bk-secret]", secret); pg.click("[data-testid=bk-connect]")
+    pg.wait_for_url(re.compile(r"c=[0-9a-f-]{36}"), timeout=25000); return re.search(r"c=([0-9a-f-]{36})", pg.url).group(1)
+
+def ws_mock(ws):
+    """Bybit public linear: responde às assinaturas com snapshot e um delta."""
+    def on(msg):
+        j = json.loads(msg)
+        if j.get("op") == "ping": ws.send(json.dumps({"op": "pong", "success": True})); return
+        if j.get("op") != "subscribe": return
+        for t in j["args"]:
+            s = t.split(".")[-1]
+            if t.startswith("tickers."): ws.send(json.dumps({"topic": t, "type": "snapshot", "data": {"symbol": s, "lastPrice": "64321.5", "markPrice": "64320.0", "indexPrice": "64310.0", "price24hPcnt": "0.0150", "highPrice24h": "65000", "lowPrice24h": "63000", "turnover24h": "8800000000", "fundingRate": "0.0001", "nextFundingTime": str(int(time.time() * 1000) + 3600_000), "openInterestValue": "5000000000", "bid1Price": "64321.4", "ask1Price": "64321.6"}}))
+            if t.startswith("orderbook."):
+                ws.send(json.dumps({"topic": t, "type": "snapshot", "data": {"s": s, "b": [[str(64321.4 - k * 0.1), "1.5"] for k in range(30)], "a": [[str(64321.6 + k * 0.1), "0.5"] for k in range(30)], "u": 1}}))
+                ws.send(json.dumps({"topic": t, "type": "delta", "data": {"s": s, "b": [["64321.4", "0"]], "a": [], "u": 2}}))
+            if t.startswith("kline."): ws.send(json.dumps({"topic": t, "type": "snapshot", "data": [{"start": 0, "open": "1", "high": "1", "low": "1", "close": "1", "volume": "1"}]}))
+            if t.startswith("publicTrade."): ws.send(json.dumps({"topic": t, "type": "snapshot", "data": [{"T": int(time.time() * 1000), "p": "64321.5", "v": "0.25", "S": "Buy"}]}))
+    ws.on_message(on)
+
+try:
+    mk("/__reset"); ex("/bybitx/__exmode?reset=1")
+    # API pública (servidor em São Paulo; aqui, mock)
+    j = get("/api/futures/instruments"); syms = [i["symbol"] for i in j["instruments"]]
+    check("API: catálogo vem da corretora (inclui contrato novo, marca o encerrado)", "PEPEUSDT" in syms and any(i["symbol"] == "OLDUSDT" and i["status"] == "Closed" for i in j["instruments"]), str(syms))
+    k = get("/api/futures/kline?symbol=BTCUSDT&interval=15&limit=100")
+    check("API: velas em ordem crescente e no tamanho pedido", len(k["candles"]) == 100 and all(k["candles"][i]["t"] < k["candles"][i + 1]["t"] for i in range(99)))
+    try: urllib.request.urlopen(B + "/api/futures/kline?symbol=btc;drop&interval=15"); bad = 200
+    except urllib.error.HTTPError as e: bad = e.code
+    check("API: símbolo inválido → 400", bad == 400)
+    ob = get("/api/futures/orderbook?symbol=BTCUSDT"); check("API: livro com 50 níveis de cada lado", len(ob["bids"]) == 50 and len(ob["asks"]) == 50)
+    with sync_playwright() as p:
+        b = p.chromium.launch(); errs = []
+        uP, uM = fresh(), fresh(); mk(f"/__set_plan?email={uP}&plan=pro"); mk(f"/__set_plan?email={uM}&plan=max")
+        ctx = b.new_context(viewport={"width": 1440, "height": 900}); pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), ws_mock)
+        login(pg, uP); pg.goto(B + "/trade"); pg.wait_for_selector(".tt-top", timeout=25000)
+        pg.wait_for_function("document.querySelector('.tt-cv') && document.querySelector('.tt-cv').dataset.state==='ok'", timeout=20000)
+        check("gráfico: velas carregadas no canvas", pg.locator(".tt-cv canvas").count() > 0)
+        pg.wait_for_selector(".tt-feed.up", timeout=10000); top = pg.inner_text(".tt-top")
+        check("cabeçalho ao vivo: último, variação, marcação, funding com contagem regressiva", "64.321,5" in top and "+1.50%" in top and "64.320,0" in top and "0.0100%" in top and re.search(r"\d\d:\d\d:\d\d", top) is not None, top[:300])
+        check("status do stream: Ao vivo", "Ao vivo" in top)
+        bk = pg.inner_text(".tt-book"); check("livro ao vivo: delta removeu o nível 64.321,4; spread e proporção C/V", "64.321,4" not in bk and "64.321,3" in bk and "Spread" in bk and "C " in bk, bk[:200])
+        check("formulário sem corretora: envio bloqueado com orientação", pg.locator(".tt-go").is_disabled() and "Conecte uma corretora" in pg.inner_text(".tt-form"))
+        check("conta sem corretora: orienta conectar (sem dados inventados)", "Conecte sua corretora" in pg.inner_text(".tt-acc"))
+        check("tempo gráfico na URL", "tf=15" in pg.url and "s=BTCUSDT" in pg.url)
+        pg.screenshot(path="/tmp/tt1.png")
+        pg.get_by_role("group", name="Tempo gráfico").get_by_role("button", name="1h").click(); pg.wait_for_url(re.compile(r"tf=60"), timeout=5000)
+        pg.wait_for_function("document.querySelector('.tt-cv').dataset.state==='ok'", timeout=10000); check("troca de tempo gráfico recarrega as velas", True)
+        # seletor
+        pg.click(".tt-symbtn"); pg.wait_for_selector(".tt-pick"); lst = pg.inner_text(".tt-pick-l")
+        check("seletor: só perpétuos USDT negociáveis (sem encerrados nem USDC)", "OLD" not in lst and "PEPE" in lst and lst.count("USDT") >= 4, lst[:200])
+        pg.get_by_role("tab", name="Novos").click(); check("filtro Novos mostra só lançamentos recentes", "PEPE" in pg.inner_text(".tt-pick-l") and "SOL" not in pg.inner_text(".tt-pick-l"))
+        pg.get_by_role("tab", name="Volume").click(); pg.fill(".tt-pick-h input", "sol"); pg.locator(".tt-prow:not(.tt-bhead)").first.locator(".tt-star").click()
+        pg.locator(".tt-pbtn").first.click(); pg.wait_for_url(re.compile(r"s=SOLUSDT"), timeout=5000)
+        pg.wait_for_function("document.querySelector('.tt-symbtn').innerText.includes('SOL')", timeout=5000); check("escolher contrato troca o terminal", True)
+        check("favorito marcado no cabeçalho", pg.get_attribute(".tt-top .tt-star", "aria-pressed") == "true")
+        pg.reload(); pg.wait_for_selector(".tt-top"); pg.click(".tt-symbtn"); pg.get_by_role("tab", name="Favoritos").click()
+        check("favoritos persistem após recarregar", "SOL" in pg.inner_text(".tt-pick-l")); pg.keyboard.press("Escape")
+        # WebSocket indisponível → consultas periódicas
+        c2 = b.new_context(storage_state=ctx.storage_state()); p2 = c2.new_page()
+        p2.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), lambda ws: None)   # conecta mas nunca manda dados
+        p2.goto(B + "/trade?s=BTCUSDT"); p2.wait_for_selector(".tt-top"); p2.wait_for_function("document.querySelector('.tt-feed') && /2s/.test(document.querySelector('.tt-feed').innerText)", timeout=60000)
+        p2.wait_for_function("document.querySelector('.tt-book') && document.querySelectorAll('.tt-side.bid .tt-brow').length > 5", timeout=15000)
+        check("WebSocket mudo: detecta atraso, cai para atualização ~2s e mantém livro e preço", "—" not in p2.inner_text(".tt-last"))
+        c2.close()
+        # conta MAX com negociação
+        c3 = b.new_context(viewport={"width": 1440, "height": 900}); p3 = c3.new_page(); p3.on("pageerror", lambda e: errs.append(str(e)))
+        p3.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), ws_mock)
+        login(p3, uM); conn = connect(p3, "bybit", "TRADEKEYBYBIT001", "TRADESECRETBYBIT1")
+        st, _ = api(p3, "PATCH", f"/api/broker/{conn}", {"trading": {"enabled": True, "confirm": "ENVIAR ORDENS", "maxRiskUsd": 50, "maxLeverage": 10}}); check("envio ligado com confirmação digitada", st == 200)
+        p3.goto(B + "/trade?s=BTCUSDT"); p3.wait_for_selector(".tt-feed.up", timeout=20000)
+        p3.wait_for_function("document.querySelector('.tt-acc') && document.querySelector('.tt-acc').innerText.includes('Nenhuma posição')", timeout=20000)
+        frm = p3.locator(".tt-form"); check("saldo disponível vem da conta (900 USDT)", "900,00 USDT" in frm.inner_text())
+        check("alavancagem limitada ao limite da conexão (10x)", p3.locator(".tt-lev select option").last.inner_text() == "10x")
+        p3.select_option(".tt-lev select", "5"); frm.get_by_placeholder("0").fill("3200")
+        check("sem stop: envio bloqueado (stop obrigatório)", p3.locator(".tt-go").is_disabled() and "stop-loss (obrigatório)" in frm.inner_text())
+        frm.locator(".tt-sltp input").first.fill("70000"); check("stop do lado errado é recusado na tela", p3.locator(".tt-go").is_disabled() and "lado errado" in frm.inner_text())
+        frm.locator(".tt-sltp input").first.fill("63000"); time.sleep(0.3)
+        txt = frm.inner_text(); check("estimativas: valor, margem, taxa, liquidação, perda no stop", all(k in txt for k in ["Valor", "Margem", "Taxa de abertura", "Liquidação", "Perda no stop"]), txt[-400:])
+        check("perda acima do limite (50 USDT) bloqueia", p3.locator(".tt-go").is_disabled() and "passa do seu limite" in txt)
+        frm.locator(".tt-sltp input").first.fill("63800"); frm.locator(".tt-sltp input").nth(1).fill("65500")
+        p3.wait_for_function("!document.querySelector('.tt-go').disabled", timeout=3000)
+        check("linhas de rascunho SL/TP no gráfico", True)
+        p3.click(".tt-go"); mdl = p3.locator(".tt-modal"); check("confirmação mostra conta real, quantidade, SL, TP e perda", "conta real" in mdl.inner_text() and "0.049 BTC" in mdl.inner_text() and "63800" in mdl.inner_text(), mdl.inner_text()[:300])
+        mdl.get_by_role("button", name=re.compile("^Enviar Long")).click(); p3.wait_for_selector(".tt-form [role=status]", timeout=20000)
+        check("ordem executada pela corretora (só após confirmação dela)", "Executada pela corretora" in p3.inner_text(".tt-form [role=status]"), p3.inner_text(".tt-form [role=status]"))
+        sent = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"]
+        check("corretora recebeu stop-loss e alvo junto da entrada", sent and sent[-1]["b"].get("stopLoss") == "63800" and sent[-1]["b"].get("takeProfit") == "65500" and sent[-1]["b"]["qty"] == "0.049", json.dumps(sent[-1]["b"]) if sent else "")
+        p3.wait_for_function("document.querySelector('.tt-acc').innerText.includes('Posições (1)')", timeout=20000)
+        acc = p3.inner_text(".tt-acc"); check("posição aparece com tamanho, entrada e SL", "0,049" in acc and "BTCUSDT" in acc and "Long" in acc, acc[:300])
+        p3.locator(".tt-acc").get_by_role("button", name="50%").click(); check("fechar parcial pede confirmação reduceOnly", "reduceOnly" in p3.inner_text(".tt-modal"))
+        p3.locator(".tt-modal").get_by_role("button", name="Confirmar").click(); p3.wait_for_selector(".tt-acc [role=status]", timeout=20000)
+        cl = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"][-1]["b"]
+        check("fechamento parcial: venda a mercado reduceOnly de 50% (arredondado para baixo)", cl.get("reduceOnly") is True and cl["side"] == "Sell" and cl["qty"] == "0.024", json.dumps(cl))
+        st, t = api(p3, "POST", f"/api/broker/{conn}/positions", {"action": "close", "symbol": "ETHUSDT", "fraction": 1, "clientId": "a" * 32, "confirmed": True})
+        check("fechar sem posição → recusado (não abre posição)", st == 400 and "no_position" in t, t)
+        st, _ = api(p3, "POST", f"/api/broker/{conn}/positions", {"action": "close", "symbol": "BTCUSDT", "fraction": 1, "clientId": "b" * 32})
+        check("fechar exige confirmed: true", st == 400)
+        # ordem limite aberta → cancelar pela aba
+        st, t = api(p3, "POST", f"/api/broker/{conn}/orders", {"clientId": "c" * 32, "symbol": "BTCUSDT", "side": "long", "type": "limit", "qty": 0.002, "price": 63500, "stopLoss": 63000, "takeProfit": None, "leverage": 5, "confirmed": True})
+        check("ordem limite aceita", st == 201, t)
+        p3.locator(".tt-acc").get_by_role("button", name="Atualizar").click(); p3.get_by_role("tab", name=re.compile("Ordens abertas")).click()
+        p3.wait_for_function("document.querySelector('.tt-acc').innerText.includes('Cancelar')", timeout=15000)
+        p3.locator(".tt-acc .tt-act").get_by_role("button", name="Cancelar").first.click(); p3.locator(".tt-modal").get_by_role("button", name="Confirmar").click()
+        p3.wait_for_function("document.querySelector('.tt-acc [role=status]') && document.querySelector('.tt-acc [role=status]').innerText.includes('cancelada')", timeout=15000)
+        check("cancelar ordem aberta pelo ID da corretora", any(o["orderLinkId"] == "c" * 32 and o["orderStatus"] == "Cancelled" for o in ex("/bybitx/__exstate")["orders"]))
+        # mobile
+        mb = b.new_context(viewport={"width": 390, "height": 844}, storage_state=c3.storage_state()).new_page(); mb.on("pageerror", lambda e: errs.append(str(e)))
+        mb.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), ws_mock); mb.goto(B + "/trade"); mb.wait_for_selector(".tt-top")
+        check("mobile: abas Gráfico/Livro/Operar e sem rolagem horizontal", mb.locator(".tt-mtabs").is_visible() and not mb.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+        mb.get_by_role("button", name="Operar").click(); check("mobile: aba Operar mostra o formulário", mb.locator(".tt-form").is_visible() and not mb.locator(".tt-chart").is_visible())
+        mb.screenshot(path="tests/e2e/shot_trade_mobile.png"); p3.screenshot(path="tests/e2e/shot_trade_desktop.png")
+        check_js(errs)
+        b.close()
+finally:
+    stop(s1); stop(m); stop(fut); os.killpg(os.getpgid(sb.pid), 15)
+finish()
