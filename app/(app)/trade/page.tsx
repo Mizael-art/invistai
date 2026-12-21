@@ -16,5 +16,5 @@ export default async function Trade() {
   const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Ftrade");
   const admin = await isAdmin();
   const conns = can(ent.plan, "broker_api") || admin ? (await listConnections()) ?? [] : [];
-  return <Suspense><Terminal conns={conns.filter((c) => c.status === "active").map(toConnLite)} /></Suspense>;
+  return <Suspense><Terminal conns={conns.filter((c) => c.status === "active").map(toConnLite)} admin={admin} /></Suspense>;
 }
