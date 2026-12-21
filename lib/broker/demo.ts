@@ -93,6 +93,7 @@ export const demoBot = (c: Creds): BotEx => ({
   async position(symbol) { const r = await demoMutate(c.apiKey, null); const p = position(r.st, symbol); const mk = r.marks[symbol]; return p ? { side: p.side, size: p.size, avg: p.avg, upnl: mk ? upnl(p, mk) : 0, liq: liqPrice(p) } : null; },
   async setStop(symbol, _side, price) { await demoMutate(c.apiKey, (st) => setStops(st, symbol, price == null ? null : +price)); },
   mark: (symbol) => demoMark(c, symbol), rules: (symbol) => demoRules(c, symbol),
+  async fills(symbol, since) { const r = await demoLoad(c.apiKey); return (r?.st.fills ?? []).filter((f) => f.symbol === symbol && Date.parse(f.time) >= since).map((f) => ({ id: f.id, clientId: f.clientId ?? "", side: f.side, price: f.price, qty: f.qty, fee: f.fee, time: Date.parse(f.time) })); },
 });
 /** Patrimônio da demo sem gravar (para o seletor de conta). */
 export async function demoEquity(userId: string): Promise<{ equity: number; start: number } | null> {

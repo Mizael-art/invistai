@@ -5,7 +5,7 @@ export interface DPos { symbol: string; side: "long" | "short"; size: number; av
 export interface DOrd { id: string; clientId: string; symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: number; price: number | null; reduceOnly: boolean;
   status: "new" | "filled" | "cancelled" | "rejected"; filled: number; avg: number | null; created: string; updated: string; sl?: number | null; tp?: number | null; lev: number; error?: string | null;
   trigger?: number | null; dir?: "up" | "down" | null }
-export interface DFill { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: string }
+export interface DFill { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: string; clientId?: string }
 export interface DClosed { symbol: string; side: "long" | "short"; qty: number; entry: number; exit: number; pnl: number; time: string; reason: string }
 export interface DState { v: 1; start: number; balance: number; positions: DPos[]; orders: DOrd[]; fills: DFill[]; closed: DClosed[]; lev: Record<string, number>; seq: number; created: string }
 export interface DEvent { kind: "filled" | "tp" | "sl" | "liq" | "closed"; symbol: string; side: "long" | "short" | "buy" | "sell"; qty: number; price: number; pnl?: number; orderId?: string }
@@ -28,8 +28,8 @@ export function metrics(st: DState, marks: Marks) {
 }
 
 /** Aplica uma execução à posição (aumenta, reduz, fecha ou inverte) e cobra a taxa. Devolve o P&L realizado. */
-function apply(st: DState, symbol: string, side: "buy" | "sell", qty: number, price: number, fee: number, lev: number, now: string, reason: string): number {
-  st.balance -= qty * price * fee; st.fills.unshift({ id: id(st), symbol, side, price, qty, fee: qty * price * fee, time: now });
+function apply(st: DState, symbol: string, side: "buy" | "sell", qty: number, price: number, fee: number, lev: number, now: string, reason: string, clientId?: string): number {
+  st.balance -= qty * price * fee; st.fills.unshift({ id: id(st), symbol, side, price, qty, fee: qty * price * fee, time: now, clientId });
   const dir = side === "buy" ? "long" : "short"; const p = pos(st, symbol);
   if (!p) { st.positions.push({ symbol, side: dir, size: qty, avg: price, lev, sl: null, tp: null, opened: now }); return 0; }
   if (p.side === dir) { p.avg = (p.avg * p.size + price * qty) / (p.size + qty); p.size += qty; return 0; }
@@ -67,7 +67,7 @@ export function place(st: DState, o: PlaceIn, marks: Marks, now = new Date().toI
 }
 function fill(st: DState, o: DOrd, px: number, fee: number, now: string): DEvent[] {
   const before = pos(st, o.symbol); const reduces = !!before && (before.side === "long") !== (o.side === "buy");
-  const pnl = apply(st, o.symbol, o.side, o.qty, px, fee, o.lev, now, o.reduceOnly ? "ordem de redução" : "ordem");
+  const pnl = apply(st, o.symbol, o.side, o.qty, px, fee, o.lev, now, o.reduceOnly ? "ordem de redução" : "ordem", o.clientId);
   o.status = "filled"; o.filled = o.qty; o.avg = px; o.updated = now;
   const p = pos(st, o.symbol); if (p && (o.sl !== undefined || o.tp !== undefined) && !o.reduceOnly) { if (o.sl) p.sl = o.sl; if (o.tp) p.tp = o.tp; }
   if (!p) st.orders.forEach((x) => { if (x.status === "new" && x.symbol === o.symbol && x.reduceOnly) { x.status = "cancelled"; x.updated = now; } });   // reduce-only sem posição é cancelada

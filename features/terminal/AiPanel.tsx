@@ -38,7 +38,7 @@ export function AiPanel({ symbol, base, onUse }: { symbol: string; base: string;
         {o.evidence.length > 0 && <ul className="ai-ev">{o.evidence.slice(0, 4).map((e, i) => <li key={i}>{e}</li>)}</ul>}
         {o.risks.length > 0 && <p className="ai-risk">Risco: {o.risks[0]}</p>}
         <button type="button" className={`btn ${o.side === "long" ? "tt-long" : "tt-short"}`} data-testid="ai-use" onClick={() => onUse({ side: o.side, type: o.entryType === "limite" ? "limit" : "market", price: o.entryType === "limite" ? o.entry : null, stop: o.stop, target: o.targets[o.targets.length - 1] ?? null, leverage: o.sizing.leverage, key: o.id })}>Usar no formulário</button>
-        <p className="src">{res?.disclaimer}</p>
+        <p className="src">{res?.disclaimer} <a href="/desempenho" data-testid="perf-link">Ver o histórico de acerto da IA</a></p>
       </div>}
       {!res && !err && <p className="mt">Escolha o estilo e toque em Analisar. A IA define entrada, stop, alvos e alavancagem para {base}; você confere e envia.</p>}
     </section>

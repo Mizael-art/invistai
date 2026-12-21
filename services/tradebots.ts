@@ -6,6 +6,7 @@ import type { BotEx } from "@/lib/broker/bots";
 import type { Creds, Exchange } from "@/lib/broker/types";
 import { creds, decrypt, loadSnapshot } from "@/services/broker";
 import { safeNotify } from "@/services/notify";
+import { applyFills, emptyLedger, maxDrawdownPct, pushCurve, type Ledger } from "@/lib/tradebots/ledger";
 import { tick, validateCombo, validateDca, validateGrid, gridLevels, dcaPlan, type BotRow, type BotType, type ComboParams, type DcaParams, type GridParams } from "@/lib/tradebots/engine";
 
 /** Robôs na conta real: criação validada na corretora, parada, vitrine pública e o ciclo do agendador. */
@@ -69,7 +70,19 @@ export async function runBotsTick(budgetMs = 45_000): Promise<{ ok: boolean; pro
     if (b.status !== "stopping" && (!it.conn.trading_enabled || it.conn.status !== "active")) { b.status = "stopping"; op.stop_reason = !it.conn.trading_enabled ? "Envio de ordens desligado na conexão." : "Chave da corretora inválida."; events.push({ kind: "stop", message: String(op.stop_reason) }); }
     let out = await tick(b, botEx(it.conn.exchange, c));
     if (out.status === "stopping") { const again = await tick({ ...b, status: "stopping", state: out.state, realized: b.realized + out.realizedDelta }, botEx(it.conn.exchange, c)); again.realizedDelta += out.realizedDelta; again.events = [...out.events, ...again.events]; if (!again.error) out = again; else out = { ...again, status: "stopping" }; }
-    Object.assign(op, { status: out.status, state: { ...out.state, summary: summary(b, out.state) }, realized_delta: out.realizedDelta, unrealized: out.unrealized, error: out.error ?? null, events: [...events, ...out.events] });
+    // P&L REAL: execuções da corretora com o ID do robô (taxas cobradas incluídas). Sem esse dado (Binance), fica a estimativa.
+    const exr = botEx(it.conn.exchange, c);
+    if (exr.fills) {
+      try {
+        const st = out.state as Record<string, unknown>; const L = (st.ledger as Ledger | undefined) ?? emptyLedger(Date.parse(String((it.bot as unknown as { started_at?: string }).started_at ?? new Date().toISOString())) - 60e3);
+        const syms = b.type === "combo" ? (b.params as ComboParams).legs.map((l) => l.symbol) : [b.symbol]; let real = 0;
+        for (const s of syms) { const f = await exr.fills(s, L.last - 5_000); const r = applyFills(L, s, f, `tb${b.id.replace(/-/g, "").slice(0, 10)}`); real += r.realized - r.fees; }
+        st.ledger = L; st.pnl_source = "corretora"; out.realizedDelta = real;
+      } catch { (out.state as Record<string, unknown>).pnl_source = "estimado"; }
+    } else (out.state as Record<string, unknown>).pnl_source = "estimado";
+    { const st = out.state as Record<string, unknown>; const pnl = b.realized + out.realizedDelta + out.unrealized; const curve = pushCurve(st.curve as { t: number; v: number }[] | undefined, pnl);
+      st.curve = curve; st.maxdd = maxDrawdownPct(curve, b.investment); }
+    Object.assign(op, { status: out.status, state: { ...out.state, summary: { ...summary(b, out.state), pnl_source: (out.state as Record<string, unknown>).pnl_source, maxdd: (out.state as Record<string, unknown>).maxdd } }, realized_delta: out.realizedDelta, unrealized: out.unrealized, error: out.error ?? null, events: [...events, ...out.events] });
     if (out.status === "stopping" && !op.stop_reason) op.stop_reason = out.events.find((e) => ["stop", "tp", "done"].includes(e.kind))?.message ?? null;
     await sb.rpc("tb_save", { secret, ops: [op] }); n++;
     // avisos como na corretora: robô parou, bateu stop/alvo, terminou os ciclos ou deu erro

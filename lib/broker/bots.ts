@@ -12,5 +12,8 @@ export interface BotEx {
   /** Stop da posição inteira na corretora (proteção entre um ciclo e outro). price null remove. */
   setStop(symbol: string, side: "long" | "short", price: string | null, tag: string): Promise<void>;
   mark(symbol: string): Promise<number | null>;
+  /** Execuções reais desde `since` (ms), com o ID do cliente — para o P&L real do robô (com as taxas cobradas). Opcional. */
+  fills?(symbol: string, since: number): Promise<BotFill[]>;
   rules(symbol: string): Promise<SymbolRules | null>;
 }
+export interface BotFill { id: string; clientId: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: number }

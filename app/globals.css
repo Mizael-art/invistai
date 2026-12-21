@@ -1705,3 +1705,10 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .bxp-lev{background:var(--sf2);border:0;border-radius:6px;color:var(--tx);font:inherit;font-size:13px;font-weight:600;padding:2px 8px;cursor:pointer}.bxp-lev:disabled{cursor:default;background:none;padding:0}
 .bxp-plus{background:none;border:0;color:var(--mt);font-size:16px;margin-left:6px;cursor:pointer;padding:0;vertical-align:-1px}
 .bxa-bar select{min-height:32px;border-radius:8px;border:1px solid var(--bd2);background:var(--sf2);color:var(--tx);padding:0 8px;margin-left:auto}
+/* Desempenho da IA */
+.perf-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:14px}.perf-kpi div{display:grid;gap:2px}.perf-kpi b{font-size:20px}
+@media (max-width:640px){.perf-kpi{grid-template-columns:1fr 1fr}}
+.perf-r{font-size:13px}.perf-modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:10px 0}.perf-modes .card{display:grid;gap:4px;padding:12px}
+.perf-list{display:grid;gap:6px}.perf-row{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line,#2a2f3a);border-radius:10px}
+.perf-st{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--bg2,#1b1f27)}.perf-st.target{color:var(--up,#20b26c)}.perf-st.stop{color:var(--dn,#ef454a)}
+.tbz-spark{width:100%;height:36px;display:block}.tbz-src{font-size:11px}

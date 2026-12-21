@@ -370,11 +370,20 @@ http.createServer(async (req, res) => {
   }
   if (u.pathname === "/__notes") return send(200, globalThis.__notes ?? []);
   // robôs reais (espelho em memória das funções 26)
-  if (u.pathname.startsWith("/rest/v1/rpc/tb_")) {
+  if (u.pathname.startsWith("/rest/v1/rpc/tb_") || /^\/rest\/v1\/rpc\/ai_(call|calls_|perf)/.test(u.pathname)) {
     const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);
+    if (fn.startsWith("ai_call") || fn === "ai_perf") {
+      const A = (globalThis.__ai ||= []);
+      if (fn !== "ai_perf" && b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
+      if (fn === "ai_call_record") { let n = 0; for (const x of b.p_rows ?? []) { if (A.some((c) => c.symbol === x.symbol && c.side === x.side && c.mode === x.mode)) continue; A.unshift({ ...x, id: `ai${A.length + 1}`, status: "open", created_at: new Date().toISOString(), filled_at: null, exit: null, r: null }); n++; } return send(200, n); }
+      if (fn === "ai_calls_open") return send(200, A.filter((c) => ["open", "filled"].includes(c.status)));
+      if (fn === "ai_calls_update") { for (const o of b.ops ?? []) { const c = A.find((x) => x.id === o.id); if (c) Object.assign(c, o); } return send(200, null); }
+      const by = {}; for (const c of A) { const m = (by[c.mode] ||= { closed: 0, wins: 0, losses: 0, avg_r: null, sum_r: 0 }); if (["target", "stop", "expired"].includes(c.status)) { m.closed++; m.sum_r += Number(c.r ?? 0); m.avg_r = m.sum_r / m.closed; } if (c.status === "target") m.wins++; if (c.status === "stop") m.losses++; }
+      return send(200, { since: A.at(-1)?.created_at ?? null, total: A.length, by_mode: by, open: A.filter((c) => ["open", "filled"].includes(c.status)).length, not_filled: 0, recent: A.slice(0, 60).map(({ id, ...r }) => r) });
+    }
     const T = (globalThis.__tb ||= { bots: new Map(), events: [] }); const ev = (id, kind, message) => T.events.unshift({ bot_id: id, at: new Date().toISOString(), kind, message });
     const err = (m, code = "22023") => send(400, { code, message: m });
-    if (fn === "tb_public") return send(200, [...T.bots.values()].filter((x) => x.public && (!b.p_type || x.type === b.p_type) && x.status !== "error").map((x) => ({ id: x.id, type: x.type, symbol: x.symbol, symbols: x.symbols, params: x.params, leverage: x.leverage, title: x.title, owner: x.owner_name, status: x.status, copies: x.copies, started_at: x.started_at, stopped_at: x.stopped_at, roi: Math.round(((x.realized + x.unrealized) / x.investment) * 10000) / 100, pnl: x.realized + x.unrealized, min_investment: x.investment })));
+    if (fn === "tb_public") return send(200, [...T.bots.values()].filter((x) => x.public && (!b.p_type || x.type === b.p_type) && x.status !== "error").map((x) => ({ id: x.id, type: x.type, symbol: x.symbol, symbols: x.symbols, params: x.params, leverage: x.leverage, title: x.title, owner: x.owner_name, status: x.status, copies: x.copies, started_at: x.started_at, stopped_at: x.stopped_at, roi: Math.round(((x.realized + x.unrealized) / x.investment) * 10000) / 100, pnl: x.realized + x.unrealized, min_investment: x.investment, maxdd: x.state?.maxdd ?? 0, pnl_source: x.state?.pnl_source ?? "estimado", curve: (x.state?.curve ?? []).map((c) => c.v) })));
     if (fn === "tb_load" || fn === "tb_save" || fn === "tb_create") { if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" }); }
     if (fn === "tb_load") return send(200, [...T.bots.values()].filter((x) => ["starting", "running", "stopping"].includes(x.status)).map((x) => { const c = brokers.find((r) => r.id === x.connection_id); return { bot: x, conn: c ? { exchange: c.exchange, env: c.env || "live", key_enc: c.key_enc, secret_enc: c.secret_enc, trading_enabled: !!c.trading_enabled, status: c.status, max_leverage: c.max_leverage } : null }; }));
     if (fn === "tb_save") { for (const x of b.ops ?? []) { const r = T.bots.get(x.id); if (!r) continue; r.status = r.status === "stopping" && ["running", "starting"].includes(x.status) ? r.status : x.status; if (x.state) r.state = x.state; r.realized += Number(x.realized_delta ?? 0); if (x.unrealized != null) r.unrealized = Number(x.unrealized); r.error = x.error ?? null; if (x.stop_reason) r.stop_reason = x.stop_reason; if (x.status === "stopped") r.stopped_at = new Date().toISOString(); r.last_tick_at = new Date().toISOString(); for (const e of x.events ?? []) ev(r.id, e.kind, e.message); } return send(200, null); }

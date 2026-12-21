@@ -151,6 +151,10 @@ export const bybitBot = (c: Creds): BotEx => ({
     if (r.retCode !== 0 && r.retCode !== 34040) throw new ExchangeReject(`stop: ${r.retMsg ?? r.retCode}`);   // 34040 = não mudou
   },
   mark: (symbol) => bybitMark(c, symbol), rules: (symbol) => bybitRules(c, symbol),
+  async fills(symbol, since) {
+    const r = await get(c, "/v5/execution/list", { category: "linear", symbol, startTime: String(since), limit: "100" });
+    return list(r).filter((x) => x.execType === undefined || x.execType === "Trade").map((x) => ({ id: String(x.execId), clientId: String(x.orderLinkId ?? ""), side: x.side === "Sell" ? "sell" as const : "buy" as const, price: num(x.execPrice) ?? 0, qty: num(x.execQty) ?? 0, fee: num(x.execFee) ?? 0, time: Number(x.execTime) || 0 }));
+  },
 });
 
 /* ---------- Proteção da posição (TP/SL, trailing) e fechamento a limite ---------- */
