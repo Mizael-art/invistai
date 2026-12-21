@@ -30,6 +30,7 @@ try:
         login(p2, "ok5102@teste.com"); p2.goto(B + "/bot"); p2.wait_for_selector("[data-testid=bot-acc-principal]", timeout=20000)
         t = p2.inner_text("main")
         check("painel: aviso de SIMULAÇÃO e as duas contas (validada e laboratório)", "SIMULAÇÃO" in t and "Bot swing (validado)" in t and "Laboratório day trade" in t and "1.000,00 USDT" in t, t[:300])
+        check("aba Abertas mostra cartões de posição (ou aviso sem posição)", p2.locator("[data-testid=bot-pos]").count() > 0 or "Nenhuma posição aberta" in p2.inner_text("main"))
         p2.get_by_role("tab", name="Registro").click(); check("registro mostra a criação das contas", "Conta simulada criada" in p2.inner_text(".bot-log"))
         p2.get_by_role("tab", name="Pesquisa e backtest").click(); r = p2.inner_text(".bot-res")
         check("pesquisa: aprovadas e reprovadas com critério explícito", "aprovada" in r and "reprovada" in r and "fora da amostra" in r)

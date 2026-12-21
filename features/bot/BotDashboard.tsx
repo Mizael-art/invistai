@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 interface Acc { id: string; name: string; description: string; validated: boolean; start_equity: number; equity: number; peak: number; paused: boolean; pause_reason: string | null; config: { strategies?: { id: string }[] } }
-interface Pos { id: string; account_id: string; strategy_id: string; symbol: string; side: "long" | "short"; status: string; entry: number; qty: number; stop: number; initial_stop: number; target: number | null; risk_usd: number; opened_at: string; closed_at: string | null; exit: number | null; pnl: number | null; r: number | null; reason: string | null; why: string | null }
+interface Pos { trail_atr?: number | null; max_until?: string | null; fees?: number | null; funding?: number | null; id: string; account_id: string; strategy_id: string; symbol: string; side: "long" | "short"; status: string; entry: number; qty: number; stop: number; initial_stop: number; target: number | null; risk_usd: number; opened_at: string; closed_at: string | null; exit: number | null; pnl: number | null; r: number | null; reason: string | null; why: string | null }
 interface Ev { id: number; at: string; account_id: string | null; kind: string; message: string }
 interface View { accounts: Acc[]; positions: Pos[]; events: Ev[]; equity: [string, string, number][]; state: Record<string, string> }
 interface Row { id: string; name: string; style: string; tf: string; params: Record<string, number>; is: { trades: number; pfR: number; expR: number } | null; oos: { trades: number; pfR: number; expR: number; winRate: number } | null; assetsPositive: string; medianDD: number; valid: boolean }
@@ -18,6 +18,41 @@ function Spark({ pts }: { pts: number[] }) {
   const W = 300, H = 64, lo = Math.min(...pts), hi = Math.max(...pts), r = hi - lo || 1;
   const d = pts.map((v, i) => `${i ? "L" : "M"}${(i / (pts.length - 1)) * W},${H - 4 - ((v - lo) / r) * (H - 8)}`).join(" ");
   return <svg className="bot-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden><path d={d} fill="none" stroke={pts.at(-1)! >= pts[0] ? "var(--pos)" : "var(--rd)"} strokeWidth="2" vectorEffect="non-scaling-stroke" /></svg>;
+}
+
+/** Posição do bot como numa conta real: P&L ao vivo (USDT, % e R), tamanho, valor, entrada, marcação, stop, alvo e onde o preço está entre eles. */
+function PosCard({ p, px, closed }: { p: Pos; px: number | null; closed?: boolean }) {
+  const L = p.side === "long", dir = L ? 1 : -1, e = +p.entry, q = +p.qty, st = +p.stop, tg = p.target != null ? +p.target : null;
+  const mark = closed ? (p.exit != null ? +p.exit : null) : px; const pnl = closed ? +(p.pnl ?? 0) : mark != null ? q * (mark - e) * dir : null;
+  const value = q * e; const r = pnl != null ? pnl / +p.risk_usd : null; const pct = pnl != null ? (pnl / value) * 100 : null;
+  const risk0 = Math.abs(e - +p.initial_stop); const goal = tg ?? (L ? e + 2 * risk0 : e - 2 * risk0);
+  const lo = Math.min(st, goal), hi = Math.max(st, goal); const at = mark != null && hi > lo ? Math.max(0, Math.min(100, ((mark - lo) / (hi - lo)) * 100)) : null; const entAt = hi > lo ? ((e - lo) / (hi - lo)) * 100 : 50;
+  const lockedProfit = (L && st > e) || (!L && st < e);
+  const tone = pnl == null ? "" : pnl >= 0 ? "up" : "dn";
+  const dist = (x: number) => (mark ? `${(((x - mark) / mark) * 100 * (L ? 1 : -1)).toFixed(2)}%` : "");
+  return (
+    <article className={`bp ${closed ? "closed" : ""}`} data-testid={closed ? "bot-closed" : "bot-pos"}>
+      <header className="bp-h"><span className="bp-sym"><b>{p.symbol}</b><span className={`bp-side ${L ? "l" : "s"}`}>{L ? "Long" : "Short"}</span><span className="bd">{p.account_id === "principal" ? "Validado" : "Lab"} · {NAMES[p.strategy_id] ?? p.strategy_id}</span></span>
+        <span className="mt bp-t">{closed ? `fechada ${p.closed_at ? ago(p.closed_at) : ""}` : `aberta ${ago(p.opened_at)}`}</span></header>
+      <div className="bp-pnl"><div><span className="mt">{closed ? "Resultado" : "P&L não realizado"}</span><b className={`mono ${tone}`}>{pnl == null ? "—" : `${pnl >= 0 ? "+" : ""}${f2(pnl)} USDT`}</b></div>
+        <div className="bp-pr"><b className={`mono ${tone}`}>{pct == null ? "" : `${pct >= 0 ? "+" : ""}${f2(pct)}%`}</b><span className="mono mt">{r == null ? "" : `${r >= 0 ? "+" : ""}${f2(r)}R`}</span></div></div>
+      <dl className="bp-kv">
+        <div><dt>Tamanho</dt><dd className="mono">{q.toLocaleString("pt-BR", { maximumFractionDigits: 6 })} {p.symbol.replace("USDT", "")}</dd></div>
+        <div><dt>Valor</dt><dd className="mono">{f2(value)} USDT</dd></div>
+        <div><dt>Entrada</dt><dd className="mono">{fp(e)}</dd></div>
+        <div><dt>{closed ? "Saída" : "Marcação"}</dt><dd className="mono">{mark != null ? fp(mark) : "—"}</dd></div>
+        <div><dt>Stop{p.trail_atr ? " (móvel)" : ""}</dt><dd className="mono dn">{fp(st)} {!closed && <small>{dist(st)}</small>}</dd></div>
+        <div><dt>Alvo</dt><dd className="mono up">{tg != null ? <>{fp(tg)} {!closed && <small>{dist(tg)}</small>}</> : "sem alvo fixo"}</dd></div>
+        <div><dt>Risco</dt><dd className="mono">{f2(+p.risk_usd)} USDT</dd></div>
+        <div><dt>{closed ? "Motivo" : "Prazo máx."}</dt><dd>{closed ? p.reason ?? "—" : p.max_until ? new Date(p.max_until).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—"}</dd></div>
+      </dl>
+      {!closed && <div className="bp-bar" aria-label="Posição do preço entre stop e alvo">
+        <div className={`bp-track ${L ? "" : "s"}`}><i className="bp-ent" style={{ left: `${entAt}%` }} />{at != null && <i className={`bp-now ${tone}`} style={{ left: `${at}%` }} />}</div>
+        <div className="bp-lbl mono">{L ? <><span className="dn">Stop</span><span className="mt">entrada</span><span className="up">{tg != null ? "Alvo" : "2R"}</span></> : <><span className="up">{tg != null ? "Alvo" : "2R"}</span><span className="mt">entrada</span><span className="dn">Stop</span></>}</div>
+        {lockedProfit && <p className="bp-lock">Stop já acima da entrada: lucro protegido.</p>}
+      </div>}
+      {p.why && <p className="mt bp-why">{p.why}</p>}
+    </article>);
 }
 
 /** Painel do bot simulado: contas, patrimônio, posições abertas (com P&L ao preço atual da Bybit), histórico, registro e a pesquisa que originou as regras. */
@@ -49,13 +84,9 @@ export function BotDashboard({ research }: { research: Research }) {
       </section>);
     })}</div>
     <div className="seg bot-tabs" role="tablist">{([["open", `Abertas (${open.length})`], ["closed", `Fechadas (${closed.length})`], ["log", "Registro"], ["research", "Pesquisa e backtest"]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
-    {tab === "open" && (open.length ? <div className="bot-tbl"><div className="bot-tr bot-th"><span>Ativo</span><span>Conta · estratégia</span><span>Entrada</span><span>Stop</span><span>Alvo</span><span>P&L agora</span><span>Aberta</span></div>
-      {open.map((p) => { const u = unreal(p); return <div key={p.id} className="bot-tr"><span><b>{p.symbol.replace("USDT", "")}</b> <span className={`bd ${p.side === "long" ? "up" : "dn"}`}>{p.side === "long" ? "Long" : "Short"}</span></span><span className="mt">{p.account_id === "principal" ? "Validado" : "Lab"} · {NAMES[p.strategy_id] ?? p.strategy_id}</span>
-        <span className="mono">{fp(+p.entry)}</span><span className="mono">{fp(+p.stop)}</span><span className="mono">{p.target ? fp(+p.target) : "móvel"}</span><span className={`mono ${(u ?? 0) >= 0 ? "up" : "dn"}`}>{u === null ? "—" : `${f2(u)} (${f2(u / +p.risk_usd)}R)`}</span><span className="mt">{ago(p.opened_at)}</span></div>; })}</div>
+    {tab === "open" && (open.length ? <div className="bp-list">{open.map((p) => <PosCard key={p.id} p={p} px={px[p.symbol] ?? null} />)}</div>
       : <div className="card empty"><b>Nenhuma posição aberta.</b><span>As estratégias de swing esperam rompimentos no fechamento das velas de 4h e diárias; podem passar dias sem sinal.</span></div>)}
-    {tab === "closed" && (closed.length ? <div className="bot-tbl"><div className="bot-tr bot-th"><span>Ativo</span><span>Conta · estratégia</span><span>Entrada</span><span>Saída</span><span>Motivo</span><span>Resultado</span><span>Fechada</span></div>
-      {closed.map((p) => <div key={p.id} className="bot-tr"><span><b>{p.symbol.replace("USDT", "")}</b> <span className={`bd ${p.side === "long" ? "up" : "dn"}`}>{p.side === "long" ? "Long" : "Short"}</span></span><span className="mt">{p.account_id === "principal" ? "Validado" : "Lab"} · {NAMES[p.strategy_id] ?? p.strategy_id}</span>
-        <span className="mono">{fp(+p.entry)}</span><span className="mono">{p.exit ? fp(+p.exit) : "—"}</span><span>{p.reason}</span><span className={`mono ${+(p.pnl ?? 0) >= 0 ? "up" : "dn"}`}>{f2(+(p.pnl ?? 0))} ({f2(+(p.r ?? 0))}R)</span><span className="mt">{p.closed_at ? ago(p.closed_at) : ""}</span></div>)}</div>
+    {tab === "closed" && (closed.length ? <div className="bp-list">{closed.map((p) => <PosCard key={p.id} p={p} px={null} closed />)}</div>
       : <div className="card empty"><b>Nenhum trade fechado ainda.</b></div>)}
     {tab === "log" && <ul className="bot-log">{v.events.map((e) => <li key={e.id} data-kind={e.kind}><time className="mt">{new Date(e.at).toLocaleString("pt-BR")}</time> {e.message}</li>)}</ul>}
     {tab === "research" && <section className="bot-res">
