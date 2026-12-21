@@ -49,7 +49,7 @@ try:
         check("cota exibida: 0 de 3 mensagens", "0" in pg.get_by_test_id("ai-quota").inner_text() and "3" in pg.get_by_test_id("ai-quota").inner_text(), pg.get_by_test_id("ai-quota").inner_text())
         check("três planos com preços (R$ 0, R$ 39,90, R$ 79,90)", pg.locator(".plan").count() == 3 and all(x in pg.inner_text(".plan-grid").replace("\u00a0", " ") for x in ["R$ 0", "R$ 39,90", "R$ 79,90"]), pg.inner_text(".plan-grid")[:300])
         pg.get_by_test_id("iv-year").click(); yt = pg.inner_text(".plan-grid").replace("\u00a0", " ")
-        check("anual: R$ 399 e R$ 799 com economia de 2 meses", "R$ 399" in yt and "R$ 799" in yt and "economize R$ 79,80" in yt, yt[:300])
+        check("anual: R$ 299 e R$ 599 com desconto", "R$ 299" in yt and "R$ 599" in yt and "economize R$ 179,80" in yt and "economize R$ 359,80" in yt, yt[:300])
         check("anual sem preço anual configurado: botão desativado (Anual em breve)", pg.get_by_test_id("subscribe-pro").is_disabled() and "Anual em breve" in yt)
         pg.get_by_test_id("iv-month").click()
         check("tabela de comparação e perguntas frequentes", pg.get_by_test_id("plan-compare").locator("tbody tr").count() >= 10 and pg.locator(".pz-faq details").count() >= 5)
