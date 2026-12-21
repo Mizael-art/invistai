@@ -152,3 +152,25 @@ export const binanceBot = (c: Creds): BotEx => ({
   },
   mark: (symbol) => binanceMark(c, symbol), rules: (symbol) => binanceRules(c, symbol),
 });
+
+/* ---------- Proteção da posição (TP/SL, trailing) e fechamento a limite ---------- */
+/** Cancela as ordens condicionais de proteção abertas no contrato (stop/alvo/trailing) antes de colocar as novas. */
+async function binanceClearAlgo(c: Creds, symbol: string, kinds: string[]) {
+  const r = await call(c, "GET", futBase(c), "/fapi/v1/openAlgoOrders", { symbol }).catch(() => null);
+  const raw = r?.ok ? (r.j as unknown) : []; const rows = (Array.isArray(raw) ? raw : ((raw as Record<string, unknown>)?.orders as unknown[]) ?? []) as Record<string, unknown>[];
+  for (const o of rows) { const t = String(o.orderType ?? o.type ?? ""); if (kinds.includes(t) && o.algoId != null) await call(c, "DELETE", futBase(c), "/fapi/v1/algoOrder", { algoId: String(o.algoId) }).catch(() => null); }
+}
+export async function binanceTpSl(c: Creds, symbol: string, posSide: "long" | "short", tp: string | null, sl: string | null): Promise<void> {
+  await binanceClearAlgo(c, symbol, ["STOP_MARKET", "TAKE_PROFIT_MARKET"]); const exit = posSide === "long" ? "SELL" : "BUY"; const tag = Date.now().toString(36);
+  const put = async (type: string, px: string, k: string) => { const r = await call(c, "POST", futBase(c), "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol, side: exit, type, triggerPrice: px, closePosition: "true", workingType: "MARK_PRICE", clientAlgoId: `tp${k}${tag}` }); if (!r.ok) throw reject(r); };
+  if (sl) await put("STOP_MARKET", sl, "s"); if (tp) await put("TAKE_PROFIT_MARKET", tp, "t");
+}
+export async function binanceTrailing(c: Creds, symbol: string, posSide: "long" | "short", size: string, callbackPct: string | null, activation: string | null): Promise<void> {
+  await binanceClearAlgo(c, symbol, ["TRAILING_STOP_MARKET"]); if (!callbackPct) return;
+  const p: Record<string, string> = { algoType: "CONDITIONAL", symbol, side: posSide === "long" ? "SELL" : "BUY", type: "TRAILING_STOP_MARKET", quantity: size, reduceOnly: "true", callbackRate: callbackPct, workingType: "MARK_PRICE", clientAlgoId: `tr${Date.now().toString(36)}` };
+  if (activation) p.activatePrice = activation; const r = await call(c, "POST", futBase(c), "/fapi/v1/algoOrder", p); if (!r.ok) throw reject(r);
+}
+export async function binanceCloseLimit(c: Creds, symbol: string, posSide: "long" | "short", qty: string, price: string, clientId: string): Promise<OrderResult> {
+  const r = await call(c, "POST", futBase(c), "/fapi/v1/order", { symbol, side: posSide === "long" ? "SELL" : "BUY", type: "LIMIT", timeInForce: "GTC", price, quantity: qty, reduceOnly: "true", newClientOrderId: clientId, newOrderRespType: "RESULT" });
+  if (!r.ok) throw reject(r); return toRes(r.j as Record<string, unknown>);
+}

@@ -1,7 +1,9 @@
 import { bybitCancel, bybitCancelById, bybitClose, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
 import { binanceCancel, binanceCancelById, binanceClose, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
 import { validateKey } from "./index";
-import { demoCancel, demoCancelById, demoClose, demoMark, demoPlace, demoQuery, demoRules } from "./demo";
+import { demoCancel, demoCancelById, demoClose, demoCloseLimit, demoMark, demoPlace, demoQuery, demoRules, demoTpSl, demoTrailing } from "./demo";
+import { bybitCloseLimit, bybitTpSl, bybitTrailing } from "./bybit";
+import { binanceCloseLimit, binanceTpSl, binanceTrailing } from "./binance";
 import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
 
 /** Execução de ordens (futuros perpétuos USDT, modo de posição única). Regras fixas, que nenhum pedido muda:
@@ -78,3 +80,38 @@ export async function closePosition(ex: Exchange, c: Creds, symbol: string, posS
   }
 }
 export const cancelById = (ex: Exchange, c: Creds, symbol: string, orderId: string) => A[ex].cancelById(c, symbol, orderId);
+
+/* ---------------- Proteção da posição aberta (como na corretora) ---------------- */
+type PosRef = { symbol: string; side: "long" | "short"; size: number };
+/** Define/remover TP e SL da posição inteira. Confere lado e preço atual; null remove. */
+export async function setPositionTpSl(ex: Exchange, c: Creds, p: PosRef, tp: number | null, sl: number | null): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const [rules, mark] = await Promise.all([A[ex].rules(c, p.symbol), A[ex].mark(c, p.symbol)]); if (!rules) return { ok: false, reason: "symbol_unavailable" }; if (!mark) return { ok: false, reason: "price_unavailable" };
+  const L = p.side === "long"; const t = tp != null ? roundTo(tp, rules.tickSize, "round") : null; const s = sl != null ? roundTo(sl, rules.tickSize, "round") : null;
+  if (t != null && (L ? !(t > mark) : !(t < mark))) return { ok: false, reason: "target_wrong_side" };
+  if (s != null && (L ? !(s < mark) : !(s > mark))) return { ok: false, reason: "stop_crossed" };
+  const ft = t != null ? fmtNum(t, rules.tickSize) : null, fs = s != null ? fmtNum(s, rules.tickSize) : null;
+  try { if (ex === "bybit") await bybitTpSl(c, p.symbol, ft, fs); else if (ex === "binance") await binanceTpSl(c, p.symbol, p.side, ft, fs); else await demoTpSl(c, p.symbol, ft, fs); }
+  catch (e) { if (e instanceof ExchangeReject) return { ok: false, reason: e.reason.slice(0, 190) }; throw e; }
+  return { ok: true };
+}
+/** Trailing stop: distância em preço (ex.: 500 USDT no BTC), com preço de ativação opcional. null remove. Na Binance vira % de retorno (0,1–10%). */
+export async function setPositionTrailing(ex: Exchange, c: Creds, p: PosRef, dist: number | null, activation: number | null): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const [rules, mark] = await Promise.all([A[ex].rules(c, p.symbol), A[ex].mark(c, p.symbol)]); if (!rules) return { ok: false, reason: "symbol_unavailable" }; if (!mark) return { ok: false, reason: "price_unavailable" };
+  if (dist != null && !(dist > 0 && dist < mark * 0.5)) return { ok: false, reason: "invalid_price" };
+  const L = p.side === "long"; if (activation != null && (L ? !(activation > mark) : !(activation < mark))) return { ok: false, reason: "target_wrong_side" };
+  const fd = dist != null ? fmtNum(Math.max(rules.tickSize, roundTo(dist, rules.tickSize, "round")), rules.tickSize) : null; const fa = activation != null ? fmtNum(roundTo(activation, rules.tickSize, "round"), rules.tickSize) : null;
+  try {
+    if (ex === "bybit") await bybitTrailing(c, p.symbol, fd, fa);
+    else if (ex === "binance") await binanceTrailing(c, p.symbol, p.side, fmtNum(floorTo(p.size, rules.qtyStep), rules.qtyStep), dist != null ? String(Math.min(10, Math.max(0.1, Math.round((dist / mark) * 1000) / 10))) : null, fa);
+    else await demoTrailing(c, p.symbol, fd, fa);
+  } catch (e) { if (e instanceof ExchangeReject) return { ok: false, reason: e.reason.slice(0, 190) }; throw e; }
+  return { ok: true };
+}
+/** Fechamento a LIMITE (reduceOnly): fica no livro até o preço chegar. */
+export async function closePositionLimit(ex: Exchange, c: Creds, p: PosRef, qty: number, price: number, clientId: string): Promise<OrderResult> {
+  const rules = await A[ex].rules(c, p.symbol); if (!rules) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: "symbol_unavailable", protection: null };
+  const q = Math.min(p.size, floorTo(qty, rules.qtyStep)); if (!(q > 0)) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: "below_min_qty", protection: null };
+  const fq = fmtNum(q, rules.qtyStep), fp = fmtNum(roundTo(price, rules.tickSize, "round"), rules.tickSize);
+  try { return ex === "bybit" ? await bybitCloseLimit(c, p.symbol, p.side, fq, fp, clientId) : ex === "binance" ? await binanceCloseLimit(c, p.symbol, p.side, fq, fp, clientId) : await demoCloseLimit(c, p.symbol, p.side, fq, fp, clientId); }
+  catch (e) { if (e instanceof ExchangeReject) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e.reason.slice(0, 190), protection: null }; throw e; }
+}

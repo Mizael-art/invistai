@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/server";
 const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
-import { cancel as dCancel, metrics, newState, place, position, setStops, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
+import { cancel as dCancel, metrics, newState, place, position, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
 import type { BotEx } from "./bots";
 import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
 
@@ -73,7 +73,7 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
     realizedPnl7dUsd: st.closed.filter((x) => Date.parse(x.time) >= week).reduce((s, x) => s + x.pnl, 0),
     balances: [{ asset: "USDT", total: m.equity, free: m.available, usdValue: m.equity, account: "Demo" }],
     positions: st.positions.map((p) => { const mk = marks[p.symbol] ?? null; const pnl = mk ? upnl(p, mk) : null; return { symbol: p.symbol, side: p.side, size: p.size, entry: p.avg, mark: mk, pnl,
-      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
+      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
     openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.type === "limit" ? "Limit" : "Market", price: o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
     trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
     closedPnl: st.closed.filter((x) => Date.parse(x.time) >= week).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" })),
@@ -96,4 +96,14 @@ export const demoBot = (c: Creds): BotEx => ({
 /** Patrimônio da demo sem gravar (para o seletor de conta). */
 export async function demoEquity(userId: string): Promise<{ equity: number; start: number } | null> {
   try { const r = await demoLoad(userId); if (!r) return null; const m = await demoMarks(); return { equity: metrics(r.st, m).equity, start: r.st.start }; } catch { return null; }
+}
+export async function demoTpSl(c: Creds, symbol: string, tp: string | null, sl: string | null): Promise<void> {
+  const r = await demoMutate(c.apiKey, (st) => setStops(st, symbol, sl ? +sl : null, tp ? +tp : null)); if (!r.out) throw new ExchangeReject("Sem posição neste contrato.");
+}
+export async function demoTrailing(c: Creds, symbol: string, dist: string | null, activation: string | null): Promise<void> {
+  const r = await demoMutate(c.apiKey, (st) => setTrail(st, symbol, dist ? +dist : null, activation ? +activation : null)); if (!r.out) throw new ExchangeReject("Sem posição neste contrato.");
+}
+export async function demoCloseLimit(c: Creds, symbol: string, posSide: "long" | "short", qty: string, price: string, clientId: string): Promise<OrderResult> {
+  const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId, symbol, side: posSide === "long" ? "sell" : "buy", type: "limit", qty: +qty, price: +price, reduceOnly: true }, marks));
+  const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada"); return res(ord)!;
 }

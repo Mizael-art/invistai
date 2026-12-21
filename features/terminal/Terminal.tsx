@@ -132,7 +132,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         <div className="tt-b"><div className="tt-bfull"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
           <div className="tt-bside"><OrderBookSide book={stream.book} ticker={tk} tick={tick} base={name} countdown={cd} onPrice={(p) => setPicked(p)} onChart={() => setView("chart")} /></div></div>
         <div className="tt-c"><OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
-        <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} onAi={openAi} admin={admin} /></div>
+        <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} onAi={openAi} admin={admin} symbol={symbol} /></div>
       </div>
       <div className="bx-bar" data-testid="bx-bar"><button type="button" className="bx-bl" onClick={() => goTrade("long")}><span>Long</span><b className="mono">{fp(tk?.ask1 ?? tk?.last)}</b></button>
         <button type="button" className="bx-bq" onClick={() => setView("trade")}><span>Quantidade</span><b>{name}</b></button>
