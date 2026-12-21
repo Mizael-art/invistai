@@ -34,7 +34,7 @@ try:
         check("A: fonte dos mercados exibida", "Bybit" in txt)
         check("A: notícias com fonte e link externo seguro", pg.locator("a[href^='https://exemplo.test'][rel*='noopener']").count() == 3)
         check("A: sidebar com Início ativo", pg.locator("aside a.nav.on").inner_text().strip() == "Início")
-        pg.get_by_test_id("bal-eye").click(); check("A: botão de ocultar valores alterna", pg.get_by_test_id("bal-eye").get_attribute("aria-pressed") == "true")
+        check("A: visitante vê o cartão vazio convidando a conectar a corretora", "Conecte sua corretora" in pg.get_by_test_id("bal").inner_text() and pg.locator("[data-testid=bal] .bcard").count() == 1)
         # navegação
         pg.get_by_role("link", name="VIP").first.click(); pg.wait_for_url("**/vip"); pg.wait_for_function("document.querySelector('h1')?.innerText === 'VIP'", timeout=8000)
         check("A: VIP abre o hub (Calls VIP + módulos 'Em breve')", pg.get_by_test_id("vip-calls").is_visible() and pg.locator("aside a.nav.on").inner_text().strip() == "VIP")
