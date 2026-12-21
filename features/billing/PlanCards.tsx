@@ -9,7 +9,7 @@ type Cell = boolean | string;
 const T = {
   pt: {
     month: "Mensal", year: "Anual", save: "até 37% off", perMonth: "/mês", perYear: "/ano", eqMonth: "equivale a {v}/mês", saveYear: "economize {v} por ano",
-    popular: "Mais escolhido", complete: "Completo", free: "Grátis para sempre", yearSoon: "Anual em breve",
+    popular: "Recomendado", complete: "Completo", free: "Grátis para sempre", yearSoon: "Anual em breve",
     tag: { free: "Para conhecer o app e treinar sem risco", pro: "Para quem quer as análises da IA e as Calls", max: "Para operar de verdade, com robôs e corretora" },
     top: {
       free: ["Mercado, gráficos, ativos e notícias", "Conta demo completa: ordens, robôs e saldo que você escolhe", "TRADEON AI: 3 mensagens", "Alertas de preço e notificações"],
@@ -37,7 +37,7 @@ const T = {
   },
   en: {
     month: "Monthly", year: "Yearly", save: "up to 37% off", perMonth: "/mo", perYear: "/yr", eqMonth: "same as {v}/mo", saveYear: "save {v} a year",
-    popular: "Most popular", complete: "Complete", free: "Free forever", yearSoon: "Yearly coming soon",
+    popular: "Recommended", complete: "Complete", free: "Free forever", yearSoon: "Yearly coming soon",
     tag: { free: "Explore the app and practice risk-free", pro: "AI analysis and Calls", max: "Trade for real, with bots and your exchange" },
     top: {
       free: ["Markets, charts, assets and news", "Full demo account: orders, bots and the balance you choose", "TRADEON AI: 3 messages", "Price alerts and notifications"],
