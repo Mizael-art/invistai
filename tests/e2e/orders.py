@@ -97,6 +97,12 @@ try:
         # Binance, conta real: stop e alvo pelo Algo Service; se o stop for recusado, a entrada é desfeita
         bn = connect(pg, "binance", "TESTKEYBNTRADE01", "TESTSECRETBNTRAD1", env="live")
         check("conexão real: selo 'Conta real'", "Conta real" in pg.inner_text("[data-testid=bk-trading]"))
+        pg.fill("[data-testid=ts-confirm]", "ENVIAR ORDENS"); pg.get_by_test_id("ts-on").click(); pg.wait_for_selector("[data-testid=stepup]", timeout=15000)
+        check("conta real sem 2FA: ligar o envio pede para ativar a verificação em duas etapas", "Ative a verificação em duas etapas" in pg.inner_text("[data-testid=stepup]"))
+        pg.get_by_role("button", name="Agora não").click()
+        st, j = api(pg, "POST", f"/api/broker/{bn}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.001, "stopLoss": 60000, "leverage": 5, "confirmed": True})
+        check("API: ordem na conta real sem 2FA → 403 2fa_setup_required", st == 403 and "2fa_setup_required" in str(j), str(j))
+        sec = enable_2fa(pg)
         pg.fill("[data-testid=ts-confirm]", "ENVIAR ORDENS"); pg.get_by_test_id("ts-on").click(); pg.wait_for_function("document.querySelector('[data-testid=ts-state]')?.textContent==='Ligado'", timeout=15000)
         st, j, o = order(pg, bn)
         S = ex("/bnf/__exstate"); al = [a for a in S["algos"] if a["clientAlgoId"].startswith(o["clientId"])]

@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sizePosition } from "@/lib/trading/risk";
 import type { ConnLite, Opportunity } from "./types";
@@ -34,7 +35,7 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
   const sendOrder = async () => {
     if (!c || busy || sent) return; setBusy(true);
     try {
-      const r = await fetch(`/api/broker/${c.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: clientId.current, symbol: op.symbol, side: op.side, type: type === "mercado" ? "market" : "limit",
+      const r = await secureFetch(`/api/broker/${c.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: clientId.current, symbol: op.symbol, side: op.side, type: type === "mercado" ? "market" : "limit",
         qty, price: type === "limite" ? op.entry : null, stopLoss: op.stop, takeProfit: op.targets[tp] ?? null, leverage: lev, confirmed: true }) });
       const j = await r.json().catch(() => ({})); setSent(r.ok ? j : { fail: j.error ?? "unavailable" });
     } catch { setSent({ fail: "unavailable" }); } finally { setBusy(false); }

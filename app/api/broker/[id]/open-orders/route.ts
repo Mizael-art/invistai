@@ -4,7 +4,8 @@ import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { cancelExchangeOrder , brokerAllowed } from "@/services/broker";
+import { cancelExchangeOrder, brokerAllowed, connAccount } from "@/services/broker";
+import { logAction } from "@/services/security";
 
 export const runtime = "nodejs";
 const ID = /^[0-9a-f-]{36}$/i;
@@ -18,5 +19,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ID.test(id) || !b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (!rateLimit(`broker:cancel:${ent.user.id}`, 30, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const r = await cancelExchangeOrder(ent.user.id, id, b.data.symbol, b.data.orderId);
+  await logAction(ent.user.id, "cancel", { ok: r.ok, account: await connAccount(id), symbol: b.data.symbol, detail: `ordem ${b.data.orderId}` });
   return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.code }, { status: r.code === "unavailable" ? 503 : 400 });
 }

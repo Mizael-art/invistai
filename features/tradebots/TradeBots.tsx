@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export function TradeBots({ initialSymbol, plan, signedIn }: { initialSymbol: st
   const [sheet, setSheet] = useState<{ type: BType; from?: PubBot } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const loadPub = useCallback(async () => { const r = await fetch(`/api/tradebots/public?type=${type}`, { cache: "no-store" }); const j = await jsonOrNull(r); setPub(r.ok && j ? j.bots : []); }, [type]);
-  const loadMine = useCallback(async () => { if (!signedIn) { setMine([]); return; } const r = await fetch("/api/tradebots", { cache: "no-store" }); const j = await jsonOrNull(r); setMine(r.ok && j ? j.bots : []); }, [signedIn]);
+  const loadMine = useCallback(async () => { if (!signedIn) { setMine([]); return; } const r = await secureFetch("/api/tradebots", { cache: "no-store" }); const j = await jsonOrNull(r); setMine(r.ok && j ? j.bots : []); }, [signedIn]);
   useEffect(() => { setPub(null); void loadPub(); }, [loadPub]);
   useEffect(() => { void loadMine(); const t = setInterval(() => { void loadMine(); }, 15000); return () => clearInterval(t); }, [loadMine]);
   const active = (mine ?? []).filter((m) => ["starting", "running", "stopping", "error"].includes(m.bot.status));
@@ -159,7 +160,7 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
   const submit = async () => {
     setBusy(true); setErr(null);
     const body = { connection_id: conn, type, symbol: syms[0], params: type === "grid" ? gp : type === "dca" ? dp : cp, investment: invN, leverage: lev, title: title || undefined, public: vip && pubOn, copied_from: from?.id ?? null, confirm: confirm.trim().toUpperCase() };
-    const r = await fetch("/api/tradebots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await jsonOrNull(r); setBusy(false);
+    const r = await secureFetch("/api/tradebots", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await jsonOrNull(r); setBusy(false);
     if (r.ok) onDone(`Robô ${TYPE_L[type]} criado em ${syms.join(", ")}. Ele começa no próximo minuto e envia ordens reais.`); else setErr(j?.message ?? "Não foi possível criar o robô.");
   };
   const set = <T extends Record<string, string>>(o: T, f: (v: T) => void, k: keyof T) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => f({ ...o, [k]: e.target.value });

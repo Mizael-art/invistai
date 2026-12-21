@@ -1653,3 +1653,18 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .bxs-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:-4px}.bxs-chips .chip.on{border-color:var(--g);color:var(--g-tx)}
 .bxs-est{margin:0;font-size:13px}.bxs-note{margin:0;font-size:12px}
 .bxs-go{width:100%;min-height:46px}
+
+/* ---------- Segurança: 2FA e histórico ---------- */
+.su{gap:12px;width:min(420px,100%)}.su h2{margin:0;font-size:18px}
+.su-code{width:100%;min-height:52px;font-size:28px;letter-spacing:.4em;text-align:center;border-radius:12px;border:1px solid var(--bd2);background:var(--sf2);color:var(--tx)}
+.sec{display:grid;gap:12px}
+.sec-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.sec-row p{margin:4px 0 0;font-size:13px}
+.sec-steps{margin:0;padding-left:20px;display:grid;gap:14px}.sec-steps li{display:grid;gap:8px;font-size:14px}
+.sec-qr{background:#fff;border-radius:12px;padding:8px;width:184px}.sec-qr svg{display:block;width:100%;height:auto}
+.sec-key{font-size:14px;letter-spacing:.05em;background:var(--sf2);padding:8px 10px;border-radius:8px;word-break:break-all}
+.sec-off{display:grid;gap:8px}
+.sec-h3{margin:8px 0 0;font-size:15px}
+.sec-log{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:360px;overflow:auto}
+.sec-log li{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--sf2)}
+.sec-log li.bad{border-left:3px solid var(--rd)}
+@media (max-width:600px){.sec-log li{grid-template-columns:1fr}}

@@ -4,7 +4,8 @@ import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { closeBrokerPosition, brokerAllowed, protectPosition, ORDER_ERR } from "@/services/broker";
+import { closeBrokerPosition, brokerAllowed, protectPosition, ORDER_ERR, connAccount } from "@/services/broker";
+import { logAction, stepUp } from "@/services/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -24,10 +25,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!ID.test(id) || !b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (!rateLimit(`broker:order:${ent.user.id}`, Number(process.env.ORDER_RATE_PER_MIN) || 10, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const d = b.data;
+  const acct = await connAccount(id);
   if (d.action !== "close") {
+    const gate = await stepUp(ent.user.id, acct ?? "real"); if (gate) return gate;
     const r = await protectPosition(ent.user.id, id, d.symbol, d.action === "tpsl" ? { kind: "tpsl", tp: d.tp, sl: d.sl } : { kind: "trailing", dist: d.distance, activation: d.activation ?? null });
+    await logAction(ent.user.id, d.action, { ok: r.ok, account: acct, symbol: d.symbol, detail: d.action === "tpsl" ? `TP ${d.tp ?? "—"} · SL ${d.sl ?? "—"}` : `distância ${d.distance ?? "removido"}${d.activation ? ` · ativação ${d.activation}` : ""}` });
     return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.code, message: ORDER_ERR[r.code] ?? r.code }, { status: r.code === "unavailable" ? 503 : 400 });
   }
   const r = await closeBrokerPosition(ent.user.id, id, d.symbol, d.fraction, d.clientId, d.price ?? null);
+  await logAction(ent.user.id, "close", { ok: r.ok, account: acct, symbol: d.symbol, detail: `${Math.round(d.fraction * 100)}% ${d.price ? `limite ${d.price}` : "a mercado"}${r.ok ? ` · ${r.data.status}` : ` · ${r.code}`}` });
   return r.ok ? NextResponse.json(r.data, { headers: { "cache-control": "no-store" } }) : NextResponse.json({ error: r.code }, { status: r.code === "unavailable" ? 503 : r.code === "not_found" ? 404 : 400 });
 }

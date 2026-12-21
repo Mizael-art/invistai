@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { decimals, type Instrument, type Ticker } from "@/lib/futures/market";
@@ -79,8 +80,8 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
     const k = c[side]; if (!conn || !inst || !k) return; setBusy(true); setErr(null);
     try {
       const r = reduce && position
-        ? await fetch(`/api/broker/${conn.id}/positions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "close", symbol: inst.symbol, fraction: Math.min(1, k.q / position.size), clientId: cid.current, confirmed: true }) })
-        : await fetch(`/api/broker/${conn.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: cid.current, symbol: inst.symbol, side, type,
+        ? await secureFetch(`/api/broker/${conn.id}/positions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "close", symbol: inst.symbol, fraction: Math.min(1, k.q / position.size), clientId: cid.current, confirmed: true }) })
+        : await secureFetch(`/api/broker/${conn.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: cid.current, symbol: inst.symbol, side, type,
             qty: Number(k.q.toFixed(qdp)), price: type === "limit" ? num(price) : null, stopLoss: tpsl ? num(sl) : null, takeProfit: tpsl ? num(tp) : null, leverage: lev, confirmed: true }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(errMsg(j.error)); if (j.error !== "unavailable") cid.current = newId(); return; }
