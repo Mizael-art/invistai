@@ -95,6 +95,7 @@ try:
         c3 = b.new_context(viewport={"width": 1440, "height": 900}); p3 = c3.new_page(); p3.on("pageerror", lambda e: errs.append(str(e)))
         p3.route_web_socket(re.compile(r"wss://stream\.bybit\.com/.*"), ws_mock)
         login(p3, uM); conn = connect(p3, "bybit", "TRADEKEYBYBIT001", "TRADESECRETBYBIT1")
+        enable_2fa(p3)
         st, _ = api(p3, "PATCH", f"/api/broker/{conn}", {"trading": {"enabled": True, "confirm": "ENVIAR ORDENS", "maxRiskUsd": 50, "maxLeverage": 10}}); check("envio ligado com confirmação digitada", st == 200)
         p3.goto(B + "/trade?s=BTCUSDT"); p3.wait_for_selector(".tt-top .tt-feed.up", timeout=20000)
         p3.wait_for_function("document.querySelector('.tt-acc') && document.querySelector('.tt-acc').innerText.includes('Nenhuma posição')", timeout=20000)

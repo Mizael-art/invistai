@@ -10,6 +10,7 @@ import { NOTIFICATION_CATEGORIES } from "@/schemas/preferences";
 import { clock } from "@/lib/format";
 import { ProfileForm } from "@/features/profile/ProfileForm";
 import { AppPrefs } from "@/features/profile/AppPrefs";
+import { SecurityCard } from "@/features/security/SecurityCard";
 import { CategoryPrefs } from "@/features/profile/CategoryPrefs";
 import { SessionsCard } from "@/features/profile/SessionsCard";
 import { getSupportEmail, mailtoHref } from "@/lib/support";
@@ -36,6 +37,7 @@ export default async function Perfil() {
     <div className="grid g2">
       <div className="card"><ProfileForm name={name} phone={profile.phone ?? ""} email={user.email ?? ""} labels={labels} /></div>
       <div className="card"><AppPrefs theme={themePref} lang={lang} labels={labels} /></div>
+      <SecurityCard />
       <div className="card"><CategoryPrefs kind="news" cats={NEWS_CATEGORIES.map((c) => ({ key: c.key, label: c.label[lang] }))} initial={prefs.news} title={labels["pf.newsCats"]} hint={labels["pf.newsHint"]} labels={labels} /></div>
       <div className="card"><CategoryPrefs kind="notifications" cats={NOTIFICATION_CATEGORIES.map((k) => ({ key: k, label: labels[`pf.nc.${k}`] }))} initial={prefs.notifications} title={labels["pf.notifCats"]} hint={labels["pf.notifHint"]} labels={labels} /></div>
       <div className="card"><SessionsCard labels={labels} /></div>

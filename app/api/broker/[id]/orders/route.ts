@@ -5,7 +5,8 @@ import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { placeOrder , brokerAllowed } from "@/services/broker";
+import { placeOrder, brokerAllowed, connAccount } from "@/services/broker";
+import { logAction, stepUp } from "@/services/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -26,8 +27,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (b.data.type === "limit" && !b.data.price) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (!rateLimit(`broker:order:${ent.user.id}`, Number(process.env.ORDER_RATE_PER_MIN) || 10, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const source = /^Bearer /.test((await headers()).get("authorization") ?? "") ? "radar" : "site";
+  const acct = await connAccount(id); const gate = await stepUp(ent.user.id, acct ?? "real"); if (gate) return gate;
   const r = await placeOrder(ent.user.id, id, { clientId: b.data.clientId, symbol: b.data.symbol, side: b.data.side, type: b.data.type, qty: b.data.qty, price: b.data.price ?? null,
     stopLoss: b.data.stopLoss ?? null, takeProfit: b.data.takeProfit ?? null, leverage: b.data.leverage }, source);
+  await logAction(ent.user.id, "order", { ok: r.ok && r.data.status !== "rejected", account: acct, symbol: b.data.symbol,
+    detail: `${b.data.side === "long" ? "Long" : "Short"} ${b.data.type === "market" ? "mercado" : `limite ${b.data.price}`} ${b.data.qty} · ${b.data.leverage}x${b.data.stopLoss ? ` · SL ${b.data.stopLoss}` : " · sem stop"}${r.ok ? ` · ${r.data.status}` : ` · ${r.code}`}` });
   if (!r.ok) return NextResponse.json({ error: r.code }, { status: ["unavailable", "rate_limited"].includes(r.code) ? 503 : r.code === "not_found" ? 404 : 400 });
   return NextResponse.json(r.data, { status: r.data.existing ? 200 : 201, headers: { "cache-control": "no-store" } });
 }

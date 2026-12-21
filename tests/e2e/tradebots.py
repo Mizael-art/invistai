@@ -44,6 +44,7 @@ try:
         uM = "ok8801@teste.com"; mk(f"/__set_plan?email={uM}&plan=max")
         c1 = b.new_context(viewport={"width": 1366, "height": 900}); pg = c1.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         login(pg, uM); conn = connect(pg, "bybit", "TRADEKEYBYBIT001", "TRADESECRETBYBIT1")
+        enable_2fa(pg)
         st, _ = api(pg, "PATCH", f"/api/broker/{conn}", {"trading": {"enabled": True, "confirm": "ENVIAR ORDENS", "maxRiskUsd": 50, "maxLeverage": 10}}); check("envio de ordens ligado na conexão", st == 200)
         pg.goto(B + "/robos?s=SIGUSDT"); pg.click("[data-testid=tb-create]"); pg.wait_for_selector("[data-testid=tb-sheet]")
         pg.wait_for_function("document.querySelector('[data-testid=tb-mark]').innerText !== '—'", timeout=20000)

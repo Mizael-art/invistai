@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -9,7 +10,7 @@ export function TradingSettings({ id, env, canTrade, enabled: enabled0, maxRisk,
   const [confirm, setConfirm] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   async function save(on: boolean) {
     setBusy(true); setMsg(null);
-    const r = await fetch(`/api/broker/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trading: { enabled: on, confirm: on ? confirm.trim().toUpperCase() : undefined, maxRiskUsd: risk, maxOrdersDay: orders, maxLeverage: lev } }) });
+    const r = await secureFetch(`/api/broker/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ trading: { enabled: on, confirm: on ? confirm.trim().toUpperCase() : undefined, maxRiskUsd: risk, maxOrdersDay: orders, maxLeverage: lev } }) });
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (!r.ok) { setMsg({ ok: false, t: ERR[j.error] ?? "Não foi possível salvar agora." }); return; }
     setConfirm(""); setEnabled(on); setMsg({ ok: true, t: on ? "Envio de ordens ligado." : enabled ? "Envio de ordens desligado." : "Limites salvos." }); router.refresh();

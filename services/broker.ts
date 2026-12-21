@@ -157,3 +157,7 @@ export async function protectPosition(userId: string, connId: string, symbol: st
     return r.ok ? { ok: true, data: { ok: true } } : { ok: false, code: r.reason };
   } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
 }
+/** Tipo da conta de uma conexão do usuário (real, testnet ou demo) — para 2FA e histórico. */
+export async function connAccount(connId: string): Promise<"real" | "demo" | "testnet" | null> {
+  const c = ((await listConnections()) ?? []).find((x) => x.id === connId); return !c ? null : c.exchange === "demo" ? "demo" : c.env === "testnet" ? "testnet" : "real";
+}

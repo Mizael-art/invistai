@@ -25,3 +25,15 @@ def mock():
 def finish():
     fails = [n for n, ok in R if not ok]
     print(f"\n{len(R) - len(fails)}/{len(R)} e2e passaram"); sys.exit(1 if fails else 0)
+
+# ---- verificação em duas etapas (TOTP) para os testes que operam a conta real ----
+import base64 as _b64, hashlib as _hl, hmac as _hm, struct as _st, time as _tm
+def totp(secret, t=None):
+    k = _b64.b32decode(secret.replace(" ", "").upper() + "=" * (-len(secret.replace(" ", "")) % 8)); c = int((t or _tm.time()) // 30)
+    h = _hm.new(k, _st.pack(">Q", c), _hl.sha1).digest(); o = h[-1] & 15; return "%06d" % ((_st.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000)
+def enable_2fa(pg):
+    """Liga a 2FA da conta logada e verifica o aparelho (cookie). Devolve o segredo."""
+    r = pg.evaluate("()=>fetch('/api/security/2fa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'setup'})}).then(r=>r.json())")
+    sec = r["secret"]; code = totp(sec)
+    st = pg.evaluate("(c)=>fetch('/api/security/2fa',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'enable',code:c})}).then(r=>r.status)", code)
+    assert st == 200, f"2FA enable falhou: {st}"; return sec

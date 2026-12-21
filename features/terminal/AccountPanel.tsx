@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { AccountSnapshot, Position } from "@/lib/broker/types";
@@ -103,7 +104,7 @@ function PosSheet({ sheet, conn, onClose, onDone }: { sheet: NonNullable<Sheet>;
   async function post(body: object, okText: string) {
     setBusy(true); setErr(null);
     try {
-      const r = await fetch(`/api/broker/${conn.id}/${"id" in sheet ? "open-orders" : "positions"}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      const r = await secureFetch(`/api/broker/${conn.id}/${"id" in sheet ? "open-orders" : "positions"}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.message ?? errMsg(j.error)); return; }
       if (j.status === "rejected") { setErr(`Recusado pela corretora: ${j.error ?? ""}`); return; }

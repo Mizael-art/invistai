@@ -6,7 +6,8 @@ import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { getSupabase } from "@/lib/supabase/server";
 import { createBot, TB_ERR } from "@/services/tradebots";
-import { brokerAllowed } from "@/services/broker";
+import { brokerAllowed, connAccount } from "@/services/broker";
+import { logAction, stepUp } from "@/services/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -35,6 +36,8 @@ export async function POST(req: Request) {
   if (!(await brokerAllowed(ent.plan, isAdmin, (b.data as { connection_id: string }).connection_id))) return NextResponse.json({ error: "plan_required", message: "Na conta real, robôs usam a sua corretora conectada (plano MAX). Na conta demo, todos podem usar." }, { status: 403 });
   if (!rateLimit(`tb:create:${ent.user.id}`, 6, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const { confirm: _c, ...input } = b.data as unknown as Parameters<typeof createBot>[1] & { confirm: string }; void _c;
+  const acct = await connAccount(input.connection_id); const gate = await stepUp(ent.user.id, acct ?? "real"); if (gate) return gate;
   const r = await createBot(ent.user.id, input);
+  await logAction(ent.user.id, "bot_create", { ok: r.ok, account: acct, symbol: input.symbol, detail: `${input.type} · ${input.investment} USDT · ${input.leverage}x${r.ok ? "" : ` · ${r.code}`}` });
   return r.ok ? NextResponse.json(r.data, { status: 201 }) : NextResponse.json({ error: r.code, message: r.detail ?? TB_ERR[r.code] ?? TB_ERR.unavailable }, { status: r.code === "unavailable" ? 503 : r.code === "not_found" ? 404 : 400 });
 }

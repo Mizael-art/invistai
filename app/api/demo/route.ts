@@ -7,6 +7,7 @@ import { getSessionUser } from "@/services/session";
 import { seal, vaultReady } from "@/lib/broker/vault";
 import { newState } from "@/lib/demo/engine";
 import { aad } from "@/services/broker";
+import { logAction } from "@/services/security";
 
 export const runtime = "nodejs";
 const Body = z.object({ balance: z.number().finite().min(10).max(10_000_000) }).strict();
@@ -20,6 +21,7 @@ export async function POST(req: Request) {
   const k = aad(u.id, "demo");
   const { data, error } = await sb.rpc("demo_enable", { secret, p_key_enc: seal(u.id, k), p_secret_enc: seal("demo", k), p_state: newState(Math.round(b.data.balance * 100) / 100) });
   if (error || !data) return NextResponse.json({ error: "unavailable", message: "Não foi possível criar a conta demo agora." }, { status: 503 });
+  await logAction(u.id, "demo_reset", { account: "demo", detail: `saldo ${b.data.balance} USDT` });
   const res = NextResponse.json({ id: data }, { status: 201 });
   res.cookies.set("iv_acct", "demo", { path: "/", maxAge: 31536000, sameSite: "lax" });
   return res;
