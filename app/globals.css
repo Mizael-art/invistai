@@ -1433,3 +1433,11 @@ button.tt-brow{cursor:pointer}button.tt-brow:hover{background:var(--sf2)}
 }
 main:focus,main[tabindex="-1"]:focus{outline:none}
 [tabindex="-1"]:focus,main>*:focus:not(a):not(button):not(input){outline:none}
+/* saldo do Início em forma de cartão */
+.bal-wrap{display:flex;flex-direction:column;gap:10px;min-width:0}
+.bal-card{max-width:none;min-height:230px}
+.bal-card .bal-eye{color:#E9E4DA;position:relative;z-index:2}
+.bal-card .bcard-bal b small{font-size:13px;color:#CFC8BA;font-weight:600}
+.bal-pnl{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}.bal-pnl span{display:flex;flex-direction:column}.bal-pnl i{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#A6A098}.bal-pnl b{font-size:14px!important;font-weight:600}
+.bal-card.empty .bal-empty{font-size:12.5px}
+.bal-wrap .src{margin:0}
