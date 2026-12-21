@@ -4,9 +4,9 @@ import type { AccountSnapshot } from "@/lib/broker/types";
 import type { ConnLite } from "@/features/trading/types";
 import { errMsg, newId } from "./msg";
 
-type Tab = "pos" | "ord" | "hist" | "fills";
+type Tab = "pos" | "ord" | "hist" | "fills" | "tools";
 /** Posições, ordens abertas e histórico vindos da corretora (sem dados ilustrativos). Fechar e cancelar pedem confirmação. */
-export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol }: { conn: ConnLite | null; snap: AccountSnapshot | null; loading: boolean; error: string | null; onRefresh: () => void; onSymbol: (s: string) => void }) {
+export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, onAi, admin }: { conn: ConnLite | null; snap: AccountSnapshot | null; loading: boolean; error: string | null; onRefresh: () => void; onSymbol: (s: string) => void; onAi?: () => void; admin?: boolean }) {
   const [tab, setTab] = useState<Tab>("pos"); const [ask, setAsk] = useState<{ kind: "close"; symbol: string; side: string; size: number; frac: number } | { kind: "cancel"; symbol: string; id: string } | null>(null);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const fut = (m: string) => m !== "Spot";
@@ -31,11 +31,18 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol }
     finally { setBusy(false); }
   }
 
-  const tabs: [Tab, string, number][] = [["pos", "Posições", pos.length], ["ord", "Ordens abertas", ord.length], ["hist", "P&L fechado", hist.length], ["fills", "Execuções", fills.length]];
+  const tabs: [Tab, string, number | null][] = [["ord", "Ordens", ord.length], ["pos", "Posições", pos.length], ["hist", "P&L fechado", hist.length], ["fills", "Execuções", fills.length], ["tools", "Ferramentas", null]];
   return (
     <section className="tt-acc" aria-label="Conta na corretora">
-      <div className="tt-acc-h"><div className="seg sm" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{snap ? ` (${n})` : ""}</button>)}</div>
+      <div className="tt-acc-h"><div className="seg sm" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{snap && n !== null ? ` (${n})` : ""}</button>)}</div>
         <div className="row">{snap && <span className="mt tt-upd">Atualizado {new Date(snap.fetchedAt).toLocaleTimeString("pt-BR")}</span>}<button type="button" className="chip" onClick={onRefresh} disabled={loading || !conn} aria-busy={loading}>{loading ? "Atualizando…" : "Atualizar"}</button></div></div>
+      {tab === "tools" && <div className="tt-tools" data-testid="tt-tools">
+        <button type="button" className="tt-tool" onClick={onAi}><b>IA TRADEON</b><span>Analisa este contrato e preenche o formulário com entrada, stop e alvo.</span></button>
+        <a className="tt-tool" href="/oportunidades"><b>Oportunidades IA</b><span>A IA procura o melhor trade entre todos os contratos.</span></a>
+        <a className="tt-tool" href="/achador"><b>Achador de calls</b><span>Sinais confirmados 24h, com stop e alvos.</span></a>
+        {admin && <a className="tt-tool" href="/bot"><b>Bot simulado</b><span>Estratégias validadas operando em simulação 24h.</span></a>}
+      </div>}
+      {tab !== "tools" && <>
       {!conn && <div className="tt-empty">Conecte sua corretora em <a href="/corretora">Minha corretora</a> para ver posições e ordens aqui.</div>}
       {conn && error && <p className="note warn" role="alert">{errMsg(error)}</p>}
       {conn && !snap && !error && <div className="tt-empty">Carregando sua conta…</div>}
@@ -65,6 +72,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol }
         {fills.slice(0, 50).map((t) => <div key={t.id} className="tt-tr" role="row"><b>{t.symbol}</b><span className={t.side === "buy" ? "up" : "dn"}>{t.side === "buy" ? "Compra" : "Venda"}</span><span className="mono">{p(t.price)}</span><span className="mono">{p(t.qty)}</span>
           <span className="mono">{t.fee != null ? `${p(t.fee)} ${t.feeAsset ?? ""}` : "—"}</span><span className="mt">{new Date(t.time).toLocaleString("pt-BR")}</span><span /><span /></div>)}</div>
         : <div className="tt-empty">Sem execuções recentes.</div>)}
+      </>}
       {ask && <div className="tt-modal" role="dialog" aria-modal="true" aria-label="Confirmar">
         <div className="tt-mbox">{ask.kind === "close" ? (<><h3>Fechar {ask.frac === 1 ? "toda a" : `${ask.frac * 100}% da`} posição {ask.symbol}?</h3>
           <p className="mt">Envia uma ordem a <b>mercado</b> só de redução (reduceOnly) para ~{p(ask.size * ask.frac)} da posição {ask.side === "long" ? "Long" : "Short"} na sua {conn?.env === "testnet" ? "testnet" : "conta real"}. O preço final depende do livro no momento.</p></>)

@@ -5,8 +5,10 @@ import { fmtCompact, decimals, isInterval, type Instrument, type IntervalKey, ty
 import type { AccountSnapshot } from "@/lib/broker/types";
 import type { ConnLite } from "@/features/trading/types";
 import { Chart, type Level } from "./Chart";
-import { OrderBook } from "./OrderBook";
-import { OrderForm } from "./OrderForm";
+import { OrderBook, OrderBookSide } from "./OrderBook";
+import { OrderForm, type Prefill } from "./OrderForm";
+import { AiPanel } from "./AiPanel";
+import { Icon } from "@/components/ui/Icon";
 import { AccountPanel } from "./AccountPanel";
 import { MarketPicker, readFavs } from "./MarketPicker";
 import { useStream, type Feed } from "./useStream";
@@ -16,7 +18,7 @@ function useCountdown(to: number | null) { const [now, setNow] = useState(() => 
   if (!to) return "—"; const s = Math.max(0, Math.floor((to - now) / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((x) => String(x).padStart(2, "0")).join(":"); }
 
 /** Terminal de FUTUROS (perpétuos USDT da Bybit): cabeçalho do contrato, gráfico, livro, formulário e conta. Sem área spot. */
-export function Terminal({ conns }: { conns: ConnLite[] }) {
+export function Terminal({ conns, admin = false }: { conns: ConnLite[]; admin?: boolean }) {
   const router = useRouter(); const sp = useSearchParams();
   const [symbol, setSymbol] = useState(() => { const s = (sp.get("s") ?? "").toUpperCase(); return /^[A-Z0-9]{2,20}USDT$/.test(s) ? s : "BTCUSDT"; });
   const [interval, setIntervalKey] = useState<IntervalKey>(() => { const i = sp.get("tf") ?? ""; return isInterval(i) ? i : "15"; });
@@ -25,7 +27,9 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
   const [connId, setConnId] = useState(conns[0]?.id ?? ""); const conn = conns.find((c) => c.id === connId) ?? null;
   const [snap, setSnap] = useState<AccountSnapshot | null>(null); const [snapErr, setSnapErr] = useState<string | null>(null); const [snapLoading, setSnapLoading] = useState(false);
   const [draft, setDraft] = useState<Level[]>([]); const [drawn, setDrawn] = useState<number[]>([]); const [drawMode, setDrawMode] = useState(false); const [picked, setPicked] = useState<number | null>(null);
-  const [chartOpen, setChartOpen] = useState(false);
+  const [view, setView] = useState<"trade" | "chart">(() => (sp.get("v") === "chart" ? "chart" : "trade"));
+  const [sub, setSub] = useState<"chart" | "overview" | "data" | "ai">("chart");
+  const [prefill, setPrefill] = useState<Prefill | null>(null); const [side0, setSide0] = useState<"long" | "short" | null>(null); const [notice, setNotice] = useState(true);
   const stream = useStream(symbol, interval);
   const inst = instruments.find((i) => i.symbol === symbol) ?? null; const tick = inst?.tickSize ?? 0.01;
   const tk = stream.ticker ?? tickers.get(symbol) ?? null;
@@ -60,8 +64,49 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
 
   const ch = tk?.change24hPct ?? null; const dp = decimals(tick); const fp = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
   const cd = useCountdown(tk?.nextFundingTime ?? null); const [feedLabel, feedTone] = FEED[stream.feed];
+  const position = useMemo(() => { const p = snap?.positions.find((x) => x.symbol === symbol && x.market !== "Spot"); return p ? { side: p.side, size: p.size } : null; }, [snap, symbol]);
+  const openAi = () => { setView("chart"); setSub("ai"); };
+  const useAi = (p: Prefill) => { setPrefill({ ...p, key: `${p.key}:${Date.now()}` }); setView("trade"); };
+  const goTrade = (sd: "long" | "short") => { setSide0(sd); setView("trade"); };
+  const name = inst?.base ?? symbol.replace(/USDT$/, "");
+  const chartArea = (
+    <div className="tt-a">
+      <div className="bx-subtabs" role="tablist" aria-label="Seções do contrato">
+        {([["chart", "Gráfico"], ["overview", "Visão geral"], ["data", "Dados"], ["ai", "IA TRADEON"]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={sub === k} className={k === "ai" ? "ai" : ""} onClick={() => setSub(k)} data-testid={`sub-${k}`}>{k === "ai" && <Icon name="sparkle" size={14} />}{l}</button>)}
+        <span className="bx-subicons"><button type="button" className="tt-star" aria-pressed={favs.includes(symbol)} onClick={toggleFav} aria-label={favs.includes(symbol) ? "Remover dos favoritos" : "Favoritar"}>★</button>
+          <a href="/notificacoes" className="bx-ic" aria-label="Alertas"><Icon name="bell" size={18} /></a>
+          <button type="button" className="bx-ic" aria-label="Compartilhar" onClick={() => { const u = `${location.origin}/trade?s=${symbol}`; if (navigator.share) navigator.share({ title: `${symbol} no TRADEON`, url: u }).catch(() => {}); else navigator.clipboard?.writeText(u); }}><Icon name="share" size={18} /></button></span>
+      </div>
+      <div className="bx-price">
+        <div><span className="mt">Último preço</span><b className={`mono ${ch !== null && ch < 0 ? "dn" : "up"}`} data-testid="bx-last">{fp(tk?.last)}</b><span className={`mono ${ch !== null && ch < 0 ? "dn" : "up"}`}>{ch === null ? "—" : `${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`}</span>
+          <small className="mt">Marcação <span className="mono">{fp(tk?.mark)}</span></small></div>
+        <dl><div><dt>Máx. 24h</dt><dd className="mono">{fp(tk?.high24h)}</dd></div><div><dt>Mín. 24h</dt><dd className="mono">{fp(tk?.low24h)}</dd></div><div><dt>Volume 24h</dt><dd className="mono">{fmtCompact(tk?.turnover24h)}</dd></div></dl>
+      </div>
+      {notice && sub !== "ai" && <div className="bx-notice"><Icon name="sparkle" size={16} /><button type="button" onClick={openAi} data-testid="bx-notice">IA TRADEON: toque para analisar {symbol} agora — entrada, stop e alvo em segundos.</button><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setNotice(false)}>✕</button></div>}
+      {sub === "chart" && <><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} />
+        {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</>}
+      {sub === "overview" && <dl className="bx-ov" data-testid="bx-overview">
+        <div><dt>Contrato</dt><dd>{symbol} · Perpétuo USDT</dd></div><div><dt>Alavancagem máxima</dt><dd className="mono">{inst?.maxLeverage ?? "—"}x</dd></div>
+        <div><dt>Tamanho do tick</dt><dd className="mono">{inst?.tickSize ?? "—"}</dd></div><div><dt>Quantidade mínima</dt><dd className="mono">{inst ? `${inst.minQty} ${inst.base}` : "—"}</dd></div>
+        <div><dt>Valor mínimo</dt><dd className="mono">{inst?.minNotional != null ? `${inst.minNotional} USDT` : "—"}</dd></div><div><dt>Liquidação em</dt><dd>USDT</dd></div>
+        <div><dt>Listado em</dt><dd>{inst?.launchTime ? new Date(inst.launchTime).toLocaleDateString("pt-BR") : "—"}</dd></div><div><dt>Fonte</dt><dd>Bybit v5</dd></div></dl>}
+      {sub === "data" && <dl className="bx-ov" data-testid="bx-data">
+        <div><dt>Preço índice</dt><dd className="mono">{fp(tk?.index)}</dd></div><div><dt>Preço de marcação</dt><dd className="mono">{fp(tk?.mark)}</dd></div>
+        <div><dt>Contratos em aberto</dt><dd className="mono">{fmtCompact(tk?.openInterestValue)} USDT</dd></div><div><dt>Volume 24h</dt><dd className="mono">{fmtCompact(tk?.turnover24h)} USDT</dd></div>
+        <div><dt>Funding atual</dt><dd className={`mono ${(tk?.fundingRate ?? 0) >= 0 ? "up" : "dn"}`}>{tk?.fundingRate != null ? `${(tk.fundingRate * 100).toFixed(4)}%` : "—"}</dd></div><div><dt>Próximo funding em</dt><dd className="mono">{cd}</dd></div>
+        <div><dt>Melhor compra / venda</dt><dd className="mono">{fp(tk?.bid1)} / {fp(tk?.ask1)}</dd></div><div><dt>Stream</dt><dd>{feedLabel}</dd></div></dl>}
+      {sub === "ai" && <AiPanel symbol={symbol} base={name} onUse={useAi} />}
+    </div>);
   return (
-    <div className="tt" data-chart={chartOpen ? "open" : "closed"}>
+    <div className="tt" data-view={view}>
+      <nav className="bx-top" aria-label="Produtos">
+        <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/achador">Calls</a>
+      </nav>
+      <div className="bx-sym">
+        <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>
+        <span className={`tt-feed ${feedTone}`} role="status" aria-live="polite"><i />{feedLabel}</span>
+        <div className="bx-view" role="group" aria-label="Visão"><button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Gráfico" data-testid="view-chart"><Icon name="candles" size={20} /></button><button type="button" aria-pressed={view === "trade"} onClick={() => setView("trade")} aria-label="Operar" data-testid="view-trade"><Icon name="form" size={20} /></button></div>
+      </div>
       <header className="tt-top">
         <button type="button" className="tt-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`}>
           <b>{inst?.base ?? symbol.replace(/USDT$/, "")}<span>USDT</span></b><span className="bd">Perpétuo</span><span aria-hidden>▾</span></button>
@@ -79,15 +124,16 @@ export function Terminal({ conns }: { conns: ConnLite[] }) {
       </header>
       {catErr && <p className="note warn" role="alert">Não foi possível carregar o catálogo de contratos da Bybit agora. O gráfico continua funcionando para {symbol}.</p>}
       {conn?.exchange === "binance" && <p className="note">Os dados de mercado aqui são da Bybit. Sua conta é Binance: preços podem diferir levemente; o servidor valida tudo com os dados da Binance antes de enviar.</p>}
-      <div className="tt-mbar"><button type="button" className="chip" aria-pressed={chartOpen} aria-expanded={chartOpen} onClick={() => setChartOpen((v) => !v)} data-testid="tt-chart-toggle">{chartOpen ? "Ocultar gráfico" : "Mostrar gráfico"}</button>
-        <span className="mt">Marcação {fp(tk?.mark)} · Funding {tk?.fundingRate != null ? `${(tk.fundingRate * 100).toFixed(4)}%` : "—"} · {cd}</span></div>
       <div className="tt-grid">
-        <div className="tt-a"><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} />
-          {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</div>
-        <div className="tt-b"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
-        <div className="tt-c"><OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} /></div>
-        <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} /></div>
+        {chartArea}
+        <div className="tt-b"><div className="tt-bfull"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
+          <div className="tt-bside"><OrderBookSide book={stream.book} ticker={tk} tick={tick} base={name} countdown={cd} onPrice={(p) => setPicked(p)} onChart={() => setView("chart")} /></div></div>
+        <div className="tt-c"><OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
+        <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} onAi={openAi} admin={admin} /></div>
       </div>
+      <div className="bx-bar" data-testid="bx-bar"><button type="button" className="bx-bl" onClick={() => goTrade("long")}><span>Long</span><b className="mono">{fp(tk?.ask1 ?? tk?.last)}</b></button>
+        <button type="button" className="bx-bq" onClick={() => setView("trade")}><span>Quantidade</span><b>{name}</b></button>
+        <button type="button" className="bx-bs" onClick={() => goTrade("short")}><span>Short</span><b className="mono">{fp(tk?.bid1 ?? tk?.last)}</b></button></div>
       <p className="tt-src mt">Dados de mercado: Bybit v5 (WebSocket público). Futuros envolvem alto risco e podem gerar perdas maiores que o esperado; nada aqui é recomendação de investimento.</p>
       {picker && <><div className="tt-scrim" onClick={() => setPicker(false)} /><MarketPicker instruments={instruments} tickers={tickers} current={symbol} onPick={pick} onClose={() => setPicker(false)} onFavs={setFavs} /></>}
     </div>
