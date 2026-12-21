@@ -38,6 +38,7 @@ export default async function Perfil() {
       <div className="card"><ProfileForm name={name} phone={profile.phone ?? ""} email={user.email ?? ""} labels={labels} /></div>
       <div className="card"><AppPrefs theme={themePref} lang={lang} labels={labels} /></div>
       <SecurityCard />
+      <p className="src" style={{ textAlign: "center" }}><a href="/termos">Termos de uso e aviso de risco</a></p>
       <div className="card"><CategoryPrefs kind="news" cats={NEWS_CATEGORIES.map((c) => ({ key: c.key, label: c.label[lang] }))} initial={prefs.news} title={labels["pf.newsCats"]} hint={labels["pf.newsHint"]} labels={labels} /></div>
       <div className="card"><CategoryPrefs kind="notifications" cats={NOTIFICATION_CATEGORIES.map((k) => ({ key: k, label: labels[`pf.nc.${k}`] }))} initial={prefs.notifications} title={labels["pf.notifCats"]} hint={labels["pf.notifHint"]} labels={labels} /></div>
       <div className="card"><SessionsCard labels={labels} /></div>

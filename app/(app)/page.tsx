@@ -6,6 +6,7 @@ import { NewsBlock, Fallback, Suspense } from "@/features/home/blocks";
 import { RecentCalls } from "@/features/home/RecentCalls";
 import { HomeAccount } from "@/features/home/HomeAccount";
 import { QuickGrid } from "@/features/home/QuickGrid";
+import { FirstSteps } from "@/features/home/FirstSteps";
 import { MarketList } from "@/features/futures/MarketList";
 
 /** Início no estilo de app de corretora: busca, patrimônio (com ocultar valores), atalhos, mercados de futuros ao vivo, calls e notícias. */
@@ -18,6 +19,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
     <div className="home-bx">
       <h1 className="hb-hello">{first ? tr("home.hello", { name: first }) : tr("home.helloGuest")}</h1>
       {confirmed && <div className="note" role="status" data-testid="email-confirmed">✔ {tr("home.emailConfirmed")}</div>}
+      {user && <FirstSteps />}
       <Link href="/mercado" className="hb-search" aria-label="Buscar mercados"><span aria-hidden>⌕</span> Buscar contrato · BTC, SOL, XRP…</Link>
       <div className="hb-top">
         <Suspense fallback={<div className="sk" style={{ height: 170, borderRadius: 18 }} />}><HomeAccount lang={lang} /></Suspense>

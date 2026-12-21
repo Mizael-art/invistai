@@ -12,6 +12,6 @@ export default async function CadastroPage() {
   const { lang, tr } = await getPrefs();
   return (<>
     <AuthHero />
-    <div className="auth card"><RegisterForm labels={dict[lang] as unknown as Record<string, string>} /></div>
+    <div className="auth card"><RegisterForm labels={dict[lang] as unknown as Record<string, string>} /><p className="risk-line" style={{ textAlign: "center" }}>Ao criar a conta você concorda com os <a href="/termos">Termos de uso e o aviso de risco</a>.</p></div>
   </>);
 }

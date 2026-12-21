@@ -230,6 +230,7 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
       {!from && pubOn && <label className="field"><span>Nome do robô</span><input maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Nome do robô" /></label>}
       <label className="field tbs-conf"><span>Digite <b>ATIVAR</b> para confirmar ordens reais</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" aria-label="Confirmação" data-testid="tb-confirm" /></label>
       {(err || problem) && <p className="note warn" role="alert" data-testid="tb-err">{err ?? problem}</p>}
+      <p className="risk-line">Robôs não garantem lucro; o resultado de quem criou pode não se repetir. <a href="/termos" target="_blank">Aviso de risco</a></p>
       <button className="btn tbs-go" disabled={busy || !!problem || confirm.trim().toUpperCase() !== "ATIVAR"} aria-busy={busy} onClick={submit} data-testid="tb-go">{from ? "Copiar e ativar" : "Criar e ativar"}</button>
     </div>
   </div>);
