@@ -8,7 +8,7 @@ type Cell = boolean | string;
 /** Textos da tela de planos. Só recursos que existem hoje no app (o servidor é quem libera cada um). */
 const T = {
   pt: {
-    month: "Mensal", year: "Anual", save: "2 meses grátis", perMonth: "/mês", perYear: "/ano", eqMonth: "equivale a {v}/mês", saveYear: "economize {v} por ano",
+    month: "Mensal", year: "Anual", save: "até 37% off", perMonth: "/mês", perYear: "/ano", eqMonth: "equivale a {v}/mês", saveYear: "economize {v} por ano",
     popular: "Mais escolhido", complete: "Completo", free: "Grátis para sempre", yearSoon: "Anual em breve",
     tag: { free: "Para conhecer o app e treinar sem risco", pro: "Para quem quer as análises da IA e as Calls", max: "Para operar de verdade, com robôs e corretora" },
     top: {
@@ -30,13 +30,13 @@ const T = {
       ["Posso testar antes de pagar?", "Sim. O plano Free tem conta demo completa: você define o saldo e usa ordens, robôs e a mesma tela da conta real, sem arriscar dinheiro."],
       ["Qual a diferença entre Pro e Max?", "O Pro traz as análises: IA ilimitada, Oportunidades, Calls e o Radar. O Max adiciona a execução: conectar sua corretora e operar a conta real, inclusive com robôs."],
       ["O TRADEON mexe no meu dinheiro?", "Não. O dinheiro fica na sua corretora. O app usa uma chave de API sem permissão de saque e toda ordem real pede sua confirmação."],
-      ["Como funciona o plano anual?", "Você paga 10 meses e usa 12. O valor é cobrado de uma vez e renova depois de um ano."],
+      ["Como funciona o plano anual?", "Você paga um valor único com desconto (Pro R$ 299 e Max R$ 599 por ano, cerca de 37% a menos que pagar mês a mês) e renova depois de um ano."],
       ["Posso trocar de plano ou cancelar?", "Sim, a qualquer momento em Gerenciar assinatura. Ao cancelar, o acesso continua até o fim do período já pago."],
       ["O app garante lucro?", "Não. Operar com alavancagem é arriscado e resultado passado não garante resultado futuro. Veja o histórico real da IA em Desempenho."],
     ] as [string, string][],
   },
   en: {
-    month: "Monthly", year: "Yearly", save: "2 months free", perMonth: "/mo", perYear: "/yr", eqMonth: "same as {v}/mo", saveYear: "save {v} a year",
+    month: "Monthly", year: "Yearly", save: "up to 37% off", perMonth: "/mo", perYear: "/yr", eqMonth: "same as {v}/mo", saveYear: "save {v} a year",
     popular: "Most popular", complete: "Complete", free: "Free forever", yearSoon: "Yearly coming soon",
     tag: { free: "Explore the app and practice risk-free", pro: "AI analysis and Calls", max: "Trade for real, with bots and your exchange" },
     top: {
@@ -58,7 +58,7 @@ const T = {
       ["Can I try before paying?", "Yes. Free includes a full demo account: set your balance and use orders, bots and the same screen as the real account."],
       ["Pro vs Max?", "Pro brings the analysis: unlimited AI, Opportunities, Calls and Radar. Max adds execution: connect your exchange and trade the real account, bots included."],
       ["Does TRADEON hold my money?", "No. Funds stay at your exchange. The app uses an API key without withdrawal permission and every real order needs your confirmation."],
-      ["How does yearly billing work?", "You pay 10 months and get 12, charged once and renewed after a year."],
+      ["How does yearly billing work?", "One discounted payment (Pro R$ 299 and Max R$ 599 a year, about 37% less than monthly), renewed after a year."],
       ["Can I switch or cancel?", "Anytime in Manage subscription. If you cancel, access continues until the end of the paid period."],
       ["Is profit guaranteed?", "No. Leveraged trading is risky and past results do not guarantee future results. See the AI's real track record in Performance."],
     ] as [string, string][],
@@ -100,7 +100,7 @@ export function PlanCards({ current, configured, hasCustomer, labels, lang = "pt
             {!paid ? <><b className="num">{brl(0)}</b><span className="mt">{t.free}</span></>
               : yr ? <><b className="num">{brl(P.yearCents)}</b><span className="mt">{t.perYear}</span>
                   <small className="pz-sub">{t.eqMonth.replace("{v}", brl(Math.round(P.yearCents / 12)))} · <span className="up">{t.saveYear.replace("{v}", brl(P.priceCents * 12 - P.yearCents))}</span></small></>
-              : <><b className="num">{brl(P.priceCents)}</b><span className="mt">{t.perMonth}</span><small className="pz-sub">{t.year}: {brl(P.yearCents)}{t.perYear} ({t.save})</small></>}
+              : <><b className="num">{brl(P.priceCents)}</b><span className="mt">{t.perMonth}</span><small className="pz-sub">{t.year}: {brl(P.yearCents)}{t.perYear} (−{Math.round((1 - P.yearCents / (P.priceCents * 12)) * 100)}%)</small></>}
           </div>
           <ul className="ck">{t.top[p].map((f, i) => <li key={i}>{f}</li>)}</ul>
           {!paid ? <a className="btn s" style={{ width: "100%" }} href="/corretora">{lang === "pt" ? "Começar grátis com a demo" : "Start free with demo"}</a>
