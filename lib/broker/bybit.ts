@@ -39,21 +39,25 @@ export async function bybitPermissions(c: Creds): Promise<Permissions> {
 export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<AccountSnapshot> {
   const errors: AccountSnapshot["errors"] = []; const take = async <T>(section: string, f: () => Promise<T>, fb: T): Promise<T> => { try { return await f(); } catch (e) { errors.push({ section, code: e instanceof BrokerError ? e.code : "unavailable" }); return fb; } };
   const since = String(Date.now() - 7 * 86_400_000);
-  const [wallet, positions, orders, execLinear, execSpot, closed] = await Promise.all([
+  const [wallet, positions, orders, execLinear, execSpot, closed, info] = await Promise.all([
     take("balances", () => get(c, "/v5/account/wallet-balance", { accountType: "UNIFIED" }), null as Record<string, unknown> | null),
     take("positions", async () => list(await get(c, "/v5/position/list", { category: "linear", settleCoin: "USDT", limit: "200" })), []),
     take("orders", async () => list(await get(c, "/v5/order/realtime", { category: "linear", settleCoin: "USDT", limit: "50" })), []),
     take("trades", async () => list(await get(c, "/v5/execution/list", { category: "linear", limit: "50" })), []),
     take("trades", async () => list(await get(c, "/v5/execution/list", { category: "spot", limit: "50" })), []),
     take("closed_pnl", async () => list(await get(c, "/v5/position/closed-pnl", { category: "linear", startTime: since, limit: "100" })), []),
+    get(c, "/v5/account/info", {}).catch(() => null) as Promise<Record<string, unknown> | null>,
   ]);
+  // modo de margem da conta unificada: ISOLATED_MARGIN = isolada; REGULAR/PORTFOLIO = cruzada (posição antiga com tradeMode 1 também é isolada)
+  const acctMode = info?.marginMode === "ISOLATED_MARGIN" ? "isolated" : info?.marginMode ? "cross" : null;
   const acct = wallet ? list(wallet)[0] : undefined;
   const balances: Balance[] = acct && Array.isArray(acct.coin) ? (acct.coin as Record<string, unknown>[]).map((x) => ({ asset: String(x.coin), total: num(x.walletBalance) ?? 0, free: num(x.availableToWithdraw) ?? num(x.walletBalance) ?? 0, usdValue: num(x.usdValue), account: "Unificada" }))
     .filter((b) => b.total !== 0).sort((a, b) => (b.usdValue ?? 0) - (a.usdValue ?? 0)) : [];
   const pos: Position[] = positions.filter((p) => (num(p.size) ?? 0) > 0).map((p) => {
     const entry = num(p.avgPrice) ?? 0, mark = num(p.markPrice), size = num(p.size) ?? 0, pnl = num(p.unrealisedPnl), lev = num(p.leverage);
-    const margin = entry && size && lev ? (entry * size) / lev : null;
-    return { symbol: String(p.symbol), side: p.side === "Sell" ? "short" : "long", size, entry, mark, pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liqPrice) || null, tp: num(p.takeProfit) || null, sl: num(p.stopLoss) || null, trail: num(p.trailingStop) || null, value: num(p.positionValue), market: "Futuros USDT" };
+    const margin = num(p.positionIM) || (entry && size && lev ? (entry * size) / lev : null);
+    const marginMode = Number(p.tradeMode) === 1 ? "isolated" as const : acctMode;
+    return { marginMode, margin, symbol: String(p.symbol), side: p.side === "Sell" ? "short" : "long", size, entry, mark, pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liqPrice) || null, tp: num(p.takeProfit) || null, sl: num(p.stopLoss) || null, trail: num(p.trailingStop) || null, value: num(p.positionValue), market: "Futuros USDT" };
   });
   const ord: OpenOrder[] = orders.map((o) => ({ id: String(o.orderId), symbol: String(o.symbol), side: o.side === "Sell" ? "sell" : "buy", type: String(o.orderType ?? ""), price: num(o.price) || num(o.triggerPrice), qty: num(o.qty) ?? 0, filled: num(o.cumExecQty) ?? 0, reduceOnly: o.reduceOnly === true, createdAt: iso(o.createdTime), market: "Futuros USDT" }));
   const tr = (rows: Record<string, unknown>[], market: string): Trade[] => rows.map((t) => ({ id: String(t.execId), symbol: String(t.symbol), side: t.side === "Sell" ? "sell" : "buy", price: num(t.execPrice) ?? 0, qty: num(t.execQty) ?? 0, fee: num(t.execFee), feeAsset: typeof t.feeCurrency === "string" ? t.feeCurrency : null, time: iso(t.execTime), market }));
@@ -89,10 +93,14 @@ export async function bybitQuery(c: Creds, symbol: string, clientId: string): Pr
 export async function bybitPlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const lev = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol: o.symbol, buyLeverage: String(o.leverage), sellLeverage: String(o.leverage) });
   if (lev.retCode !== 0 && lev.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${lev.retMsg ?? lev.retCode}`);   // 110043 = já está nessa alavancagem
-  const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "long" ? "Buy" : "Sell", orderType: o.type === "market" ? "Market" : "Limit", qty: fmt.qty,
-    timeInForce: o.type === "market" ? "IOC" : "GTC", positionIdx: 0, orderLinkId: o.clientId, tpslMode: "Full" };
+  const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "long" ? "Buy" : "Sell", orderType: o.type === "limit" ? "Limit" : "Market", qty: fmt.qty,
+    timeInForce: o.type === "limit" ? "GTC" : "IOC", positionIdx: 0, orderLinkId: o.clientId, tpslMode: "Full" };
+  if (o.type === "conditional" && fmt.price) {   // gatilho: sobe acima (1) ou cai abaixo (2) do preço atual
+    const mk = await bybitMark(c, o.symbol); body.triggerPrice = fmt.price; body.triggerBy = "MarkPrice"; body.triggerDirection = mk != null && +fmt.price > mk ? 1 : 2; delete body.tpslMode;
+    if (o.reduceOnly) { body.reduceOnly = true; body.closeOnTrigger = true; }
+  }
   if (fmt.sl) { body.stopLoss = fmt.sl; body.slTriggerBy = "MarkPrice"; body.slOrderType = "Market"; }
-  if (fmt.price) body.price = fmt.price; if (fmt.tp) { body.takeProfit = fmt.tp; body.tpTriggerBy = "MarkPrice"; body.tpOrderType = "Market"; }
+  if (fmt.price && o.type === "limit") body.price = fmt.price; if (fmt.tp) { body.takeProfit = fmt.tp; body.tpTriggerBy = "MarkPrice"; body.tpOrderType = "Market"; }
   const r = await raw(c, "POST", "/v5/order/create", {}, body);
   if (r.retCode !== 0) throw new ExchangeReject(r.retCode === 10001 && /position idx/i.test(r.retMsg ?? "") ? "conta em modo hedge — mude para modo de posição única" : `${r.retMsg ?? "recusada"} (${r.retCode})`);
   const q = await bybitQuery(c, o.symbol, o.clientId).catch(() => null);
@@ -160,4 +168,15 @@ export async function bybitCloseLimit(c: Creds, symbol: string, posSide: "long" 
   const r = await raw(c, "POST", "/v5/order/create", {}, { category: "linear", symbol, side: posSide === "long" ? "Sell" : "Buy", orderType: "Limit", qty, price, reduceOnly: true, positionIdx: 0, timeInForce: "GTC", orderLinkId: clientId });
   if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "recusada"} (${r.retCode})`);
   return (await bybitQuery(c, symbol, clientId).catch(() => null)) ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: null };
+}
+
+/* ---------- Alavancagem e margem de posição aberta ---------- */
+export async function bybitLeverage(c: Creds, symbol: string, lev: number): Promise<void> {
+  const r = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol, buyLeverage: String(lev), sellLeverage: String(lev) });
+  if (r.retCode !== 0 && r.retCode !== 110043) throw new ExchangeReject(`${r.retMsg ?? "alavancagem recusada"} (${r.retCode})`);
+}
+/** Margem isolada: valor positivo adiciona, negativo retira. */
+export async function bybitMargin(c: Creds, symbol: string, amount: string): Promise<void> {
+  const r = await raw(c, "POST", "/v5/position/add-margin", {}, { category: "linear", symbol, margin: amount, positionIdx: 0 });
+  if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "margem recusada"} (${r.retCode})`);
 }

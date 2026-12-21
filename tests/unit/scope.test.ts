@@ -14,7 +14,7 @@ describe("escopo: VIP e Aprender somente 'Em breve'", () => {
     for (const p of ["app/(app)/vip/checkout", "app/(app)/vip/planos", "app/(app)/aprender/cursos", "app/vip", "app/aprender", "app/api/checkout", "app/api/subscriptions", "app/api/signals", "services/billing", "services/signals", "services/telegram"])
       expect(existsSync(path.join(root, p)), p).toBe(false);
   });
-  it("/aprender agora é a TRADEON Academy (conteúdo vem do banco, sem ComingSoon)", () => {
-    const src = readFileSync(path.join(root, "app/(app)/aprender/page.tsx"), "utf8"); expect(src).not.toContain("ComingSoon"); expect(src).toContain("services/academy");
+  it("/aprender é o guia do app (sem ComingSoon)", () => {
+    const src = readFileSync(path.join(root, "app/(app)/aprender/page.tsx"), "utf8"); expect(src).not.toContain("ComingSoon"); expect(src).toContain("lib/guide/content");
   });
 });
