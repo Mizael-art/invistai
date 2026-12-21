@@ -1,0 +1,103 @@
+/** Conta DEMO: simulador de futuros perpétuos USDT (margem cruzada, modo de posição única), com preços reais da Bybit.
+ *  Funções puras sobre um estado JSON — as mesmas regras de uma corretora: taxas (taker 0,055% / maker 0,02%), slippage a mercado,
+ *  ordens limite que executam quando o preço cruza, stop e alvo da posição, liquidação, margem disponível. */
+export interface DPos { symbol: string; side: "long" | "short"; size: number; avg: number; lev: number; sl: number | null; tp: number | null; opened: string }
+export interface DOrd { id: string; clientId: string; symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: number; price: number | null; reduceOnly: boolean;
+  status: "new" | "filled" | "cancelled" | "rejected"; filled: number; avg: number | null; created: string; updated: string; sl?: number | null; tp?: number | null; lev: number; error?: string | null }
+export interface DFill { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: string }
+export interface DClosed { symbol: string; side: "long" | "short"; qty: number; entry: number; exit: number; pnl: number; time: string; reason: string }
+export interface DState { v: 1; start: number; balance: number; positions: DPos[]; orders: DOrd[]; fills: DFill[]; closed: DClosed[]; lev: Record<string, number>; seq: number; created: string }
+export interface DEvent { kind: "filled" | "tp" | "sl" | "liq" | "closed"; symbol: string; side: "long" | "short" | "buy" | "sell"; qty: number; price: number; pnl?: number; orderId?: string }
+export type Marks = Record<string, number>;
+
+export const FEE = { taker: 0.00055, maker: 0.0002 }, SLIP = 0.0002, MMR = 0.005;
+const KEEP = { orders: 150, fills: 300, closed: 300 };
+export const newState = (balance: number, now = new Date().toISOString()): DState => ({ v: 1, start: balance, balance, positions: [], orders: [], fills: [], closed: [], lev: {}, seq: 0, created: now });
+const id = (st: DState) => `D${Date.now().toString(36)}${(++st.seq).toString(36)}`.toUpperCase();
+const pos = (st: DState, s: string) => st.positions.find((p) => p.symbol === s) ?? null;
+export const upnl = (p: DPos, m: number) => p.size * (m - p.avg) * (p.side === "long" ? 1 : -1);
+export const liqPrice = (p: DPos) => p.side === "long" ? p.avg * (1 - 1 / p.lev + MMR) : p.avg * (1 + 1 / p.lev - MMR);
+
+export function metrics(st: DState, marks: Marks) {
+  const u = st.positions.reduce((s, p) => s + (marks[p.symbol] ? upnl(p, marks[p.symbol]) : 0), 0);
+  const used = st.positions.reduce((s, p) => s + (p.size * p.avg) / p.lev, 0);
+  const inOrders = st.orders.filter((o) => o.status === "new" && !o.reduceOnly).reduce((s, o) => s + (o.qty * (o.price ?? marks[o.symbol] ?? 0)) / o.lev, 0);
+  const equity = st.balance + u;
+  return { equity, upnl: u, used, inOrders, available: Math.max(0, equity - used - inOrders) };
+}
+
+/** Aplica uma execução à posição (aumenta, reduz, fecha ou inverte) e cobra a taxa. Devolve o P&L realizado. */
+function apply(st: DState, symbol: string, side: "buy" | "sell", qty: number, price: number, fee: number, lev: number, now: string, reason: string): number {
+  st.balance -= qty * price * fee; st.fills.unshift({ id: id(st), symbol, side, price, qty, fee: qty * price * fee, time: now });
+  const dir = side === "buy" ? "long" : "short"; const p = pos(st, symbol);
+  if (!p) { st.positions.push({ symbol, side: dir, size: qty, avg: price, lev, sl: null, tp: null, opened: now }); return 0; }
+  if (p.side === dir) { p.avg = (p.avg * p.size + price * qty) / (p.size + qty); p.size += qty; return 0; }
+  const close = Math.min(p.size, qty); const pnl = close * (price - p.avg) * (p.side === "long" ? 1 : -1);
+  st.balance += pnl; st.closed.unshift({ symbol, side: p.side, qty: close, entry: p.avg, exit: price, pnl: pnl - close * price * fee, time: now, reason });
+  p.size -= close; const rest = qty - close;
+  if (p.size <= 1e-12) { st.positions = st.positions.filter((x) => x !== p); if (rest > 1e-12) st.positions.push({ symbol, side: dir, size: rest, avg: price, lev, sl: null, tp: null, opened: now }); }
+  return pnl;
+}
+const trim = (st: DState) => { st.orders = st.orders.filter((o, i) => o.status === "new" || i < KEEP.orders); st.fills.length = Math.min(st.fills.length, KEEP.fills); st.closed.length = Math.min(st.closed.length, KEEP.closed); };
+
+export interface PlaceIn { clientId: string; symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: number; price?: number | null; reduceOnly?: boolean; sl?: number | null; tp?: number | null; lev?: number }
+/** Coloca uma ordem. Mercado executa na hora (com slippage); limite que já cruza executa como taker; senão fica no livro. */
+export function place(st: DState, o: PlaceIn, marks: Marks, now = new Date().toISOString()): { order: DOrd; events: DEvent[] } {
+  const dup = st.orders.find((x) => x.clientId === o.clientId); if (dup) throw new Error("duplicate clientId");
+  const m = marks[o.symbol]; const lev = o.lev ?? st.lev[o.symbol] ?? 10; st.lev[o.symbol] = lev;
+  const ord: DOrd = { id: id(st), clientId: o.clientId, symbol: o.symbol, side: o.side, type: o.type, qty: o.qty, price: o.type === "limit" ? o.price ?? null : null, reduceOnly: !!o.reduceOnly,
+    status: "new", filled: 0, avg: null, created: now, updated: now, sl: o.sl ?? null, tp: o.tp ?? null, lev };
+  const reject = (e: string) => { ord.status = "rejected"; ord.error = e; st.orders.unshift(ord); trim(st); return { order: ord, events: [] }; };
+  if (!m) return reject("Sem preço agora.");
+  const p = pos(st, o.symbol);
+  if (ord.reduceOnly) { if (!p || (p.side === "long") === (o.side === "buy")) return reject("Sem posição para reduzir."); ord.qty = Math.min(ord.qty, p.size); }
+  else {
+    const ref = ord.price ?? m; const opening = !p || (p.side === "long") === (o.side === "buy") ? ord.qty : Math.max(0, ord.qty - p.size);
+    const need = (opening * ref) / lev + ord.qty * ref * FEE.taker;
+    if (opening > 0 && need > metrics(st, marks).available + 1e-9) return reject("Margem insuficiente na conta demo.");
+  }
+  st.orders.unshift(ord);
+  const cross = o.type === "market" || (o.side === "buy" ? (ord.price ?? 0) >= m : (ord.price ?? Infinity) <= m);
+  const events: DEvent[] = [];
+  if (cross) events.push(...fill(st, ord, o.type === "market" ? m * (o.side === "buy" ? 1 + SLIP : 1 - SLIP) : m, FEE.taker, now));
+  trim(st); return { order: ord, events };
+}
+function fill(st: DState, o: DOrd, px: number, fee: number, now: string): DEvent[] {
+  const before = pos(st, o.symbol); const reduces = !!before && (before.side === "long") !== (o.side === "buy");
+  const pnl = apply(st, o.symbol, o.side, o.qty, px, fee, o.lev, now, o.reduceOnly ? "ordem de redução" : "ordem");
+  o.status = "filled"; o.filled = o.qty; o.avg = px; o.updated = now;
+  const p = pos(st, o.symbol); if (p && (o.sl !== undefined || o.tp !== undefined) && !o.reduceOnly) { if (o.sl) p.sl = o.sl; if (o.tp) p.tp = o.tp; }
+  if (!p) st.orders.forEach((x) => { if (x.status === "new" && x.symbol === o.symbol && x.reduceOnly) { x.status = "cancelled"; x.updated = now; } });   // reduce-only sem posição é cancelada
+  return [{ kind: reduces && !p ? "closed" : "filled", symbol: o.symbol, side: o.side, qty: o.qty, price: px, pnl: reduces ? pnl : undefined, orderId: o.clientId }];
+}
+/** Um passo do mercado: executa limites cruzadas, stop/alvo da posição e liquidação. */
+export function step(st: DState, marks: Marks, now = new Date().toISOString()): DEvent[] {
+  const ev: DEvent[] = [];
+  for (const o of st.orders.filter((x) => x.status === "new" && x.type === "limit")) {
+    const m = marks[o.symbol]; if (!m || o.price == null) continue;
+    if (o.side === "buy" ? m <= o.price : m >= o.price) {
+      if (o.reduceOnly) { const p = pos(st, o.symbol); if (!p) { o.status = "cancelled"; continue; } o.qty = Math.min(o.qty, p.size); }
+      ev.push(...fill(st, o, o.price, FEE.maker, now));
+    }
+  }
+  for (const p of [...st.positions]) {
+    const m = marks[p.symbol]; if (!m) continue; const L = p.side === "long";
+    const liq = liqPrice(p);
+    let px: number | null = null, kind: DEvent["kind"] | null = null;
+    if (L ? m <= liq : m >= liq) { px = liq; kind = "liq"; }
+    else if (p.sl != null && (L ? m <= p.sl : m >= p.sl)) { px = p.sl * (L ? 1 - SLIP : 1 + SLIP); kind = "sl"; }
+    else if (p.tp != null && (L ? m >= p.tp : m <= p.tp)) { px = p.tp; kind = "tp"; }
+    if (px == null || !kind) continue;
+    const size = p.size; const pnl = apply(st, p.symbol, L ? "sell" : "buy", size, px, FEE.taker, p.lev, now, kind === "liq" ? "liquidação" : kind === "sl" ? "stop" : "alvo");
+    st.orders.forEach((x) => { if (x.status === "new" && x.symbol === p.symbol && x.reduceOnly) { x.status = "cancelled"; x.updated = now; } });
+    ev.push({ kind, symbol: p.symbol, side: p.side, qty: size, price: px, pnl });
+  }
+  if (st.balance < 0) st.balance = 0;
+  trim(st); return ev;
+}
+export function cancel(st: DState, by: { clientId?: string; id?: string }, now = new Date().toISOString()): boolean {
+  const o = st.orders.find((x) => x.status === "new" && ((by.clientId && x.clientId === by.clientId) || (by.id && x.id === by.id))); if (!o) return false;
+  o.status = "cancelled"; o.updated = now; return true;
+}
+export function setStops(st: DState, symbol: string, sl: number | null | undefined, tp?: number | null) { const p = pos(st, symbol); if (!p) return false; if (sl !== undefined) p.sl = sl; if (tp !== undefined) p.tp = tp; return true; }
+export const position = pos;

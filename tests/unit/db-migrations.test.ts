@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "trade_bot_events", "trade_bots", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "broker_watch", "call_signals", "demo_accounts", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "price_alerts", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "trade_bot_events", "trade_bots", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -634,5 +634,32 @@ describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket priva
     await as(null, () => db.query("select public.tb_save($1, $2::jsonb)", [S, JSON.stringify([{ id, status: "running" }])]));   // "parar" prevalece sobre o ciclo
     expect((await db.query<{ status: string }>("select status from public.trade_bots where id = $1", [id])).rows[0].status).toBe("stopping");
     const mine = (await as(U, () => db.query<{ j: { bot: Record<string, unknown>; events: unknown[] }[] }>("select public.tb_mine() j"))).rows[0].j; expect(mine[0].bot).not.toHaveProperty("state"); expect(mine[0].events.length).toBeGreaterThan(1);
+  });
+  it("conta demo, alertas, notificações e vigia: só servidor com segredo; demo com controle de versão", async () => {
+    const S = "s".repeat(40), U = "d1d1d1d1-d1d1-4d1d-8d1d-d1d1d1d1d1d1";
+    await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
+    await db.query("insert into auth.users (id, email, encrypted_password) values ($1, 'demo@t.com', 'h') on conflict do nothing", [U]);
+    const st = JSON.stringify({ v: 1, start: 1000, balance: 1000, positions: [], orders: [], fills: [], closed: [], lev: {}, seq: 0, created: "" });
+    expect(await fails(as(U, () => db.query("select public.demo_enable($1, 'k', 's', $2::jsonb)", [S, JSON.stringify({ balance: 1 })])))).toBe(true);
+    const cid = (await as(U, () => db.query<{ id: string }>("select public.demo_enable($1, 'k', 's', $2::jsonb) id", [S, st]))).rows[0].id;
+    const c = (await db.query<{ exchange: string; trading_enabled: boolean }>("select exchange, trading_enabled from public.broker_connections where id = $1", [cid])).rows[0]; expect(c).toEqual({ exchange: "demo", trading_enabled: true });
+    const g = (await as(null, () => db.query<{ version: number }>("select * from public.demo_get($1, $2)", [S, U]))).rows[0]; expect(g.version).toBe(1);
+    const st2 = JSON.stringify({ ...JSON.parse(st), positions: [{ symbol: "BTCUSDT" }] });
+    expect((await as(null, () => db.query<{ ok: boolean }>("select public.demo_put($1, $2, 1, $3::jsonb) ok", [S, U, st2]))).rows[0].ok).toBe(true);
+    expect((await as(null, () => db.query<{ ok: boolean }>("select public.demo_put($1, $2, 1, $3::jsonb) ok", [S, U, st2]))).rows[0].ok).toBe(false);   // versão antiga
+    expect((await as(null, () => db.query<{ u: string }>("select public.demo_active($1) u", [S]))).rows.map((r) => r.u)).toContain(U);
+    expect(await fails(as(null, () => db.query("select * from public.demo_get($1, $2)", ["e".repeat(40), U])))).toBe(true);
+    expect(await fails(as(U, () => db.query("select * from public.demo_accounts")))).toBe(true);
+    // alertas: dono cria/lê; servidor dispara
+    const aid = (await as(U, () => db.query<{ id: string }>("select public.alert_create('BTCUSDT','below',60000,'teste',false) id"))).rows[0].id;
+    expect((await as(U, () => db.query("select id from public.price_alerts"))).rows).toHaveLength(1);
+    await as(null, () => db.query("select public.alerts_update($1, $2::jsonb)", [S, JSON.stringify([{ id: aid, last: 59000, fired: true }])]));
+    expect((await db.query<{ active: boolean }>("select active from public.price_alerts where id = $1", [aid])).rows[0].active).toBe(false);
+    // notificação do servidor
+    await as(null, () => db.query("select public.notify_user($1, $2, 'trade_tp', 'account', 'Alvo', 'ok', '/trade')", [S, U]));
+    expect((await as(U, () => db.query("select title from public.notifications where kind = 'trade_tp'"))).rows).toHaveLength(1);
+    expect(await fails(as(null, () => db.query("select public.notify_user($1, $2, 'x', 'account', 'a', 'b', null)", ["e".repeat(40), U])))).toBe(true);
+    // vigia ignora a demo
+    expect((await as(null, () => db.query<{ j: { id: string }[] }>("select public.watch_load($1) j", [S]))).rows[0].j.some((x) => x.id === cid)).toBe(false);
   });
 });

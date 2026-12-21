@@ -10,7 +10,8 @@ import { toItems } from "@/lib/favorites";
 import { findOpportunities, DEFAULT_REQ, type Mode } from "@/lib/trading/opportunities";
 import { getEntitlements } from "@/services/subscription";
 import { can } from "@/lib/plans";
-import { listConnections, loadSnapshot } from "@/services/broker";
+import { activeAccount, loadSnapshot } from "@/services/broker";
+import { isAdmin } from "@/services/calls";
 
 /** Ferramentas do backend expostas ao modelo. Toda informação de mercado vem daqui (dados reais, com fonte e horário);
  *  o modelo só interpreta. Cada execução devolve `result` (JSON compacto para o modelo) e `blocks` (cartões para a interface). */
@@ -155,8 +156,9 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
           blocks: [{ type: "setups", mode: r.request.mode, items, scanned: r.scanned, source: r.source, asOf: r.generatedAt }] };
       }
       case "get_broker_account": {
-        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "broker_api")) return { result: { error: "plan_required", message: "Conexão com corretora é do plano MAX." }, blocks: [] };
-        const conns = (await listConnections())?.filter((c) => c.status === "active") ?? []; if (!conns.length) return { result: { error: "no_connection", message: "Nenhuma corretora conectada. Conecte em /corretora." }, blocks: [] };
+        const ent = await getEntitlements(); if (!ent) return { result: { error: "plan_required", message: "Entre na sua conta." }, blocks: [] };
+        const acct = await activeAccount(ent.plan, await isAdmin()); if (!acct.realAllowed && acct.mode !== "demo") return { result: { error: "plan_required", message: "Conexão com corretora é do plano MAX (ou use a conta demo)." }, blocks: [] };
+        const conns = acct.conns.filter((c) => c.status === "active"); if (!conns.length) return { result: { error: "no_connection", message: "Nenhuma corretora conectada. Conecte em /corretora." }, blocks: [] };
         const r = await loadSnapshot(ctx.userId, conns[0].id); if (!r.ok) return { result: { error: r.code }, blocks: [] };
         const s = r.data; const pos = s.positions.map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, mark: p.mark, pnl: p.pnl, pnlPct: p.pnlPct, leverage: p.leverage, sl: p.sl, tp: p.tp }));
         return { result: { exchange: s.exchange, fetchedAt: s.fetchedAt, equityUsd: s.equityUsd, availableUsd: s.availableUsd, unrealizedPnlUsd: s.unrealizedPnlUsd, realizedPnl7dUsd: s.realizedPnl7dUsd, positions: pos, openOrders: s.openOrders.length, partialErrors: s.errors },

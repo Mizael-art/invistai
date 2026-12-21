@@ -5,8 +5,7 @@ import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { can } from "@/lib/plans";
-import { placeOrder } from "@/services/broker";
+import { placeOrder , brokerAllowed } from "@/services/broker";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -21,8 +20,8 @@ const Body = z.object({
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!can(ent.plan, "broker_api") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
   const id = (await params).id; if (!ID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  if (!(await brokerAllowed(ent.plan, isAdmin, id))) return NextResponse.json({ error: "plan_required" }, { status: 403 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (b.data.type === "limit" && !b.data.price) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (!rateLimit(`broker:order:${ent.user.id}`, Number(process.env.ORDER_RATE_PER_MIN) || 10, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });

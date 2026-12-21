@@ -1,13 +1,15 @@
 import { getSupabase } from "@/lib/supabase/server";
 import { bybitBot } from "@/lib/broker/bybit";
 import { binanceBot } from "@/lib/broker/binance";
+import { demoBot } from "@/lib/broker/demo";
 import type { BotEx } from "@/lib/broker/bots";
 import type { Creds, Exchange } from "@/lib/broker/types";
 import { creds, decrypt, loadSnapshot } from "@/services/broker";
+import { safeNotify } from "@/services/notify";
 import { tick, validateCombo, validateDca, validateGrid, gridLevels, dcaPlan, type BotRow, type BotType, type ComboParams, type DcaParams, type GridParams } from "@/lib/tradebots/engine";
 
 /** Robôs na conta real: criação validada na corretora, parada, vitrine pública e o ciclo do agendador. */
-export const botEx = (ex: Exchange, c: Creds): BotEx => (ex === "bybit" ? bybitBot(c) : binanceBot(c));
+export const botEx = (ex: Exchange, c: Creds): BotEx => (ex === "bybit" ? bybitBot(c) : ex === "demo" ? demoBot(c) : binanceBot(c));
 type R<T> = { ok: true; data: T } | { ok: false; code: string; detail?: string };
 export const TB_ERR: Record<string, string> = {
   not_found: "Conexão não encontrada.", invalid_key: "A conexão com a corretora está inválida. Reconecte a chave.", trading_disabled: "Ligue o envio de ordens desta conexão em Corretora antes de usar robôs.",
@@ -70,6 +72,11 @@ export async function runBotsTick(budgetMs = 45_000): Promise<{ ok: boolean; pro
     Object.assign(op, { status: out.status, state: { ...out.state, summary: summary(b, out.state) }, realized_delta: out.realizedDelta, unrealized: out.unrealized, error: out.error ?? null, events: [...events, ...out.events] });
     if (out.status === "stopping" && !op.stop_reason) op.stop_reason = out.events.find((e) => ["stop", "tp", "done"].includes(e.kind))?.message ?? null;
     await sb.rpc("tb_save", { secret, ops: [op] }); n++;
+    // avisos como na corretora: robô parou, bateu stop/alvo, terminou os ciclos ou deu erro
+    const demo = it.conn.exchange === "demo" ? " (demo)" : "";
+    for (const e of (op.events as { kind: string; message: string }[]).filter((x) => ["stop", "tp", "done", "stopped"].includes(x.kind)).slice(0, 3))
+      await safeNotify(b.user_id, { kind: `bot_${e.kind}`, category: "account", title: `Robô ${b.type === "grid" ? "Grid" : b.type === "dca" ? "DCA" : "Combo"}${demo} · ${b.symbol}`, message: e.message, target: "/robos" });
+    if (out.error && out.status === "error") await safeNotify(b.user_id, { kind: "bot_error", category: "account", title: `Robô com erro${demo} · ${b.symbol}`, message: out.error, target: "/robos" });
   }
   return { ok: true, processed: n };
 }

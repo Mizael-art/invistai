@@ -5,7 +5,7 @@ import type { Side, Strategy } from "./strategies";
 export const COSTS = { fee: 0.00055, slip: 0.0003, fundingPer8h: 0.0001 };
 export interface Trade { side: Side; entryT: number; exitT: number; entry: number; exit: number; qty: number; pnl: number; r: number; reason: "stop" | "target" | "exit" | "time" | "end"; bars: number }
 export interface Stats { trades: number; wins: number; winRate: number; pf: number; expR: number; retPct: number; maxDD: number; avgBars: number }
-export interface Opts { start?: number; end?: number; equity?: number; riskPct?: number; maxLev?: number }
+export interface Opts { start?: number; end?: number; equity?: number; riskPct?: number; maxLev?: number; marginPct?: number }
 
 /** Simulação vela a vela de UM ativo: sinal no fechamento → entrada na abertura seguinte; stop antes do alvo quando os dois cabem na mesma vela. */
 export function simulate(c: C[], strat: Strategy, p: Record<string, number>, o: Opts = {}): { trades: Trade[]; equity: number[] } {
@@ -34,7 +34,7 @@ export function simulate(c: C[], strat: Strategy, p: Record<string, number>, o: 
       if (s) {
         const L = s.side === "long"; const entry = c[i + 1].o * (L ? 1 + COSTS.slip : 1 - COSTS.slip); const dist = L ? entry - s.stop : s.stop - entry;
         if (dist > 0 && dist / entry > 0.001 && (s.target === null || (L ? s.target > entry : s.target < entry))) {
-          const risk = eq * riskPct; const qty = Math.min(risk / dist, (eq * maxLev) / entry);
+          const risk = eq * riskPct; const qty = Math.min(risk / dist, (eq * (o.marginPct ?? 1) * maxLev) / entry);
           pos = { side: s.side, entry, stop: s.stop, target: s.target, trail: s.trailAtr, qty, risk: qty * dist, i0: i + 1, maxBars: s.maxBars };
           // a vela de entrada também pode bater o stop/alvo: avalia já na i+1 (próxima iteração começa em i+1)
         }

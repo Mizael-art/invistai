@@ -93,8 +93,8 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
       <div className="row" style={{ gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
         <button type="button" className="btn s" onClick={onClose}>{sent && !("fail" in sent) ? "Fechar" : "Cancelar"}</button>
         <button type="button" className="btn s" disabled={!ok} onClick={copy} data-testid="tt-copy">{copied ? "Copiado ✓" : "Copiar ordem"}</button>
-        {canSend ? <button type="button" className="btn" disabled={!ok || busy || overCap || !!(sent && !("fail" in sent))} onClick={sendOrder} data-testid="tt-send">{busy ? "Enviando…" : sent && !("fail" in sent) ? "Enviada" : c!.env === "live" ? "Enviar ordem (conta real)" : "Enviar ordem (testnet)"}</button>
-          : <a className={`btn${ok ? "" : " dis"}`} aria-disabled={!ok} href={ok ? TRADE_URL[c?.exchange ?? "bybit"](op.symbol, op.market === "spot") : undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => !ok && e.preventDefault()} data-testid="tt-open">Abrir na {c?.exchange === "binance" ? "Binance" : "Bybit"} ↗</a>}
+        {canSend ? <button type="button" className="btn" disabled={!ok || busy || overCap || !!(sent && !("fail" in sent))} onClick={sendOrder} data-testid="tt-send">{busy ? "Enviando…" : sent && !("fail" in sent) ? "Enviada" : c!.exchange === "demo" ? "Enviar ordem (demo)" : c!.env === "live" ? "Enviar ordem (conta real)" : "Enviar ordem (testnet)"}</button>
+          : <a className={`btn${ok ? "" : " dis"}`} aria-disabled={!ok} href={ok ? TRADE_URL[c?.exchange === "binance" ? "binance" : "bybit"](op.symbol, op.market === "spot") : undefined} target="_blank" rel="noopener noreferrer" onClick={(e) => !ok && e.preventDefault()} data-testid="tt-open">Abrir na {c?.exchange === "binance" ? "Binance" : "Bybit"} ↗</a>}
       </div>
     </div>
   </div>);

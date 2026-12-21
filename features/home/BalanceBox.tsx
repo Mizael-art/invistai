@@ -2,12 +2,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { AccountSwitch, type AcctInfo } from "@/features/broker/AccountSwitch";
 
 const K = "iv:hide-values";
 /** Saldo do Início em forma de cartão (mesmo visual do cartão da corretora): patrimônio total, P&L em aberto e realizado 7d,
  *  final da chave e titular, com botão de ocultar valores (lembrado neste aparelho). Valores vêm da corretora; nada é inventado. */
-export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "bybit" | "binance"; env?: string; label?: string; keyHint?: string; holder?: string | null; tradingEnabled?: boolean;
-  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string }) {
+export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "bybit" | "binance" | "demo"; env?: string; label?: string; keyHint?: string; holder?: string | null; tradingEnabled?: boolean;
+  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string; acct?: AcctInfo | null }) {
   const [hide, setHide] = useState(false);
   useEffect(() => { try { setHide(localStorage.getItem(K) === "1"); } catch { /* */ } }, []);
   const toggle = () => setHide((h) => { try { localStorage.setItem(K, h ? "0" : "1"); } catch { /* */ } return !h; });
@@ -17,6 +18,7 @@ export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "b
   const eye = <button type="button" className="bal-eye" onClick={toggle} aria-pressed={hide} aria-label={hide ? "Mostrar valores" : "Ocultar valores"} data-testid="bal-eye"><Icon name={hide ? "eyeOff" : "eye"} size={18} /></button>;
   if (!p.connected) return (
     <section className="bal-wrap" aria-label="Seu saldo" data-testid="bal">
+      {p.acct && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
       <div className="bcard empty bal-card">
         <div className="bcard-top"><span className="bcard-ex">TRADEON</span><span className="bcard-env">BYBIT · BINANCE</span></div>
         <div className="bcard-mid"><span className="bcard-chip" aria-hidden="true"><i /><i /><i /></span></div>
@@ -25,12 +27,14 @@ export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "b
         <div className="bcard-num num">•••• •••• •••• ••••</div>
       </div>
       <div className="bal-act"><Link href="/trade" className="btn">Operar</Link><Link href="/corretora?c=new" className="btn s">Conectar corretora</Link></div>
+      {p.acct && !p.acct.demo.exists && <p className="src">Ou toque em <b>Conta real</b> acima e crie uma <b>conta demo</b> para operar com saldo fictício.</p>}
     </section>);
   return (
     <section className="bal-wrap" aria-label="Seu saldo" data-testid="bal">
+      {p.acct && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
       <div className={`bcard bal-card ${p.exId ?? "bybit"}${p.env === "testnet" ? " test" : ""}`}>
         <div className="bcard-top"><span className="bcard-ex">{p.exchange}{p.label ? <small> · {p.label}</small> : null}</span>
-          <span className="row" style={{ gap: 6 }}><span className={`bcard-env ${p.env === "testnet" ? "testnet" : "live"}`}>{p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>{eye}</span></div>
+          <span className="row" style={{ gap: 6 }}><span className={`bcard-env ${p.env === "testnet" ? "testnet" : "live"}`}>{p.exId === "demo" ? "DEMO" : p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>{eye}</span></div>
         <div className="bcard-mid"><span className="bcard-chip" aria-hidden="true"><i /><i /><i /></span>
           <svg className="bcard-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.5a13 13 0 0 1 0 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></div>
         <div className="bcard-bal"><span className="bcard-k">Patrimônio total</span><b className="num" data-testid="bal-equity">{m(p.equity)} <small>USDT</small></b>

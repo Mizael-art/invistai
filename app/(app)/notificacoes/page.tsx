@@ -10,6 +10,7 @@ import { isKnownKind, safeTarget } from "@/lib/notifications";
 import { clock, relTime } from "@/lib/format";
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { NotificationsList, type ViewNotification } from "@/features/notifications/NotificationsList";
+import { TradeAlerts } from "@/features/notifications/TradeAlerts";
 
 export const metadata: Metadata = { title: "Notificações — TRADEON" };
 const href = (p: Partial<NotificationsParams>) => { const u = new URLSearchParams(); if (p.cat && p.cat !== "all") u.set("cat", p.cat); if (p.state && p.state !== "all") u.set("state", p.state); if (p.page && p.page > 1) u.set("page", String(p.page)); const s = u.toString(); return s ? `/notificacoes?${s}` : "/notificacoes"; };
@@ -29,7 +30,8 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
         <Link key={c} href={href({ ...p, cat: c, page: 1 })} className={`pill ${p.cat === c ? "on" : ""}`} aria-current={p.cat === c ? "page" : undefined} style={{ textDecoration: "none", whiteSpace: "nowrap" }}>{tr(`nt.cat.${c}` as Key)}</Link>))}</nav>
       <div className="seg" role="group" aria-label={tr("nt.state.unread")} style={{ width: "auto" }}>{(["all", "unread"] as const).map((s) => (
         <Link key={s} href={href({ ...p, state: s, page: 1 })} className={p.state === s ? "on" : ""} aria-current={p.state === s ? "true" : undefined} style={{ textDecoration: "none", padding: "9px 14px" }}>{tr(`nt.state.${s}` as Key)}</Link>))}</div>
-    </div></>);
+    </div>
+    <TradeAlerts vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} /></>);
   if (!r.ok) return (<>{head}<div className="note" role="alert"><p>{tr("nt.loadFail")}</p><RefreshButton labels={{ idle: d["err.retry"], busy: d["home.refreshing"], fail: d["home.refreshFail"], wait: d["home.refreshWait"] }} /></div></>);
   const pages = Math.max(1, Math.ceil(r.total / NOTIF_PAGE_SIZE));
   const items: ViewNotification[] = r.rows.map((n) => ({

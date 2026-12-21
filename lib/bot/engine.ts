@@ -1,7 +1,7 @@
 import { resample, type C } from "./ind";
 import { strategyById, type Side } from "./strategies";
 import { COSTS } from "./backtest";
-import { ACCOUNTS, RISK, type AccountCfg } from "./config";
+import { ACCOUNTS, RISK, marginPctFor, type AccountCfg } from "./config";
 
 /** Um passo do bot SIMULADO (puro, testável): recebe o estado salvo e os dados de mercado; devolve as mudanças a gravar.
  *  Mesmas regras do backtest: sinal no fechamento da vela do tempo gráfico, entrada logo depois ao preço atual (+slippage),
@@ -70,11 +70,11 @@ export function step(now: number, db: Loaded, mk: Market, newId: () => string, c
         if (day && day.d === iso(now).slice(0, 10) && (day.eq - acc.equity) / day.eq * 100 >= RISK.dailyLossPct) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${sym} ignorado: perda do dia atingiu ${RISK.dailyLossPct}%.` }); continue; }
         const L = s.side === "long"; const entry = px * (L ? 1 + COSTS.slip : 1 - COSTS.slip); const dist = L ? entry - s.stop : s.stop - entry;
         if (!(dist > 0) || dist / entry < 0.001 || (s.target !== null && (L ? s.target <= entry : s.target >= entry))) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${sym} descartado: preço já passou do stop/alvo.` }); continue; }
-        const risk = acc.equity * RISK.riskPct; const qty = Math.min(risk / dist, (acc.equity * RISK.maxLev) / entry);
+        const risk = acc.equity * RISK.riskPct; const margin = acc.equity * marginPctFor(sc.id); const qty = Math.min(risk / dist, (margin * RISK.maxLev) / entry);
         const np: Pos = { id: newId(), account_id: a.id, strategy_id: sc.id, symbol: sym, side: s.side, entry, qty, stop: s.stop, target: s.target, trail_atr: s.trailAtr, risk_usd: qty * dist,
           opened_at: iso(now), signal_bar: iso(barT), max_until: iso(now + s.maxBars * tfMs), last_check: iso(now) };
         open.push(np); ops.open.push({ ...np, why: `${st.name} — sinal no fechamento da vela ${st.tf === "D" ? "diária" : st.tf === "240" ? "de 4h" : "de 1h"} de ${new Date(barT + tfMs).toISOString().slice(0, 16).replace("T", " ")} UTC` });
-        ops.events.push({ account_id: a.id, kind: "open", message: `${L ? "Long" : "Short"} ${sym} a ${fmt(entry)} · stop ${fmt(s.stop)}${s.target ? ` · alvo ${fmt(s.target)}` : " · stop móvel"} · risco ${(qty * dist).toFixed(2)} USDT (${st.name}).`, data: { id: np.id } });
+        ops.events.push({ account_id: a.id, kind: "open", message: `${L ? "Long" : "Short"} ${sym} a ${fmt(entry)} · stop ${fmt(s.stop)}${s.target ? ` · alvo ${fmt(s.target)}` : " · stop móvel"} · margem ${((qty * entry) / RISK.maxLev).toFixed(2)} USDT (${RISK.maxLev}x) · risco ${(qty * dist).toFixed(2)} USDT (${st.name}).`, data: { id: np.id } });
       }
     }
     // 3) patrimônio (realizado + não realizado), proteção por drawdown e perda diária

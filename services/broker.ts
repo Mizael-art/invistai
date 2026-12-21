@@ -3,6 +3,9 @@ import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } fro
 import { open } from "@/lib/broker/vault";
 import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broker/types";
 import { cancel as exCancel, cancelById, closePosition, preflight, query as exQuery, send } from "@/lib/broker/execute";
+import { cookies } from "next/headers";
+import "@/services/notify";   // liga os avisos da conta demo
+import { can, type PlanId } from "@/lib/plans";
 
 /** Leitura das conexões do usuário (metadados via RLS) e do estado da conta na corretora (credenciais só no servidor). */
 export interface Conn { id: string; exchange: Exchange; label: string; key_hint: string; permissions: Partial<Permissions>; can_trade: boolean; ip_restricted: boolean; bots_allowed: boolean; env: "live" | "testnet"; trading_enabled: boolean; max_order_risk_usd: number; max_orders_day: number; max_leverage: number; status: "active" | "invalid"; last_error: string | null; last_checked_at: string | null; created_at: string }
@@ -10,6 +13,27 @@ export const CONN_COLS = "id,exchange,label,key_hint,permissions,can_trade,ip_re
 export async function listConnections(): Promise<Conn[] | null> {
   const sb = await getSupabase(); if (!sb) return null;
   const { data, error } = await sb.from("broker_connections").select(CONN_COLS).order("created_at", { ascending: true }); return error ? null : (data as Conn[]);
+}
+export const EX_NAME: Record<Exchange, string> = { bybit: "Bybit", binance: "Binance", demo: "Conta demo" };
+/** Conta ativa (como trocar de conta na corretora): "real" usa as conexões Bybit/Binance (plano MAX); "demo" usa a conta demo (todos os planos).
+ *  Cookie iv_acct; sem escolha, quem não tem o plano com corretora e já tem demo cai na demo. */
+export type AcctMode = "real" | "demo";
+export async function activeAccount(plan: PlanId, admin: boolean): Promise<{ mode: AcctMode; conns: Conn[]; demo: Conn | null; real: Conn[]; realAllowed: boolean }> {
+  const all = (await listConnections()) ?? []; const demo = all.find((c) => c.exchange === "demo") ?? null; const real = all.filter((c) => c.exchange !== "demo");
+  const realAllowed = can(plan, "broker_api") || admin; const ck = (await cookies()).get("iv_acct")?.value;
+  const mode: AcctMode = ck === "demo" && demo ? "demo" : ck === "real" || !demo ? "real" : realAllowed ? "real" : "demo";
+  return { mode, conns: mode === "demo" ? (demo ? [demo] : []) : realAllowed ? real : [], demo, real, realAllowed };
+}
+/** Dados do seletor de conta (Conta real ↔ Conta demo). */
+export async function acctInfo(userId: string, a: Awaited<ReturnType<typeof activeAccount>>) {
+  const { demoEquity } = await import("@/lib/broker/demo"); const d = a.demo ? await demoEquity(userId) : null; const r = a.real[0];
+  return { mode: a.mode, realAllowed: a.realAllowed, realLabel: r ? `${EX_NAME[r.exchange]}${r.label ? ` · ${r.label}` : ""}` : null, demo: { exists: !!a.demo, equity: d?.equity ?? null, start: d?.start ?? null } };
+}
+/** Rotas de ordens: plano com corretora, admin, ou a própria conta demo. */
+export async function brokerAllowed(plan: PlanId, admin: () => Promise<boolean>, connId: string): Promise<boolean> {
+  if (can(plan, "broker_api")) return true;
+  const c = ((await listConnections()) ?? []).find((x) => x.id === connId); if (c?.exchange === "demo") return true;
+  return admin();
 }
 export const aad = (userId: string, ex: Exchange) => `${userId}:${ex}`;
 interface CredRow { exchange: Exchange; env: Env; key_enc: string; secret_enc: string; trading_enabled: boolean; max_order_risk_usd: number | string; max_orders_day: number; max_leverage: number; status: string; can_trade: boolean }

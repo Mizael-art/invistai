@@ -4,7 +4,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { dict } from "@/lib/i18n/dictionary";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { listConnections } from "@/services/broker";
+import { activeAccount } from "@/services/broker";
 import { toConnLite } from "@/features/trading/types";
 import { can } from "@/lib/plans";
 import { Paywall } from "@/features/calls/Paywall";
@@ -18,7 +18,7 @@ export default async function Oportunidades() {
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>;
   const admin = await isAdmin();
   if (!can(ent.plan, "calls") && !admin) return <Paywall l={l} feature="finder" />;
-  const conns = can(ent.plan, "broker_api") || admin ? (await listConnections()) ?? [] : [];
+  const conns = (await activeAccount(ent.plan, admin)).conns;
   return (<>
     <div className="page-h"><div><span className="kicker">TRADEON AI</span><h1>Oportunidades</h1>
       <p className="mt" style={{ margin: "4px 0 0" }}>Peça um trade em linguagem natural ou ajuste os parâmetros. A IA examina o mercado com dados reais, descarta o que não passa nos filtros e mostra até 3 setups com tamanho de posição pelo seu risco.</p></div></div>
