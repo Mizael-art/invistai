@@ -27,7 +27,9 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     const c = createChart(box.current, { autoSize: true, layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: css("--text-secondary", "#A6A098"), fontSize: 11, attributionLogo: false },
       grid: { vertLines: { color: css("--chart-grid", "rgba(244,241,234,.06)") }, horzLines: { color: css("--chart-grid", "rgba(244,241,234,.06)") } },
       crosshair: { mode: CrosshairMode.Normal }, rightPriceScale: { borderColor: css("--border", "#2A292C") }, timeScale: { borderColor: css("--border", "#2A292C"), timeVisible: true, secondsVisible: false, rightOffset: 6 },
-      localization: { locale: "pt-BR" } });
+      localization: { locale: "pt-BR" },
+      // no celular, arrastar para cima/baixo rola a página (não o gráfico); arrasto horizontal e pinça seguem no gráfico
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: false } } });
     cs.current = c.addSeries(CandlestickSeries, { upColor: "#20C997", downColor: "#FF6474", borderVisible: false, wickUpColor: "#20C997", wickDownColor: "#FF6474" });
     vs.current = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
     c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -96,7 +98,10 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
         </div>
       </div>
       {ohlc && <div className="tt-ohlc mono" aria-live="off">A <b>{f(ohlc.o)}</b> M <b>{f(ohlc.h)}</b> m <b>{f(ohlc.l)}</b> F <b className={ohlc.c >= ohlc.o ? "up" : "dn"}>{f(ohlc.c)}</b>
-        {showEma && <span className="tt-ema"><i style={{ background: "#F5A623" }} />7 <i style={{ background: "#60A5FA" }} />14 <i style={{ background: "#C084FC" }} />28</span>}</div>}
+</div>}
+      {showEma && ohlc && (() => { const d = data.current; const j = d.findIndex((x) => x.t === ohlc.t); const cl = d.slice(0, j + 1).map((x) => x.c);
+        const v = [7, 14, 28].map((n) => (cl.length >= n ? ema(cl, n).at(-1) ?? null : null));
+        return <div className="tt-ema mono" aria-label="Médias móveis exponenciais">{[["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([col, n], k) => <span key={n} style={{ color: col as string }}>EMA{n}: {v[k] == null ? "—" : f(v[k] as number)}</span>)}</div>; })()}
       <div ref={box} className="tt-cv" data-state={state} />
       {state === "loading" && <div className="tt-cover">Carregando velas da Bybit…</div>}
       {state === "error" && <div className="tt-cover" role="alert">Não foi possível carregar as velas deste contrato agora.</div>}
