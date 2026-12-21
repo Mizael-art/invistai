@@ -12,8 +12,8 @@ try:
         b = p.chromium.launch(); ctx = b.new_context(viewport={"width": 1440, "height": 900}); pg = ctx.new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto(B + "/aprender"); pg.wait_for_selector("main")
-        check("Aprender abre a Academy (ou aviso honesto sem banco)", pg.locator(".ac-hero").count() == 1 or pg.locator("main [role=alert]").count() == 1)
-        check("sem 'Em breve' na Academy", "Em breve" not in pg.inner_text("main"))
+        check("Aprender abre o guia do app", pg.locator("[data-testid=guide-list]").count() == 1)
+        check("sem 'Em breve' no Aprender", "Em breve" not in pg.inner_text("main"))
         pg.goto(B + "/aprender/ferramentas"); pg.wait_for_selector("[data-testid=risk-calc]")
         calc = pg.get_by_test_id("risk-calc"); inputs = calc.locator("input")
         vals = ["2000", "1", "50", "48", "56", "5", "0"]

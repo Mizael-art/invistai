@@ -1,0 +1,506 @@
+{
+ "login": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 10.51,
+    "y": 36.46,
+    "label": "Seu e-mail"
+   },
+   {
+    "n": 2,
+    "x": 10.51,
+    "y": 46.83,
+    "label": "Sua senha"
+   },
+   {
+    "n": 3,
+    "x": 10.51,
+    "y": 54.17,
+    "label": "Entrar"
+   },
+   {
+    "n": 4,
+    "x": 10.51,
+    "y": 68.63,
+    "label": "Criar conta grátis"
+   }
+  ]
+ },
+ "demo-criar": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.87,
+    "y": 59.24,
+    "label": "Conta real (sua corretora)"
+   },
+   {
+    "n": 2,
+    "x": 8.21,
+    "y": 81.28,
+    "label": "Saldo da demo que você quer"
+   },
+   {
+    "n": 3,
+    "x": 8.21,
+    "y": 86.49,
+    "label": "Atalhos de saldo"
+   },
+   {
+    "n": 4,
+    "x": 8.21,
+    "y": 91.94,
+    "label": "Criar e usar a demo"
+   }
+  ]
+ },
+ "inicio": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.62,
+    "y": 20.72,
+    "label": "Trocar de conta (real ↔ demo)"
+   },
+   {
+    "n": 2,
+    "x": 9.49,
+    "y": 40.95,
+    "label": "Seu patrimônio"
+   },
+   {
+    "n": 3,
+    "x": 84.87,
+    "y": 29.61,
+    "label": "Esconder valores"
+   },
+   {
+    "n": 4,
+    "x": 4.62,
+    "y": 71.05,
+    "label": "Atalhos"
+   },
+   {
+    "n": 5,
+    "x": 65.64,
+    "y": 2,
+    "label": "Avisos (sino)"
+   },
+   {
+    "n": 6,
+    "x": 40.72,
+    "y": 94.08,
+    "label": "Operar"
+   }
+  ]
+ },
+ "mercados": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 6.41,
+    "y": 11.52,
+    "label": "Listas: favoritos, em alta, maiores altas…"
+   },
+   {
+    "n": 2,
+    "x": 6.41,
+    "y": 20.19,
+    "label": "Toque para abrir o contrato no Operar"
+   }
+  ]
+ },
+ "operar-grafico": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.1,
+    "y": 13.8,
+    "label": "Escolher o contrato"
+   },
+   {
+    "n": 2,
+    "x": 39.6,
+    "y": 15.37,
+    "label": "Conta em uso"
+   },
+   {
+    "n": 3,
+    "x": 82.82,
+    "y": 14.9,
+    "label": "Ir para o formulário de ordem"
+   },
+   {
+    "n": 4,
+    "x": 60.19,
+    "y": 20.97,
+    "label": "IA TRADEON analisa este gráfico"
+   },
+   {
+    "n": 5,
+    "x": 3,
+    "y": 85.31,
+    "label": "Atalho Long / Short"
+   }
+  ]
+ },
+ "operar-ordem": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 31.68,
+    "y": 20.97,
+    "label": "Alavancagem"
+   },
+   {
+    "n": 2,
+    "x": 7.69,
+    "y": 30.75,
+    "label": "Mercado ou Limite"
+   },
+   {
+    "n": 3,
+    "x": 7.18,
+    "y": 38.21,
+    "label": "Quantidade"
+   },
+   {
+    "n": 4,
+    "x": 6.67,
+    "y": 44.14,
+    "label": "Quanto do saldo usar (%)"
+   },
+   {
+    "n": 5,
+    "x": 4.1,
+    "y": 71.06,
+    "label": "Alvo e stop (opcional)"
+   },
+   {
+    "n": 6,
+    "x": 4.1,
+    "y": 79.03,
+    "label": "Comprar (Long)"
+   },
+   {
+    "n": 7,
+    "x": 4.1,
+    "y": 86.14,
+    "label": "Vender (Short)"
+   },
+   {
+    "n": 8,
+    "x": 60.29,
+    "y": 33.16,
+    "label": "Livro de ofertas (preços de venda e compra)"
+   }
+  ]
+ },
+ "operar-posicao": {
+  "w": 390,
+  "h": 325.75,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.1,
+    "y": 9.21,
+    "label": "Contrato da posição"
+   },
+   {
+    "n": 2,
+    "x": 60.38,
+    "y": 15.66,
+    "label": "Lucro ou prejuízo agora"
+   },
+   {
+    "n": 3,
+    "x": 78.05,
+    "y": 57.39,
+    "label": "Preço de liquidação (evite chegar perto)"
+   },
+   {
+    "n": 4,
+    "x": 4.1,
+    "y": 67.31,
+    "label": "Alvo e stop da posição"
+   },
+   {
+    "n": 5,
+    "x": 4.1,
+    "y": 82.5,
+    "label": "Mudar alvo/stop"
+   },
+   {
+    "n": 6,
+    "x": 35.73,
+    "y": 82.5,
+    "label": "Stop que acompanha o lucro"
+   },
+   {
+    "n": 7,
+    "x": 67.35,
+    "y": 82.5,
+    "label": "Fechar a posição"
+   }
+  ]
+ },
+ "operar-tpsl": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.87,
+    "y": 41.85,
+    "label": "Alvo: fecha no lucro"
+   },
+   {
+    "n": 2,
+    "x": 4.87,
+    "y": 66.29,
+    "label": "Stop: limita o prejuízo"
+   },
+   {
+    "n": 3,
+    "x": 4.87,
+    "y": 59.73,
+    "label": "Quanto você ganharia no alvo"
+   },
+   {
+    "n": 4,
+    "x": 4.87,
+    "y": 93.25,
+    "label": "Confirmar"
+   }
+  ]
+ },
+ "ia-terminal": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 60.19,
+    "y": 20.97,
+    "label": "Aba IA TRADEON"
+   },
+   {
+    "n": 2,
+    "x": 67.16,
+    "y": 52.38,
+    "label": "Pedir a análise"
+   },
+   {
+    "n": 3,
+    "x": 4.62,
+    "y": 47.16,
+    "label": "Estilo: day trade ou swing"
+   }
+  ]
+ },
+ "robos-vitrine": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.62,
+    "y": 17.19,
+    "label": "Vitrine: robôs de outros usuários"
+   },
+   {
+    "n": 2,
+    "x": 47.18,
+    "y": 17.19,
+    "label": "Seus robôs"
+   },
+   {
+    "n": 3,
+    "x": 4.62,
+    "y": 22.88,
+    "label": "Criar um robô"
+   },
+   {
+    "n": 4,
+    "x": 4.62,
+    "y": 29.75,
+    "label": "Tipos: Grid, DCA e Combo"
+   }
+  ]
+ },
+ "robos-criar": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 4.87,
+    "y": 32.5,
+    "label": "Tipo de robô"
+   },
+   {
+    "n": 2,
+    "x": 4.87,
+    "y": 46.57,
+    "label": "Conta (demo ou real)"
+   },
+   {
+    "n": 3,
+    "x": 51.79,
+    "y": 46.57,
+    "label": "Contrato"
+   },
+   {
+    "n": 4,
+    "x": 4.87,
+    "y": 88.72,
+    "label": "Preencher faixa automática"
+   },
+   {
+    "n": 5,
+    "x": 4.87,
+    "y": 82.08,
+    "label": "Stop obrigatório do robô"
+   },
+   {
+    "n": 6,
+    "x": 51.79,
+    "y": 96.86,
+    "label": "Quanto investir"
+   },
+   {
+    "n": 7,
+    "x": 4.87,
+    "y": 98,
+    "label": "Digite ATIVAR para ligar"
+   }
+  ]
+ },
+ "alertas": {
+  "w": 390,
+  "h": 348,
+  "pins": [
+   {
+    "n": 1,
+    "x": 42.93,
+    "y": 8.91,
+    "label": "Receber avisos no celular"
+   },
+   {
+    "n": 2,
+    "x": 8.97,
+    "y": 42.96,
+    "label": "Contrato"
+   },
+   {
+    "n": 3,
+    "x": 78.72,
+    "y": 42.96,
+    "label": "Acima ou abaixo de"
+   },
+   {
+    "n": 4,
+    "x": 8.97,
+    "y": 58.48,
+    "label": "Preço"
+   },
+   {
+    "n": 5,
+    "x": 8.97,
+    "y": 81.9,
+    "label": "Criar alerta"
+   }
+  ]
+ },
+ "corretora-conectar": {
+  "w": 390,
+  "h": 991,
+  "pins": [
+   {
+    "n": 1,
+    "x": 10.0,
+    "y": 24.46,
+    "label": "Escolha a corretora"
+   },
+   {
+    "n": 2,
+    "x": 48.45,
+    "y": 29.0,
+    "label": "Ler e operar"
+   },
+   {
+    "n": 3,
+    "x": 8.97,
+    "y": 62.1,
+    "label": "Chave da API (API Key)"
+   },
+   {
+    "n": 4,
+    "x": 52.05,
+    "y": 62.1,
+    "label": "Segredo (API Secret)"
+   },
+   {
+    "n": 5,
+    "x": 8.97,
+    "y": 75.97,
+    "label": "Conectar"
+   }
+  ]
+ },
+ "seguranca-2fa": {
+  "w": 390,
+  "h": 1385.796875,
+  "pins": [
+   {
+    "n": 1,
+    "x": 17.18,
+    "y": 37.37,
+    "label": "Leia este QR no app autenticador"
+   },
+   {
+    "n": 2,
+    "x": 17.18,
+    "y": 51.22,
+    "label": "Ou digite esta chave"
+   },
+   {
+    "n": 3,
+    "x": 17.18,
+    "y": 60.6,
+    "label": "Código de 6 números do app"
+   },
+   {
+    "n": 4,
+    "x": 17.18,
+    "y": 64.93,
+    "label": "Ligar"
+   }
+  ]
+ },
+ "perfil-cores": {
+  "w": 390,
+  "h": 173.5,
+  "pins": [
+   {
+    "n": 1,
+    "x": 8.97,
+    "y": 17.9,
+    "label": "Cor do app"
+   }
+  ]
+ }
+}

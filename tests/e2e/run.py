@@ -39,7 +39,7 @@ try:
         pg.get_by_role("link", name="VIP").first.click(); pg.wait_for_url("**/vip"); pg.wait_for_function("document.querySelector('h1')?.innerText === 'VIP'", timeout=8000)
         check("A: VIP abre o hub (Calls VIP + módulos 'Em breve')", pg.get_by_test_id("vip-calls").is_visible() and pg.locator("aside a.nav.on").inner_text().strip() == "VIP")
         pg.get_by_role("link", name="Aprender").first.click(); pg.wait_for_url("**/aprender"); pg.wait_for_load_state("domcontentloaded")
-        check("A: Aprender abre a TRADEON Academy", "/aprender" in pg.url and "Em breve" not in pg.inner_text("main"))
+        pg.wait_for_selector("[data-testid=guide-list]", timeout=15000); check("A: Aprender abre o guia do app", "/aprender" in pg.url and pg.locator("[data-testid=guide-card]").count() == 10, pg.url)
         pg.goto("http://127.0.0.1:3101/"); pg.wait_for_selector("[data-testid=ml-row]")
         # tema e idioma
         pg.get_by_role("button", name="Alternar tema").click(); pg.wait_for_timeout(800)

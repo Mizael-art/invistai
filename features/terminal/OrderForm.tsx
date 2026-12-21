@@ -140,6 +140,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
                 <div><dt>{tpsl && num(sl) ? "Perda estimada no stop" : "Perda máxima (margem)"}</dt><dd className="mono">{f(k.loss)} USDT</dd></div></>}
             </dl>
             {err && <p className="note warn" role="alert">{err}</p>}
+            <p className="risk-line">Futuros com alavancagem têm alto risco; você pode perder a margem. <a href="/termos" target="_blank">Aviso de risco</a></p>
             <div className="row"><button type="button" className="btn s" onClick={() => { setConfirm(null); setErr(null); }} disabled={busy}>Cancelar</button>
               <button type="button" className={`btn ${confirm === "long" ? "tt-long" : "tt-short"}`} onClick={() => send(confirm)} aria-busy={busy} disabled={busy}>{busy ? "Enviando…" : `Enviar ${confirm === "long" ? "Long" : "Short"}`}</button></div>
           </div>
