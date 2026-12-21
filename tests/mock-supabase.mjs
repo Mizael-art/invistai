@@ -319,6 +319,31 @@ http.createServer(async (req, res) => {
     return send(403, { code: "42501" });
   }
   // ----- Envio de ordens (mesmas regras da migração 23, testada em Postgres real) -----
+  // robôs reais (espelho em memória das funções 26)
+  if (u.pathname.startsWith("/rest/v1/rpc/tb_")) {
+    const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);
+    const T = (globalThis.__tb ||= { bots: new Map(), events: [] }); const ev = (id, kind, message) => T.events.unshift({ bot_id: id, at: new Date().toISOString(), kind, message });
+    const err = (m, code = "22023") => send(400, { code, message: m });
+    if (fn === "tb_public") return send(200, [...T.bots.values()].filter((x) => x.public && (!b.p_type || x.type === b.p_type) && x.status !== "error").map((x) => ({ id: x.id, type: x.type, symbol: x.symbol, symbols: x.symbols, params: x.params, leverage: x.leverage, title: x.title, owner: x.owner_name, status: x.status, copies: x.copies, started_at: x.started_at, stopped_at: x.stopped_at, roi: Math.round(((x.realized + x.unrealized) / x.investment) * 10000) / 100, pnl: x.realized + x.unrealized, min_investment: x.investment })));
+    if (fn === "tb_load" || fn === "tb_save" || fn === "tb_create") { if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" }); }
+    if (fn === "tb_load") return send(200, [...T.bots.values()].filter((x) => ["starting", "running", "stopping"].includes(x.status)).map((x) => { const c = brokers.find((r) => r.id === x.connection_id); return { bot: x, conn: c ? { exchange: c.exchange, env: c.env || "live", key_enc: c.key_enc, secret_enc: c.secret_enc, trading_enabled: !!c.trading_enabled, status: c.status, max_leverage: c.max_leverage } : null }; }));
+    if (fn === "tb_save") { for (const x of b.ops ?? []) { const r = T.bots.get(x.id); if (!r) continue; r.status = r.status === "stopping" && ["running", "starting"].includes(x.status) ? r.status : x.status; if (x.state) r.state = x.state; r.realized += Number(x.realized_delta ?? 0); if (x.unrealized != null) r.unrealized = Number(x.unrealized); r.error = x.error ?? null; if (x.stop_reason) r.stop_reason = x.stop_reason; if (x.status === "stopped") r.stopped_at = new Date().toISOString(); r.last_tick_at = new Date().toISOString(); for (const e of x.events ?? []) ev(r.id, e.kind, e.message); } return send(200, null); }
+    if (!sub) return send(401, { code: "28000" });
+    if (fn === "tb_create") {
+      const p = b.p; const c = brokers.find((r) => r.id === p.connection_id && r.user_id === sub); if (!c) return err("not_found", "P0002");
+      if (c.status !== "active") return err("invalid_key"); if (!c.trading_enabled) return err("trading_disabled"); if (p.leverage > c.max_leverage) return err("leverage_too_high");
+      if (p.public && !["pro", "max"].includes(curPlan(sub)) && !admins.has(sub)) return err("publish_plan", "42501");
+      const mine = [...T.bots.values()].filter((x) => x.user_id === sub && ["starting", "running", "stopping"].includes(x.status)); if (mine.length >= 10) return err("too_many_bots");
+      if ([...T.bots.values()].some((x) => x.connection_id === c.id && ["starting", "running", "stopping", "error"].includes(x.status) && x.symbols.some((s) => p.symbols.includes(s)))) return err("symbol_busy");
+      const src = p.copied_from && T.bots.get(p.copied_from)?.public ? p.copied_from : null; const id = crypto.randomUUID();
+      T.bots.set(id, { id, user_id: sub, connection_id: c.id, type: p.type, symbol: p.symbol, symbols: p.symbols, params: p.params, investment: Number(p.investment), leverage: p.leverage, status: "starting", state: {}, realized: 0, unrealized: 0, error: null, stop_reason: null, public: !!p.public, title: p.title ?? null, owner_name: profiles.get(sub)?.name?.split(" ")[0] || "Trader", copied_from: src, copies: 0, created_at: new Date().toISOString(), started_at: new Date().toISOString(), stopped_at: null });
+      if (src) T.bots.get(src).copies++; ev(id, "created", src ? "Robô copiado de um robô público." : "Robô criado."); return send(200, id);
+    }
+    if (fn === "tb_stop") { let n = 0; for (const x of T.bots.values()) if (x.user_id === sub && ["starting", "running", "error"].includes(x.status) && (!b.p_id || x.id === b.p_id)) { x.status = "stopping"; x.stop_reason = "Parado pelo usuário."; n++; } return send(200, n); }
+    if (fn === "tb_publish") { if (b.p_public && !["pro", "max"].includes(curPlan(sub)) && !admins.has(sub)) return err("publish_plan", "42501"); const x = T.bots.get(b.p_id); if (x && x.user_id === sub) { x.public = !!b.p_public; if (b.p_title) x.title = b.p_title; } return send(200, null); }
+    if (fn === "tb_mine") return send(200, [...T.bots.values()].filter((x) => x.user_id === sub).reverse().map((x) => { const { state, user_id: _u, ...rest } = x; return { bot: { ...rest, summary: state?.summary ?? null }, events: T.events.filter((e) => e.bot_id === x.id).slice(0, 30) }; }));
+    return send(404, { message: "unknown" });
+  }
   // bot simulado (espelho em memória das funções 24)
   if (u.pathname === "/rest/v1/rpc/bot_load" || u.pathname === "/rest/v1/rpc/bot_apply") {
     const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });

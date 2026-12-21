@@ -123,3 +123,31 @@ export async function binanceCancelById(c: Creds, symbol: string, orderId: strin
   const r = await call(c, "DELETE", futBase(c), "/fapi/v1/order", { symbol, orderId });
   if (!r.ok && (r.j as BnErr | null)?.code !== -2011) throw reject(r);
 }
+
+/* ---------- Operações para robôs (grid, DCA, combo) ---------- */
+import type { BotEx, BotOpenOrder, BotPosition } from "./bots";
+export const binanceBot = (c: Creds): BotEx => ({
+  async setLeverage(symbol, lev) { const r = await call(c, "POST", futBase(c), "/fapi/v1/leverage", { symbol, leverage: String(lev) }); if (!r.ok) throw reject(r); },
+  async order(o) {
+    const p: Record<string, string> = { symbol: o.symbol, side: o.side === "buy" ? "BUY" : "SELL", type: o.type === "market" ? "MARKET" : "LIMIT", quantity: o.qty, newClientOrderId: o.clientId, newOrderRespType: "RESULT" };
+    if (o.type === "limit" && o.price) { p.price = o.price; p.timeInForce = "GTC"; } if (o.reduceOnly) p.reduceOnly = "true";
+    const r = await call(c, "POST", futBase(c), "/fapi/v1/order", p); if (!r.ok) throw reject(r); return String((r.j as Record<string, unknown>).orderId ?? "");
+  },
+  async cancel(symbol, clientId) { const r = await call(c, "DELETE", futBase(c), "/fapi/v1/order", { symbol, origClientOrderId: clientId }); if (!r.ok && (r.j as BnErr | null)?.code !== -2011) throw reject(r); },
+  async open(symbol) {
+    const j = (await get(c, futBase(c), "/fapi/v1/openOrders", { symbol })) as Record<string, unknown>[];
+    return (j ?? []).map((o): BotOpenOrder => ({ clientId: String(o.clientOrderId ?? ""), side: o.side === "BUY" ? "buy" : "sell", price: num(o.price), qty: num(o.origQty) ?? 0, filled: num(o.executedQty) ?? 0, reduceOnly: !!o.reduceOnly }));
+  },
+  async status(symbol, clientId) { const q = await binanceQuery(c, symbol, clientId); return q ? { status: q.status, filled: q.filledQty ?? 0, avg: q.avgPrice } : null; },
+  async position(symbol): Promise<BotPosition | null> {
+    const j = (await get(c, futBase(c), "/fapi/v2/positionRisk", { symbol })) as Record<string, unknown>[]; const p = (j ?? [])[0]; const amt = num(p?.positionAmt) ?? 0;
+    return p && amt !== 0 ? { side: amt > 0 ? "long" : "short", size: Math.abs(amt), avg: num(p.entryPrice) ?? 0, upnl: num(p.unRealizedProfit) ?? 0, liq: num(p.liquidationPrice) } : null;
+  },
+  async setStop(symbol, side, price, tag) {
+    const id = `${tag}sl`; await call(c, "DELETE", futBase(c), "/fapi/v1/algoOrder", { clientAlgoId: id }).catch(() => null);
+    if (!price) return;
+    const r = await call(c, "POST", futBase(c), "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol, side: side === "long" ? "SELL" : "BUY", type: "STOP_MARKET", triggerPrice: price, closePosition: "true", workingType: "MARK_PRICE", clientAlgoId: id });
+    if (!r.ok) throw reject(r);
+  },
+  mark: (symbol) => binanceMark(c, symbol), rules: (symbol) => binanceRules(c, symbol),
+});

@@ -1486,3 +1486,56 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .bp-why{margin:0;font-size:12px}
 .bp.closed{opacity:.95}
 .bp-track.s{background:linear-gradient(90deg,rgba(76,191,110,.55),rgba(160,160,160,.25) 50%,rgba(229,72,77,.55))}
+
+/* ---------- Robôs de trade (vitrine, meus robôs, folha de criação) ---------- */
+.tbz{display:grid;gap:14px}
+.tbz-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tbz-view{flex:1 1 260px;width:auto}
+.tbz-new{flex:0 0 auto}
+.tbz-types{display:flex;gap:18px;border-bottom:1px solid var(--bd);overflow-x:auto;scrollbar-width:none}
+.tbz-types button{background:none;border:0;color:var(--mt);padding:10px 0;font-weight:600;font-size:14.5px;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tbz-types button.on{color:var(--tx);border-bottom-color:var(--g)}
+.tbz-hint{margin:0;font-size:12.5px}
+.tbz-list,.tbz-mine{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.tbz-mine{grid-template-columns:1fr}
+.tbz-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:14px 14px 12px;display:grid;gap:8px}
+.tbz-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tbz-card header b{font-size:16px}
+.tbz-tag{font-size:11.5px;padding:3px 8px;border-radius:6px;background:var(--sf2);color:var(--mt);white-space:nowrap}
+.tbz-side{font-size:13px;font-weight:600}
+.tbz-kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tbz-kpi.three{grid-template-columns:repeat(3,1fr)}
+.tbz-kpi div{display:grid;gap:2px}.tbz-kpi span{font-size:12px}.tbz-kpi b{font-size:20px;letter-spacing:-.01em}
+.tbz-kpi.three b{font-size:16px}
+.tbz-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px}
+.tbz-copy{width:100%;min-height:38px;background:var(--g)}
+.tbz-st{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:var(--sf2)}
+.tbz-st.running,.tbz-st.starting{color:var(--g);background:color-mix(in srgb,var(--g) 14%,transparent)}
+.tbz-st.error{color:var(--rd);background:var(--rd-bg)}
+.tbz-st.stopping{color:#e8b339}
+.tbz-reason{margin:0;font-size:12.5px}
+.tbz-act{gap:8px;flex-wrap:wrap}.tbz-act .btn{min-height:36px;padding:0 14px}
+.tbz-log{margin:0;padding:10px 12px;list-style:none;background:var(--sf2);border-radius:10px;display:grid;gap:6px;font-size:12.5px;max-height:240px;overflow:auto}
+.tbz-kill{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid color-mix(in srgb,var(--rd) 35%,transparent);border-radius:12px;background:var(--rd-bg)}
+.tbz-kill .row{gap:8px}
+.tbs-bg{place-items:end center;padding:0}
+@media (min-width:760px){.tbs-bg{place-items:center;padding:16px}}
+.tbs{width:min(560px,100%);max-height:min(92vh,100%);overflow:auto;background:var(--sf);border:1px solid var(--bd2);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:10px;overscroll-behavior:contain}
+@media (min-width:760px){.tbs{border-radius:18px}}
+.tbs header{display:flex;justify-content:space-between;align-items:center}.tbs h2{margin:0;font-size:18px}
+.tbs-warn{margin:0;font-size:12.5px}
+.tbs-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.tbs-grid .field{margin-bottom:8px}
+.tbs .field span{font-size:12.5px;color:var(--mt)}
+.tbs input,.tbs select{width:100%;min-height:38px;border-radius:9px;border:1px solid var(--bd2);background:var(--sf2);color:var(--tx);padding:0 10px;font:inherit;font-variant-numeric:tabular-nums}
+.tbs-mark{margin:0;font-size:13px}
+.tbs-dir{width:100%}
+.tbs-sug{justify-self:start;min-height:34px;font-size:13px}
+.tbs-leg{display:grid;grid-template-columns:1.6fr 1fr .8fr auto auto;gap:6px;align-items:center}
+.tbs-inv{position:relative}.tbs-inv input{padding-right:52px}
+.tbs-max{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--g);font-weight:700;cursor:pointer}
+.tbs-box{display:grid;gap:6px;padding:10px 12px;background:var(--sf2);border-radius:10px;font-size:13px}
+.tbs-box span{display:flex;justify-content:space-between}
+.tbs-pub{display:flex;gap:8px;align-items:center;font-size:13.5px}.tbs-pub input{width:auto;min-height:0}
+.tbs-conf{margin-bottom:0}
+.tbs-go{width:100%;min-height:46px;font-size:15px}
