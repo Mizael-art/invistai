@@ -3,9 +3,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { listConnections } from "@/services/broker";
+import { acctInfo, activeAccount } from "@/services/broker";
 import { toConnLite } from "@/features/trading/types";
-import { can } from "@/lib/plans";
 import { Terminal } from "@/features/terminal/Terminal";
 
 export const metadata: Metadata = { title: "Operar futuros — TRADEON" };
@@ -15,6 +14,6 @@ export const dynamic = "force-dynamic";
 export default async function Trade() {
   const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Ftrade");
   const admin = await isAdmin();
-  const conns = can(ent.plan, "broker_api") || admin ? (await listConnections()) ?? [] : [];
-  return <Suspense><Terminal conns={conns.filter((c) => c.status === "active").map(toConnLite)} admin={admin} /></Suspense>;
+  const acct = await activeAccount(ent.plan, admin); const conns = acct.conns; const info = await acctInfo(ent.user.id, acct);
+  return <Suspense><Terminal conns={conns.filter((c) => c.status === "active").map(toConnLite)} admin={admin} acct={info} /></Suspense>;
 }

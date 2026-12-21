@@ -1,5 +1,5 @@
 /** Modelo normalizado de conta de corretora (independente do provedor). Valores em USD quando a corretora informa. */
-export type Exchange = "bybit" | "binance";
+export type Exchange = "bybit" | "binance" | "demo";
 export const EXCHANGES: { id: Exchange; name: string; docs: string }[] = [
   { id: "bybit", name: "Bybit", docs: "https://www.bybit.com/app/user/api-management" },
   { id: "binance", name: "Binance", docs: "https://www.binance.com/pt-BR/my/settings/api-management" },

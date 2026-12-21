@@ -39,6 +39,7 @@ function PosCard({ p, px, closed }: { p: Pos; px: number | null; closed?: boolea
       <dl className="bp-kv">
         <div><dt>Tamanho</dt><dd className="mono">{q.toLocaleString("pt-BR", { maximumFractionDigits: 6 })} {p.symbol.replace("USDT", "")}</dd></div>
         <div><dt>Valor</dt><dd className="mono">{f2(value)} USDT</dd></div>
+        <div><dt>Margem (5x)</dt><dd className="mono" data-testid="bot-margin">{f2(value / 5)} USDT</dd></div>
         <div><dt>Entrada</dt><dd className="mono">{fp(e)}</dd></div>
         <div><dt>{closed ? "Saída" : "Marcação"}</dt><dd className="mono">{mark != null ? fp(mark) : "—"}</dd></div>
         <div><dt>Stop{p.trail_atr ? " (móvel)" : ""}</dt><dd className="mono dn">{fp(st)} {!closed && <small>{dist(st)}</small>}</dd></div>

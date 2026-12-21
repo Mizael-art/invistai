@@ -1,6 +1,7 @@
 import { bybitCancel, bybitCancelById, bybitClose, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
 import { binanceCancel, binanceCancelById, binanceClose, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
 import { validateKey } from "./index";
+import { demoCancel, demoCancelById, demoClose, demoMark, demoPlace, demoQuery, demoRules } from "./demo";
 import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
 
 /** Execução de ordens (futuros perpétuos USDT, modo de posição única). Regras fixas, que nenhum pedido muda:
@@ -10,6 +11,7 @@ import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, 
 const A = {
   bybit: { close: bybitClose, cancelById: bybitCancelById, rules: bybitRules, mark: bybitMark, place: bybitPlace, query: bybitQuery, cancel: bybitCancel, fee: 0.00055 },
   binance: { close: binanceClose, cancelById: binanceCancelById, rules: binanceRules, mark: binanceMark, place: binancePlace, query: binanceQuery, cancel: binanceCancel, fee: 0.0005 },
+  demo: { close: demoClose, cancelById: demoCancelById, rules: demoRules, mark: demoMark, place: demoPlace, query: demoQuery, cancel: demoCancel, fee: 0.00055 },
 } as const;
 export const SLIP_PCT = 0.1;
 

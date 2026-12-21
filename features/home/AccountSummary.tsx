@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { listConnections, loadSnapshot } from "@/services/broker";
-import { can } from "@/lib/plans";
+import { activeAccount, loadSnapshot, EX_NAME } from "@/services/broker";
 import { clock, type Lang } from "@/lib/format";
 import { BrokerCard, BrokerCardEmpty } from "@/features/broker/BrokerCard";
 
@@ -13,14 +12,14 @@ const px = (n: number | null) => (n === null ? "—" : n.toLocaleString("pt-BR",
  *  posições e ordens pendentes — direto da corretora, com origem e horário. Sem conexão: convite para conectar. */
 export async function AccountSummary({ lang }: { lang: Lang }) {
   const ent = await getEntitlements().catch(() => null); if (!ent) return null;
-  if (!can(ent.plan, "broker_api") && !(await isAdmin())) return null;
-  const conns = ((await listConnections()) ?? []).filter((c) => c.status === "active");
+  const acct = await activeAccount(ent.plan, await isAdmin()); if (!acct.realAllowed && acct.mode !== "demo") return null;
+  const conns = acct.conns.filter((c) => c.status === "active");
   if (!conns.length) return (<section className="acct-wrap" data-testid="acct-connect" aria-label="Sua conta"><BrokerCardEmpty />
     <div className="card acct-side"><span className="kicker">Sua conta</span><h2 style={{ margin: 0 }}>Sua corretora como um cartão</h2>
       <p className="mt" style={{ margin: 0 }}>Conecte a Bybit ou a Binance e veja saldo, P&L, posições e ordens aqui no Início. A chave nunca tem permissão de saque.</p>
       <div><Link href="/corretora?c=new" className="btn">Conectar</Link></div></div></section>);
   const c = conns[0]; const r = await loadSnapshot(ent.user.id, c.id);
-  const name = c.exchange === "bybit" ? "Bybit" : "Binance";
+  const name = c.exchange === "demo" ? "Conta demo" : EX_NAME[c.exchange];
   const card = (s: { equityUsd: number | null; availableUsd: number | null; unrealizedPnlUsd: number | null } | null) => <BrokerCard exchange={c.exchange} label={c.label} keyHint={c.key_hint} env={c.env} holder={ent.user.name?.trim() || null}
     equity={s?.equityUsd ?? null} available={s?.availableUsd ?? null} upnl={s?.unrealizedPnlUsd ?? null} tradingEnabled={c.trading_enabled} ok={!!s} href={`/corretora?c=${c.id}`} />;
   if (!r.ok) return (<section className="acct-wrap" data-testid="acct-error">{card(null)}<div className="card acct-side"><div className="row sp"><b>{name}</b><span className="bd r">Sem leitura agora</span></div>

@@ -12,4 +12,8 @@ export const ACCOUNTS: AccountCfg[] = [
     strategies: [{ id: "day_donchian", params: { n: 96, k: 3, f: 200 } }, { id: "day_supertrend_mtf", params: { n: 10, m: 3 } }] },
 ];
 /** Regras de risco (iguais no backtest e no bot). */
-export const RISK = { riskPct: 0.01, maxLev: 5, maxOpen: 6, maxDrawdownPct: 15, dailyLossPct: 3 };
+/** Margem por trade = 5–10% do capital, conforme a força da estratégia; posição = margem × alavancagem (5x), nunca arriscando mais de 1% no stop. */
+export const RISK = { riskPct: 0.01, maxLev: 5, maxOpen: 6, maxDrawdownPct: 15, dailyLossPct: 3, marginPct: { min: 0.05, max: 0.1 } };
+/** Margem (fração do capital) por estratégia: a mais forte fora da amostra usa 10%, as validadas 7,5%, as não validadas 5%. */
+export const MARGIN_BY_STRATEGY: Record<string, number> = { swing_turtle_1d: 0.1, swing_donchian_4h: 0.075 };
+export const marginPctFor = (id: string) => Math.min(RISK.marginPct.max, Math.max(RISK.marginPct.min, MARGIN_BY_STRATEGY[id] ?? RISK.marginPct.min));

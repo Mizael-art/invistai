@@ -6,7 +6,7 @@ import type { ConnLite } from "@/features/trading/types";
 import type { Level } from "./Chart";
 import { errMsg, newId } from "./msg";
 
-const FEE = { bybit: { taker: 0.00055, maker: 0.0002 }, binance: { taker: 0.0005, maker: 0.0002 } };
+const FEE = { bybit: { taker: 0.00055, maker: 0.0002 }, binance: { taker: 0.0005, maker: 0.0002 }, demo: { taker: 0.00055, maker: 0.0002 } };
 const SLIP = 0.001; const MMR = 0.005;
 const floorStep = (v: number, s: number) => (s > 0 ? Math.floor(v / s + 1e-9) * s : v);
 const num = (s: string) => { const v = Number(s.replace(/\s/g, "").replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };

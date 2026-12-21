@@ -1,0 +1,99 @@
+import { getSupabase } from "@/lib/supabase/server";
+const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
+import { cancel as dCancel, metrics, newState, place, position, setStops, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
+import type { BotEx } from "./bots";
+import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
+
+/** Adaptador "corretora" da CONTA DEMO: mesmas funções da Bybit/Binance, mas executando no simulador com preços reais.
+ *  O estado fica no banco (uma linha por usuário), gravado com versão (sem perder atualizações simultâneas). Creds.apiKey = id do usuário. */
+const PERMS: Permissions = { read: true, spotTrade: false, futuresTrade: true, withdraw: false, ipRestricted: false, expiresAt: null };
+export async function demoMarks(symbols?: string[]): Promise<Marks> {
+  const t = await (await fut()).tickers("linear"); const m: Marks = {}; const want = symbols ? new Set(symbols) : null;
+  for (const x of t) { const v = x.mark ?? x.last; if (v && (!want || want.has(x.symbol))) m[x.symbol] = v; }
+  return m;
+}
+type Hook = (userId: string, events: DEvent[]) => Promise<void>;
+let onEvents: Hook | null = null;
+/** Notificações (alvo, stop, execução) são ligadas pelo serviço de notificações, sem dependência circular. */
+export const setDemoHook = (h: Hook) => { onEvents = h; };
+
+async function db() { const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) throw new BrokerError("unavailable"); return { sb, secret }; }
+export async function demoLoad(userId: string): Promise<{ st: DState; ver: number } | null> {
+  const { sb, secret } = await db(); const { data, error } = await sb.rpc("demo_get", { secret, p_user: userId }); if (error) throw new BrokerError("unavailable");
+  const r = (Array.isArray(data) ? data[0] : data) as { state: DState; version: number } | null; return r?.state ? { st: r.state, ver: r.version } : null;
+}
+/** Lê, avança o mercado (executa o que o preço cruzou), aplica a mudança e grava com controle de versão (até 4 tentativas). */
+export async function demoMutate<T>(userId: string, fn: ((st: DState, marks: Marks) => T) | null, extraSymbols: string[] = []): Promise<{ st: DState; out: T | null; marks: Marks }> {
+  const { sb, secret } = await db();
+  for (let i = 0; i < 4; i++) {
+    const cur = await demoLoad(userId); if (!cur) throw new BrokerError("unavailable");
+    const st = cur.st; const marks = await demoMarks();
+    void extraSymbols;
+    const ev = step(st, marks); const out = fn ? fn(st, marks) : null;
+    const { data, error } = await sb.rpc("demo_put", { secret, p_user: userId, p_version: cur.ver, p_state: st }); if (error) throw new BrokerError("unavailable");
+    if (data === true) { if (ev.length && onEvents) await onEvents(userId, ev).catch(() => null); return { st, out, marks }; }
+  }
+  throw new BrokerError("unavailable");
+}
+export const demoStateNew = newState;
+
+/* ---------------- funções iguais às das corretoras ---------------- */
+export async function demoPermissions(): Promise<Permissions> { return PERMS; }
+export async function demoRules(_c: Creds, symbol: string): Promise<SymbolRules | null> {
+  const i = (await (await fut()).instruments("linear")).find((x) => x.symbol === symbol && x.status === "Trading"); if (!i) return null;
+  return { qtyStep: i.qtyStep, minQty: i.minQty, minNotional: i.minNotional ?? 5, tickSize: i.tickSize, maxLeverage: i.maxLeverage };
+}
+export async function demoMark(_c: Creds, symbol: string): Promise<number | null> { return (await demoMarks([symbol]))[symbol] ?? null; }
+const res = (o: { status: string; id: string; avg: number | null; filled: number; error?: string | null } | null, protection: OrderResult["protection"] = null): OrderResult | null => o && ({
+  status: o.status === "new" ? (o.filled > 0 ? "partially_filled" : "accepted") : o.status === "filled" ? "filled" : o.status === "cancelled" ? "cancelled" : "rejected",
+  exchangeOrderId: o.id, avgPrice: o.avg, filledQty: o.filled, error: o.error ?? null, protection });
+export async function demoPlace(c: Creds, o: OrderReq): Promise<OrderResult> {
+  const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId: o.clientId, symbol: o.symbol, side: o.side === "long" ? "buy" : "sell", type: o.type, qty: o.qty, price: o.price, sl: o.stopLoss, tp: o.takeProfit, lev: o.leverage }, marks));
+  const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada");
+  if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
+  return res(ord, "attached")!;
+}
+export async function demoQuery(c: Creds, _s: string, clientId: string): Promise<OrderResult | null> {
+  const r = await demoLoad(c.apiKey); return res(r?.st.orders.find((x) => x.clientId === clientId) ?? null);
+}
+export async function demoCancel(c: Creds, _s: string, clientId: string): Promise<void> { await demoMutate(c.apiKey, (st) => dCancel(st, { clientId })); }
+export async function demoCancelById(c: Creds, _s: string, orderId: string): Promise<void> {
+  const r = await demoMutate(c.apiKey, (st) => dCancel(st, { id: orderId })); if (!r.out) throw new ExchangeReject("Ordem não está aberta.");
+}
+export async function demoClose(c: Creds, symbol: string, posSide: "long" | "short", qty: string, clientId: string): Promise<OrderResult> {
+  const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId, symbol, side: posSide === "long" ? "sell" : "buy", type: "market", qty: +qty, reduceOnly: true }, marks));
+  const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada");
+  if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
+  return res(ord)!;
+}
+export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
+  const { st, marks } = await demoMutate(c.apiKey, null); const m = metrics(st, marks); const now = new Date().toISOString();
+  const week = Date.now() - 7 * 864e5;
+  return { exchange: "demo", fetchedAt: now, permissions: PERMS, equityUsd: m.equity, availableUsd: m.available, unrealizedPnlUsd: m.upnl,
+    realizedPnl7dUsd: st.closed.filter((x) => Date.parse(x.time) >= week).reduce((s, x) => s + x.pnl, 0),
+    balances: [{ asset: "USDT", total: m.equity, free: m.available, usdValue: m.equity, account: "Demo" }],
+    positions: st.positions.map((p) => { const mk = marks[p.symbol] ?? null; const pnl = mk ? upnl(p, mk) : null; return { symbol: p.symbol, side: p.side, size: p.size, entry: p.avg, mark: mk, pnl,
+      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
+    openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.type === "limit" ? "Limit" : "Market", price: o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
+    trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
+    closedPnl: st.closed.filter((x) => Date.parse(x.time) >= week).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" })),
+    errors: [] };
+}
+/** Operações dos robôs na conta demo. */
+export const demoBot = (c: Creds): BotEx => ({
+  async setLeverage(symbol, lev) { await demoMutate(c.apiKey, (st) => { st.lev[symbol] = lev; }); },
+  async order(o) {
+    const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId: o.clientId, symbol: o.symbol, side: o.side, type: o.type, qty: +o.qty, price: o.price ? +o.price : null, reduceOnly: o.reduceOnly }, marks));
+    const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada"); return ord.id;
+  },
+  async cancel(_s, clientId) { await demoMutate(c.apiKey, (st) => dCancel(st, { clientId })); },
+  async open(symbol) { const r = await demoMutate(c.apiKey, null); return r.st.orders.filter((o) => o.status === "new" && o.symbol === symbol).map((o) => ({ clientId: o.clientId, side: o.side, price: o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly })); },
+  async status(_s, clientId) { const r = await demoLoad(c.apiKey); const o = r?.st.orders.find((x) => x.clientId === clientId); return o ? { status: o.status === "new" ? "accepted" : o.status, filled: o.filled, avg: o.avg } : null; },
+  async position(symbol) { const r = await demoMutate(c.apiKey, null); const p = position(r.st, symbol); const mk = r.marks[symbol]; return p ? { side: p.side, size: p.size, avg: p.avg, upnl: mk ? upnl(p, mk) : 0, liq: liqPrice(p) } : null; },
+  async setStop(symbol, _side, price) { await demoMutate(c.apiKey, (st) => setStops(st, symbol, price == null ? null : +price)); },
+  mark: (symbol) => demoMark(c, symbol), rules: (symbol) => demoRules(c, symbol),
+});
+/** Patrimônio da demo sem gravar (para o seletor de conta). */
+export async function demoEquity(userId: string): Promise<{ equity: number; start: number } | null> {
+  try { const r = await demoLoad(userId); if (!r) return null; const m = await demoMarks(); return { equity: metrics(r.st, m).equity, start: r.st.start }; } catch { return null; }
+}

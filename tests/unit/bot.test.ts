@@ -17,7 +17,9 @@ describe("bot simulado", () => {
   it("sinal no fechamento da vela diária abre posição com stop de 2 ATR e risco de 1%", () => {
     const ops = step(end + 60e3, empty, { h1: { X: h1 }, m5: {}, price: { X: price } }, id, CFG);
     expect(ops.open).toHaveLength(1); const p = ops.open[0] as { side: string; entry: number; stop: number; risk_usd: number; qty: number };
-    expect(p.side).toBe("long"); expect(p.entry).toBeCloseTo(price * 1.0003, 6); expect(p.stop).toBeLessThan(p.entry); expect(p.risk_usd).toBeCloseTo(10, 1);
+    expect(p.side).toBe("long"); expect(p.entry).toBeCloseTo(price * 1.0003, 6); expect(p.stop).toBeLessThan(p.entry); expect(p.risk_usd).toBeLessThanOrEqual(10.01);
+    // margem = 10% do capital (Tartaruga) com 5x → posição de no máximo 500 USDT, nunca o capital inteiro
+    expect((p.qty * p.entry) / 5).toBeLessThanOrEqual(100.01);
     expect(ops.accounts[0]).toMatchObject({ id: "t", equity: 1000 }); expect(ops.equity).toHaveLength(1);
   });
   it("a mesma vela não é avaliada duas vezes (sem posição duplicada)", () => {

@@ -186,10 +186,14 @@ http.createServer(async (req, res) => {
     const filt = (rows) => { let r = rows.filter((x) => x.user_id === sub); const c = eq("category"), i = eq("id"), uid = eq("user_id");
       if (uid) r = r.filter((x) => x.user_id === uid); if (c) r = r.filter((x) => x.category === c); if (i) r = r.filter((x) => x.id === i);
       if (u.searchParams.get("read_at") === "is.null") r = r.filter((x) => x.read_at === null);
+      const ca = u.searchParams.get("created_at"); if (ca && ca.startsWith("gt.")) r = r.filter((x) => x.created_at > ca.slice(3));
+      const cin = u.searchParams.get("category"); if (cin && cin.startsWith("in.(")) { const cs = cin.slice(4, -1).split(","); r = r.filter((x) => cs.includes(x.category)); }
+      if (u.searchParams.get("title") === "not.is.null") r = r.filter((x) => x.title !== null);
       const inIds = u.searchParams.get("id"); if (inIds && inIds.startsWith("in.(")) { const ids = inIds.slice(4, -1).split(",").map((v) => v.replace(/"/g, "")); r = r.filter((x) => ids.includes(x.id)); }
       return r; };
     if (req.method === "GET" || req.method === "HEAD") {
       let rows = filt(notifs); if ((u.searchParams.get("order") || "").startsWith("created_at.desc")) rows = [...rows].sort((a, b) => b.seq - a.seq);
+      if ((u.searchParams.get("order") || "").startsWith("created_at.asc")) rows = [...rows].sort((a, b) => a.seq - b.seq);
       const total = rows.length, off = +(u.searchParams.get("offset") || 0), lim = u.searchParams.has("limit") ? +u.searchParams.get("limit") : total;
       const page = rows.slice(off, off + lim).map(({ seq, user_id, ...r }) => r);
       const h = { "content-range": `${page.length ? off : "*"}${page.length ? "-" + (off + page.length - 1) : ""}/${total}` };
@@ -319,6 +323,38 @@ http.createServer(async (req, res) => {
     return send(403, { code: "42501" });
   }
   // ----- Envio de ordens (mesmas regras da migração 23, testada em Postgres real) -----
+  // conta demo, alertas de preço, notificações e vigia (espelho das funções 27)
+  if (u.pathname === "/rest/v1/price_alerts") {
+    const sub = subOf(req); if (!sub) return send(401, { code: "42501" }); const A = (globalThis.__alerts ||= []);
+    const idf = (u.searchParams.get("id") || "").replace(/^eq\./, ""); const mine = A.filter((a) => a.user_id === sub && (!idf || a.id === idf));
+    if (req.method === "GET") return send(200, mine.slice().reverse().map(({ user_id: _u, last_price: _l, ...r }) => r));
+    if (req.method === "DELETE") { for (const a of mine) A.splice(A.indexOf(a), 1); return send(204); }
+    return send(403, { code: "42501" });
+  }
+  const P27 = ["demo_enable", "demo_get", "demo_put", "demo_active", "alert_create", "alerts_active", "alerts_update", "notify_user", "push_list", "watch_load", "watch_save"];
+  if (u.pathname.startsWith("/rest/v1/rpc/") && P27.includes(u.pathname.slice("/rest/v1/rpc/".length))) {
+    const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);
+    const D = (globalThis.__demo ||= new Map()); const A = (globalThis.__alerts ||= []); const W = (globalThis.__watch ||= new Map());
+    if (fn === "alert_create") { if (!sub) return send(401, { code: "28000" }); if (A.filter((a) => a.user_id === sub && a.active).length >= 50) return send(400, { code: "22023", message: "too_many_alerts" });
+      const id = crypto.randomUUID(); A.push({ id, user_id: sub, symbol: b.p_symbol, op: b.p_op, price: b.p_price, note: b.p_note, repeat: !!b.p_repeat, active: true, created_at: new Date().toISOString(), triggered_at: null, last_price: null }); return send(200, id); }
+    if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
+    if (fn === "demo_enable") { if (!sub) return send(401, { code: "28000" }); let c = brokers.find((x) => x.user_id === sub && x.exchange === "demo");
+      if (!c) { c = { id: crypto.randomUUID(), user_id: sub, created_at: new Date().toISOString(), bots_allowed: false, exchange: "demo", env: "live", label: "Conta demo", key_hint: "DEMO", permissions: { read: true, futuresTrade: true, withdraw: false }, can_trade: true, ip_restricted: false, status: "active", last_error: null, last_checked_at: new Date().toISOString(), max_orders_day: 200, max_leverage: 50 }; brokers.push(c); }
+      Object.assign(c, { key_enc: b.p_key_enc, secret_enc: b.p_secret_enc, trading_enabled: true, max_order_risk_usd: Math.min(100000, b.p_state.balance) });
+      const prev = D.get(sub); D.set(sub, { state: b.p_state, version: (prev?.version ?? 0) + 1, active: false });
+      for (const x of (globalThis.__tb?.bots?.values() ?? [])) if (x.connection_id === c.id && x.status !== "stopped") x.status = "stopped";
+      return send(200, c.id); }
+    if (fn === "demo_get") { const r = D.get(b.p_user); return send(200, r ? [{ state: r.state, version: r.version }] : []); }
+    if (fn === "demo_put") { const r = D.get(b.p_user); if (!r || r.version !== b.p_version) return send(200, false); r.state = b.p_state; r.version++; r.active = (b.p_state.positions?.length ?? 0) > 0 || (b.p_state.orders ?? []).some((o) => o.status === "new"); return send(200, true); }
+    if (fn === "demo_active") return send(200, [...D.entries()].filter(([, r]) => r.active).map(([k]) => k));
+    if (fn === "alerts_active") return send(200, A.filter((a) => a.active).map(({ created_at: _c, triggered_at: _t, active: _a, ...r }) => r));
+    if (fn === "alerts_update") { for (const x of b.ops ?? []) { const a = A.find((y) => y.id === x.id); if (!a) continue; a.last_price = x.last; if (x.fired) { a.triggered_at = new Date().toISOString(); if (!a.repeat) a.active = false; } } return send(200, null); }
+    if (fn === "notify_user") { addNotif(b.p_user, { kind: b.p_kind, category: b.p_category, title: b.p_title, message: b.p_message, target: b.p_target }); (globalThis.__notes ||= []).push({ user: b.p_user, title: b.p_title, message: b.p_message }); return send(200, crypto.randomUUID()); }
+    if (fn === "push_list") return send(200, finder.push.filter((x) => x.user_id === b.p_user).map(({ endpoint, p256dh, auth }) => ({ endpoint, p256dh, auth })));
+    if (fn === "watch_load") return send(200, brokers.filter((c) => c.exchange !== "demo" && c.status === "active" && c.trading_enabled).map((c) => ({ id: c.id, user_id: c.user_id, exchange: c.exchange, env: c.env || "live", key_enc: c.key_enc, secret_enc: c.secret_enc, state: W.get(c.id) ?? {} })));
+    if (fn === "watch_save") { W.set(b.p_id, b.p_state); return send(200, null); }
+  }
+  if (u.pathname === "/__notes") return send(200, globalThis.__notes ?? []);
   // robôs reais (espelho em memória das funções 26)
   if (u.pathname.startsWith("/rest/v1/rpc/tb_")) {
     const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);

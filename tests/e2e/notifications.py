@@ -26,7 +26,7 @@ try:
         pg.goto(B + "/"); pg.wait_for_selector(".lrow", timeout=20000); check("visitante: sino sem contador", bell(pg) == "")
         uA = fresh(); login(pg, uA); page(pg)
         check("conta sem notificações: estado vazio objetivo (nenhuma notificação fictícia)", pg.locator("[data-testid=nt-empty]").is_visible() and "Nenhuma notificação." in pg.inner_text("main") and pg.locator(".nt-item").count() == 0 and bell(pg) == "")
-        check("aviso de que nada é enviado por e-mail/push", "Nenhuma notificação é enviada por e-mail ou push" in pg.inner_text("main"))
+        check("explica os avisos de trade e o celular", "ordens executadas, alvo, stop" in pg.inner_text("main"))
         # semeia eventos do sistema
         notify(uA, kind="welcome"); notify(uA, kind="email_confirmed"); notify(uA, kind="password_changed", category="account", target="/perfil")
         notify(uA, kind="custom_market", category="market", title="Aviso de mercado", message="Texto do sistema", target="/mercado")

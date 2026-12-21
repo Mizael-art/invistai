@@ -3,12 +3,12 @@ import Link from "next/link";
 /** Conta da corretora em forma de cartão: corretora, apelido, final da chave (como número de cartão), ambiente,
  *  saldo e P&L vindos da corretora. Sem valores inventados: o que não foi lido aparece como "—". */
 export interface BrokerCardProps {
-  exchange: "bybit" | "binance"; label: string; keyHint: string; env: "live" | "testnet"; holder: string | null;
+  exchange: "bybit" | "binance" | "demo"; label: string; keyHint: string; env: "live" | "testnet"; holder: string | null;
   equity: number | null; available: number | null; upnl: number | null; tradingEnabled: boolean; ok: boolean; updated?: string | null; href?: string;
 }
 const usd = (n: number | null) => (n === null ? "—" : n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 export function BrokerCard(p: BrokerCardProps) {
-  const name = p.exchange === "bybit" ? "Bybit" : "Binance";
+  const name = p.exchange === "bybit" ? "Bybit" : p.exchange === "demo" ? "TRADEON Demo" : "Binance";
   const last4 = p.keyHint.replace(/[^A-Za-z0-9]/g, "").slice(-4).toUpperCase() || "••••";
   const body = (<>
     <div className="bcard-top">

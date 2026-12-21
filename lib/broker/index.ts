@@ -1,11 +1,13 @@
 import { bybitPermissions, bybitSnapshot } from "./bybit";
 import { binancePermissions, binanceSnapshot } from "./binance";
+import { demoPermissions, demoSnapshot } from "./demo";
 import { BrokerError, type AccountSnapshot, type Creds, type Exchange, type Permissions } from "./types";
 
 /** Ponto único de acesso às corretoras. Para adicionar outra corretora: implementar permissions() e snapshot() e registrar aqui. */
 const ADAPTERS: Record<Exchange, { permissions: (c: Creds) => Promise<Permissions>; snapshot: (c: Creds, p: Permissions) => Promise<AccountSnapshot> }> = {
   bybit: { permissions: bybitPermissions, snapshot: bybitSnapshot },
   binance: { permissions: binancePermissions, snapshot: binanceSnapshot },
+  demo: { permissions: demoPermissions, snapshot: demoSnapshot },
 };
 /** Valida a chave: precisa ler a conta e NÃO pode ter permissão de saque (regra obrigatória da plataforma). */
 export async function validateKey(ex: Exchange, c: Creds): Promise<Permissions> {

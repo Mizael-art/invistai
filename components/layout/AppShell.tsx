@@ -1,5 +1,6 @@
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
+import { Toaster } from "@/features/notifications/Toaster";
 import { BottomNav } from "./BottomNav";
 import { getPrefs } from "@/lib/i18n/server";
 import { getSessionUser } from "@/services/session";
@@ -27,6 +28,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <main id="main">{children}</main>
       </div>
       <BottomNav labels={labels} />
+      {initials ? <Toaster /> : null}
       <NavTracker />
     </div>
   );

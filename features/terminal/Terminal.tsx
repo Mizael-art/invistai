@@ -8,6 +8,7 @@ import { Chart, type Level } from "./Chart";
 import { OrderBook, OrderBookSide } from "./OrderBook";
 import { OrderForm, type Prefill } from "./OrderForm";
 import { AiPanel } from "./AiPanel";
+import { AccountSwitch, type AcctInfo } from "@/features/broker/AccountSwitch";
 import { Icon } from "@/components/ui/Icon";
 import { AccountPanel } from "./AccountPanel";
 import { MarketPicker, readFavs } from "./MarketPicker";
@@ -18,7 +19,7 @@ function useCountdown(to: number | null) { const [now, setNow] = useState(() => 
   if (!to) return "—"; const s = Math.max(0, Math.floor((to - now) / 1000)); return [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((x) => String(x).padStart(2, "0")).join(":"); }
 
 /** Terminal de FUTUROS (perpétuos USDT da Bybit): cabeçalho do contrato, gráfico, livro, formulário e conta. Sem área spot. */
-export function Terminal({ conns, admin = false }: { conns: ConnLite[]; admin?: boolean }) {
+export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; admin?: boolean; acct?: AcctInfo }) {
   const router = useRouter(); const sp = useSearchParams();
   const [symbol, setSymbol] = useState(() => { const s = (sp.get("s") ?? "").toUpperCase(); return /^[A-Z0-9]{2,20}USDT$/.test(s) ? s : "BTCUSDT"; });
   const [interval, setIntervalKey] = useState<IntervalKey>(() => { const i = sp.get("tf") ?? ""; return isInterval(i) ? i : "15"; });
@@ -105,11 +106,13 @@ export function Terminal({ conns, admin = false }: { conns: ConnLite[]; admin?: 
       <div className="bx-sym">
         <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>
         <span className={`tt-feed ${feedTone}`} role="status" aria-live="polite"><i />{feedLabel}</span>
+        {acct && <AccountSwitch info={acct} compact />}
         <div className="bx-view" role="group" aria-label="Visão"><button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Gráfico" data-testid="view-chart"><Icon name="candles" size={20} /></button><button type="button" aria-pressed={view === "trade"} onClick={() => setView("trade")} aria-label="Operar" data-testid="view-trade"><Icon name="form" size={20} /></button></div>
       </div>
       <header className="tt-top">
         <button type="button" className="tt-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`}>
           <b>{inst?.base ?? symbol.replace(/USDT$/, "")}<span>USDT</span></b><span className="bd">Perpétuo</span><span aria-hidden>▾</span></button>
+        {acct && <AccountSwitch info={acct} compact />}
         <button type="button" className="tt-star" aria-pressed={favs.includes(symbol)} onClick={toggleFav} aria-label={favs.includes(symbol) ? "Remover dos favoritos" : "Favoritar"}>★</button>
         <div className="tt-last"><b className={`mono ${ch === null ? "" : ch >= 0 ? "up" : "dn"}`}>{fp(tk?.last)}</b><span className={`mono ${ch === null ? "" : ch >= 0 ? "up" : "dn"}`}>{ch === null ? "—" : `${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`}</span></div>
         <dl className="tt-stats">
