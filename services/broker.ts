@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/server";
 import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } from "@/lib/broker";
 import { open } from "@/lib/broker/vault";
 import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broker/types";
-import { cancel as exCancel, cancelById, closePosition, preflight, query as exQuery, send } from "@/lib/broker/execute";
+import { cancel as exCancel, cancelById, closePosition, closePositionLimit, preflight, query as exQuery, send, setPositionTpSl, setPositionTrailing } from "@/lib/broker/execute";
 import { cookies } from "next/headers";
 import "@/services/notify";   // liga os avisos da conta demo
 import { can, type PlanId } from "@/lib/plans";
@@ -129,13 +129,14 @@ export async function cancelOrder(userId: string, orderId: string): Promise<R<Or
 }
 
 /** Fecha posição (total/parcial) com reduceOnly. Revalida com a posição ATUAL da corretora: nunca vende mais do que existe. */
-export async function closeBrokerPosition(userId: string, connId: string, symbol: string, fraction: number, clientId: string): Promise<R<OrderView>> {
+export async function closeBrokerPosition(userId: string, connId: string, symbol: string, fraction: number, clientId: string, limitPrice: number | null = null): Promise<R<OrderView>> {
   const k = await creds(userId, connId); if (!k.ok) return k; const { row, c } = k.data;
   if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
   let snap; try { snap = await accountSnapshot(row.exchange, c); } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
   const pos = snap.positions.find((p) => p.symbol === symbol && p.market !== "Spot");
   if (!pos || !(pos.size > 0)) return { ok: false, code: "no_position" };
-  const res = await closePosition(row.exchange, c, symbol, pos.side, pos.size * fraction, pos.size, clientId);
+  const res = limitPrice ? await closePositionLimit(row.exchange, c, { symbol, side: pos.side, size: pos.size }, pos.size * fraction, limitPrice, clientId)
+    : await closePosition(row.exchange, c, symbol, pos.side, pos.size * fraction, pos.size, clientId);
   return { ok: true, data: { id: clientId, status: res.status, exchangeOrderId: res.exchangeOrderId, error: res.error, avgPrice: res.avgPrice, filledQty: res.filledQty, env: row.env } };
 }
 export async function cancelExchangeOrder(userId: string, connId: string, symbol: string, orderId: string): Promise<R<{ ok: true }>> {
@@ -143,4 +144,16 @@ export async function cancelExchangeOrder(userId: string, connId: string, symbol
   if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
   try { await cancelById(row.exchange, c, symbol, orderId); return { ok: true, data: { ok: true } }; }
   catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "cancel_rejected" }; }
+}
+
+/** TP/SL ou trailing stop da posição aberta (posição atual lida na corretora antes). */
+export async function protectPosition(userId: string, connId: string, symbol: string, a: { kind: "tpsl"; tp: number | null; sl: number | null } | { kind: "trailing"; dist: number | null; activation: number | null }): Promise<R<{ ok: true }>> {
+  const k = await creds(userId, connId); if (!k.ok) return k; const { row, c } = k.data;
+  if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
+  let snap; try { snap = await accountSnapshot(row.exchange, c); } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
+  const pos = snap.positions.find((p) => p.symbol === symbol && p.market !== "Spot"); if (!pos || !(pos.size > 0)) return { ok: false, code: "no_position" };
+  try {
+    const r = a.kind === "tpsl" ? await setPositionTpSl(row.exchange, c, pos, a.tp, a.sl) : await setPositionTrailing(row.exchange, c, pos, a.dist, a.activation);
+    return r.ok ? { ok: true, data: { ok: true } } : { ok: false, code: r.reason };
+  } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
 }

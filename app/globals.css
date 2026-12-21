@@ -1620,3 +1620,36 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .pcs-foot button.on{border-color:var(--g);color:var(--g-tx)}
 .pcs-in{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--mt)}
 .pcs-in input{width:38px;min-height:28px;text-align:right;padding:0 6px;border-radius:7px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);font:inherit;font-size:12.5px}
+
+/* ---------- Conta no terminal estilo Bybit: abas, cartões de posição, folhas TP/SL / trailing / fechar ---------- */
+.bxa{display:block}
+.bxa-tabs{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--bd);overflow-x:auto;scrollbar-width:none}
+.bxa-tabs::-webkit-scrollbar{display:none}
+.bxa-tabs [role=tab]{background:none;border:0;color:var(--mt);font:inherit;font-size:15px;font-weight:600;padding:10px 0;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;cursor:pointer}
+.bxa-tabs [role=tab][aria-selected=true]{color:var(--tx);border-bottom-color:var(--tx)}
+.bxa-ref{margin-left:auto;background:none;border:0;color:var(--mt);font-size:18px;cursor:pointer;padding:6px}
+.bxa-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--bd);font-size:13px}
+.bxa-all{display:flex;align-items:center;gap:7px;font-weight:600}.bxa-all input{width:18px;height:18px;accent-color:var(--tx)}
+.bxa-upd{margin-left:auto;font-size:11.5px}
+.bxp-list{display:grid}
+.bxp{display:grid;gap:10px;padding:16px 0;border-bottom:1px solid var(--bd)}
+.bxp header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.bxp-sym{background:none;border:0;padding:0;color:var(--tx);font:inherit;font-size:18px;font-weight:700;cursor:pointer;text-align:left}
+.bxp header>b{font-size:16px}
+.bxp-pnl{display:grid;justify-items:end;gap:2px}.bxp-pnl span{font-size:12px;border-bottom:1px dotted var(--bd2)}.bxp-pnl b{font-size:19px}
+.bxp-side{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;margin-top:-6px}.bxp-side i{width:1px;height:12px;background:var(--bd2)}
+.bxp-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 8px;margin:0}
+.bxp-grid div{display:grid;gap:3px;min-width:0}.bxp-grid .r{justify-items:end;text-align:right}
+.bxp-grid dt{font-size:12px;color:var(--mt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bxp-grid dd{margin:0;font-size:14.5px}
+.liq{color:#F5A623}
+.bxp-tpsl{display:flex;align-items:center;gap:10px;width:100%;background:var(--sf2);border:0;border-radius:12px;padding:10px 12px;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.bxp-tpsl>span:nth-child(2){flex:1;text-align:right}.bxp-tpsl:disabled{cursor:default}
+.bxp-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.bxp-btns.one{grid-template-columns:1fr}
+.bxp-btns button{min-height:38px;border-radius:999px;border:1px solid var(--bd2);background:none;color:var(--tx);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;padding:0 6px}
+.bxp-btns button:disabled{opacity:.45;cursor:not-allowed}
+.bxs h2 small{font-size:13px;font-weight:600;color:var(--mt)}
+.bxs-info{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px;background:var(--sf2);border-radius:10px;font-size:12.5px;color:var(--mt)}
+.bxs-info b{color:var(--tx)}
+.bxs-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:-4px}.bxs-chips .chip.on{border-color:var(--g);color:var(--g-tx)}
+.bxs-est{margin:0;font-size:13px}.bxs-note{margin:0;font-size:12px}
+.bxs-go{width:100%;min-height:46px}

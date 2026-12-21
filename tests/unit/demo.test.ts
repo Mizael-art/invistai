@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancel, FEE, liqPrice, metrics, newState, place, setStops, SLIP, step } from "@/lib/demo/engine";
+import { cancel, FEE, liqPrice, metrics, newState, place, setStops, setTrail, SLIP, step } from "@/lib/demo/engine";
 import { alertFires, diffPositions } from "@/lib/notify/logic";
 
 describe("conta demo (simulador)", () => {
@@ -32,6 +32,11 @@ describe("conta demo (simulador)", () => {
     place(st, { clientId: "c", symbol: "SOLUSDT", side: "buy", type: "market", qty: 2, lev: 5 }, { SOLUSDT: 150 }); setStops(st, "SOLUSDT", 100);
     const r = place(st, { clientId: "d", symbol: "SOLUSDT", side: "sell", type: "market", qty: 5, reduceOnly: true }, { SOLUSDT: 151 });
     expect(r.order.qty).toBe(2); expect(r.events[0].kind).toBe("closed"); expect(st.positions).toHaveLength(0);
+  });
+  it("trailing stop acompanha a máxima e fecha ao voltar a distância", () => {
+    const st = newState(1000); place(st, { clientId: "t", symbol: "ETHUSDT", side: "buy", type: "market", qty: 0.1, lev: 5 }, { ETHUSDT: 3000 });
+    setTrail(st, "ETHUSDT", 50, null); expect(step(st, { ETHUSDT: 3100 })).toHaveLength(0); expect(step(st, { ETHUSDT: 3060 })).toHaveLength(0);
+    const ev = step(st, { ETHUSDT: 3049 }); expect(ev[0].kind).toBe("sl"); expect(ev[0].price).toBeCloseTo(3050 * (1 - SLIP)); expect(st.positions).toHaveLength(0);
   });
   it("liquidação a ~1/alavancagem", () => {
     const st = newState(1000); place(st, { clientId: "a", symbol: "BTCUSDT", side: "buy", type: "market", qty: 0.1, lev: 20 }, { BTCUSDT: 60000 });

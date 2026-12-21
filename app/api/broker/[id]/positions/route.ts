@@ -4,13 +4,18 @@ import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { closeBrokerPosition , brokerAllowed } from "@/services/broker";
+import { closeBrokerPosition, brokerAllowed, protectPosition, ORDER_ERR } from "@/services/broker";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
 const ID = /^[0-9a-f-]{36}$/i;
-const Body = z.object({ action: z.literal("close"), symbol: z.string().regex(/^[A-Z0-9]{2,20}USDT$/), fraction: z.number().gt(0).lte(1), clientId: z.string().regex(/^[a-f0-9]{32}$/), confirmed: z.literal(true) }).strict();
-/** Fecha posição (100%, 50%, 25%…) com ordem a mercado reduceOnly, após confirmação explícita. */
+const SYM = z.string().regex(/^[A-Z0-9]{2,20}USDT$/); const PX = z.number().positive().finite().nullable();
+const Body = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("close"), symbol: SYM, fraction: z.number().gt(0).lte(1), clientId: z.string().regex(/^[a-f0-9]{32}$/), price: PX.optional(), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("tpsl"), symbol: SYM, tp: PX, sl: PX, confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("trailing"), symbol: SYM, distance: PX, activation: PX.optional(), confirmed: z.literal(true) }).strict(),
+]);
+/** Posição aberta: fechar (mercado ou limite, reduceOnly), definir TP/SL e trailing stop — sempre após confirmação explícita. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -18,6 +23,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const b = Body.safeParse(await req.json().catch(() => null));
   if (!ID.test(id) || !b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   if (!rateLimit(`broker:order:${ent.user.id}`, Number(process.env.ORDER_RATE_PER_MIN) || 10, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-  const r = await closeBrokerPosition(ent.user.id, id, b.data.symbol, b.data.fraction, b.data.clientId);
+  const d = b.data;
+  if (d.action !== "close") {
+    const r = await protectPosition(ent.user.id, id, d.symbol, d.action === "tpsl" ? { kind: "tpsl", tp: d.tp, sl: d.sl } : { kind: "trailing", dist: d.distance, activation: d.activation ?? null });
+    return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.code, message: ORDER_ERR[r.code] ?? r.code }, { status: r.code === "unavailable" ? 503 : 400 });
+  }
+  const r = await closeBrokerPosition(ent.user.id, id, d.symbol, d.fraction, d.clientId, d.price ?? null);
   return r.ok ? NextResponse.json(r.data, { headers: { "cache-control": "no-store" } }) : NextResponse.json({ error: r.code }, { status: r.code === "unavailable" ? 503 : r.code === "not_found" ? 404 : 400 });
 }

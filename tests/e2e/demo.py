@@ -83,6 +83,10 @@ try:
         pg.reload(); check("paleta fica salva após recarregar", pg.evaluate("document.documentElement.dataset.accent") == "blue")
         pg.goto(B + "/trade"); pg.wait_for_selector("[data-testid=acct-switch]"); pg.click("[data-testid=view-trade]"); pg.wait_for_timeout(1500)
         pg.locator("[data-testid=tpsl]").first.check(); pg.screenshot(path="/tmp/demo_trade_blue.png")
+        st, _ = api(pg, "POST", f"/api/broker/{D}/orders", {"clientId": cid(), "symbol": "ETHUSDT", "side": "long", "type": "market", "qty": 0.05, "stopLoss": 2800, "takeProfit": 3400, "leverage": 5, "confirmed": True})
+        pg.reload(); pg.click("[data-testid=view-trade]"); pg.wait_for_selector("[data-testid=pos-card]", timeout=20000); pg.locator("[data-testid=pos-card]").scroll_into_view_if_needed(); pg.screenshot(path="/tmp/demo_pos.png")
+        pg.get_by_test_id("pos-trailing").click(); sh = pg.locator("[data-testid=pos-sheet]"); sh.get_by_label("Distância do trailing").fill("30"); sh.get_by_test_id("sheet-confirm").click(); pg.wait_for_selector("[data-testid=pos-sheet]", state="detached", timeout=20000)
+        pg.wait_for_function("document.querySelector('[data-testid=pos-tpsl-row]')?.innerText.includes('Trailing')", timeout=15000); check("demo: trailing stop na posição", "Trailing" in pg.inner_text("[data-testid=pos-tpsl-row]"))
         pg.goto(B + "/perfil"); pg.click("[data-testid=palette] [data-accent=gold]"); check("volta ao dourado", pg.evaluate("document.documentElement.dataset.accent") is None)
         check_js(errs); b.close()
 finally:

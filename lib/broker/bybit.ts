@@ -53,7 +53,7 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
   const pos: Position[] = positions.filter((p) => (num(p.size) ?? 0) > 0).map((p) => {
     const entry = num(p.avgPrice) ?? 0, mark = num(p.markPrice), size = num(p.size) ?? 0, pnl = num(p.unrealisedPnl), lev = num(p.leverage);
     const margin = entry && size && lev ? (entry * size) / lev : null;
-    return { symbol: String(p.symbol), side: p.side === "Sell" ? "short" : "long", size, entry, mark, pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liqPrice) || null, tp: num(p.takeProfit) || null, sl: num(p.stopLoss) || null, value: num(p.positionValue), market: "Futuros USDT" };
+    return { symbol: String(p.symbol), side: p.side === "Sell" ? "short" : "long", size, entry, mark, pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liqPrice) || null, tp: num(p.takeProfit) || null, sl: num(p.stopLoss) || null, trail: num(p.trailingStop) || null, value: num(p.positionValue), market: "Futuros USDT" };
   });
   const ord: OpenOrder[] = orders.map((o) => ({ id: String(o.orderId), symbol: String(o.symbol), side: o.side === "Sell" ? "sell" : "buy", type: String(o.orderType ?? ""), price: num(o.price) || num(o.triggerPrice), qty: num(o.qty) ?? 0, filled: num(o.cumExecQty) ?? 0, reduceOnly: o.reduceOnly === true, createdAt: iso(o.createdTime), market: "Futuros USDT" }));
   const tr = (rows: Record<string, unknown>[], market: string): Trade[] => rows.map((t) => ({ id: String(t.execId), symbol: String(t.symbol), side: t.side === "Sell" ? "sell" : "buy", price: num(t.execPrice) ?? 0, qty: num(t.execQty) ?? 0, fee: num(t.execFee), feeAsset: typeof t.feeCurrency === "string" ? t.feeCurrency : null, time: iso(t.execTime), market }));
@@ -144,3 +144,20 @@ export const bybitBot = (c: Creds): BotEx => ({
   },
   mark: (symbol) => bybitMark(c, symbol), rules: (symbol) => bybitRules(c, symbol),
 });
+
+/* ---------- Proteção da posição (TP/SL, trailing) e fechamento a limite ---------- */
+const tsOk = (r: { retCode?: number }) => r.retCode === 0 || r.retCode === 34040;   // 34040 = nada mudou
+export async function bybitTpSl(c: Creds, symbol: string, tp: string | null, sl: string | null): Promise<void> {
+  const r = await raw(c, "POST", "/v5/position/trading-stop", {}, { category: "linear", symbol, positionIdx: 0, tpslMode: "Full", takeProfit: tp ?? "0", stopLoss: sl ?? "0",
+    tpTriggerBy: "MarkPrice", slTriggerBy: "MarkPrice", tpOrderType: "Market", slOrderType: "Market" });
+  if (!tsOk(r)) throw new ExchangeReject(`${r.retMsg ?? "TP/SL recusado"} (${r.retCode})`);
+}
+export async function bybitTrailing(c: Creds, symbol: string, dist: string | null, activation: string | null): Promise<void> {
+  const body: Record<string, unknown> = { category: "linear", symbol, positionIdx: 0, tpslMode: "Full", trailingStop: dist ?? "0" }; if (activation && dist) body.activePrice = activation;
+  const r = await raw(c, "POST", "/v5/position/trading-stop", {}, body); if (!tsOk(r)) throw new ExchangeReject(`${r.retMsg ?? "trailing recusado"} (${r.retCode})`);
+}
+export async function bybitCloseLimit(c: Creds, symbol: string, posSide: "long" | "short", qty: string, price: string, clientId: string): Promise<OrderResult> {
+  const r = await raw(c, "POST", "/v5/order/create", {}, { category: "linear", symbol, side: posSide === "long" ? "Sell" : "Buy", orderType: "Limit", qty, price, reduceOnly: true, positionIdx: 0, timeInForce: "GTC", orderLinkId: clientId });
+  if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "recusada"} (${r.retCode})`);
+  return (await bybitQuery(c, symbol, clientId).catch(() => null)) ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: null };
+}

@@ -123,14 +123,31 @@ try:
         check("ordem executada pela corretora (só após confirmação dela)", "Executada pela corretora" in p3.inner_text(".tt-form [role=status]"), p3.inner_text(".tt-form [role=status]"))
         sent = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"]
         check("corretora recebeu stop-loss e alvo junto da entrada", sent and sent[-1]["b"].get("stopLoss") == "63800" and sent[-1]["b"].get("takeProfit") == "65500" and sent[-1]["b"]["qty"] == "0.049", json.dumps(sent[-1]["b"]) if sent else "")
-        p3.wait_for_function("document.querySelector('.tt-acc').innerText.includes('Posições (1)')", timeout=20000)
-        acc = p3.inner_text(".tt-acc"); check("posição aparece com tamanho, entrada e SL", "0,049" in acc and "BTCUSDT" in acc and "Long" in acc, acc[:300])
-        p3.locator(".tt-acc").get_by_role("button", name="50%").click(); check("fechar parcial pede confirmação reduceOnly", "reduceOnly" in p3.inner_text(".tt-modal"))
-        p3.locator(".tt-modal").get_by_role("button", name="Confirmar").click(); p3.wait_for_selector(".tt-acc [role=status]", timeout=20000)
+        p3.wait_for_function("document.querySelector('.tt-acc').innerText.includes('Posições(1)')", timeout=20000)
+        card = p3.locator("[data-testid=pos-card]").first.inner_text()
+        check("cartão de posição como na Bybit: P&L não realizado, quantidade, valor, margem, entrada, marcação, liquidação e TP/SL", all(k in card for k in ["P&L não realizado (USDT)", "Quantidade (BTC)", "Valor (USDT)", "Margem (USDT)", "Preço de entrada", "Preço de marcação", "Liq. estimada", "Posição inteira", "Definir TP/SL", "Trailing stop", "Fechar"]) and "0,049" in card and "Long" in card, card[:500])
+        # Definir TP/SL da posição
+        p3.get_by_test_id("pos-set-tpsl").first.click(); sh = p3.locator("[data-testid=pos-sheet]"); sh.get_by_label("Take profit da posição").fill("66000"); sh.get_by_label("Stop loss da posição").fill("63500")
+        check("folha TP/SL mostra o resultado estimado no alvo e no stop", "No alvo" in sh.inner_text() and "No stop" in sh.inner_text())
+        sh.get_by_test_id("sheet-confirm").click(); p3.wait_for_selector("[data-testid=pos-sheet]", state="detached", timeout=20000)
+        ts = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/position/trading-stop"][-1]["b"]
+        check("TP/SL enviado à corretora para a posição inteira (trading-stop)", ts.get("takeProfit") == "66000" and ts.get("stopLoss") == "63500" and ts.get("tpslMode") == "Full", json.dumps(ts))
+        p3.wait_for_function("document.querySelector('[data-testid=pos-tpsl-row]')?.innerText.includes('66.000')", timeout=15000); check("linha TP/SL do cartão atualizada", "63.500" in p3.inner_text("[data-testid=pos-tpsl-row]"))
+        # Trailing stop
+        p3.get_by_test_id("pos-trailing").first.click(); sh = p3.locator("[data-testid=pos-sheet]"); sh.get_by_label("Distância do trailing").fill("300"); sh.get_by_test_id("sheet-confirm").click(); p3.wait_for_selector("[data-testid=pos-sheet]", state="detached", timeout=20000)
+        tr = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/position/trading-stop"][-1]["b"]; check("trailing stop enviado (distância em preço)", tr.get("trailingStop") == "300", json.dumps(tr))
+        # Fechar a limite
+        p3.get_by_test_id("pos-close").first.click(); sh = p3.locator("[data-testid=pos-sheet]"); sh.get_by_role("button", name="Limite").click(); sh.get_by_label("Preço de fechamento").fill("66500"); sh.get_by_role("button", name="25%").click()
+        sh.get_by_test_id("sheet-confirm").click(); p3.wait_for_selector("[data-testid=pos-sheet]", state="detached", timeout=20000)
+        lc = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"][-1]["b"]
+        check("fechar a limite: venda limite reduceOnly de 25%", lc.get("reduceOnly") is True and lc["orderType"] == "Limit" and lc["price"] == "66500" and lc["qty"] == "0.012", json.dumps(lc))
+        # Fechar 50% a mercado
+        p3.get_by_test_id("pos-close").first.click(); sh = p3.locator("[data-testid=pos-sheet]"); sh.get_by_role("button", name="50%").click(); check("fechar pede confirmação reduceOnly", "reduceOnly" in sh.inner_text())
+        sh.get_by_test_id("sheet-confirm").click(); p3.wait_for_selector("[data-testid=pos-sheet]", state="detached", timeout=20000)
         cl = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"][-1]["b"]
         check("fechamento parcial: venda a mercado reduceOnly de 50% (arredondado para baixo)", cl.get("reduceOnly") is True and cl["side"] == "Sell" and cl["qty"] == "0.024", json.dumps(cl))
         # Somente reduzir (Bybit) → fecha pela rota reduceOnly
-        p3.locator(".tt-acc").get_by_role("button", name="Atualizar").click(); p3.wait_for_timeout(1500)
+        p3.locator(".tt-acc .bxa-ref").click(); p3.wait_for_timeout(1500)
         rc = frm.get_by_label("Somente reduzir"); p3.wait_for_function("!document.querySelector('.tt-c .bx-chk input[type=checkbox]:not([readonly])').disabled", timeout=15000); rc.check()
         frm.get_by_label("Quantidade").fill("0.01"); check("somente reduzir: só o lado que fecha a posição fica liberado", L.is_disabled() and not S.is_disabled() and "reduzir" in S.inner_text())
         S.click(timeout=5000)
@@ -155,9 +172,9 @@ try:
         # ordem limite aberta → cancelar pela aba
         st, t = api(p3, "POST", f"/api/broker/{conn}/orders", {"clientId": "c" * 32, "symbol": "BTCUSDT", "side": "long", "type": "limit", "qty": 0.002, "price": 63500, "stopLoss": 63000, "takeProfit": None, "leverage": 5, "confirmed": True})
         check("ordem limite aceita", st == 201, t)
-        p3.locator(".tt-acc").get_by_role("button", name="Atualizar").click(); p3.get_by_role("tab", name=re.compile("^Ordens")).click()
+        p3.locator(".tt-acc .bxa-ref").click(); p3.get_by_role("tab", name=re.compile("^Ordens")).click()
         p3.wait_for_function("document.querySelector('.tt-acc').innerText.includes('Cancelar')", timeout=15000)
-        p3.locator(".tt-acc .tt-act").get_by_role("button", name="Cancelar").first.click(); p3.locator(".tt-modal").get_by_role("button", name="Confirmar").click()
+        p3.locator("[data-testid=ord-card]", has_text="63.500").get_by_role("button", name="Cancelar").first.click(); p3.locator("[data-testid=pos-sheet] [data-testid=sheet-confirm]").click()
         p3.wait_for_function("document.querySelector('.tt-acc [role=status]') && document.querySelector('.tt-acc [role=status]').innerText.includes('cancelada')", timeout=15000)
         check("cancelar ordem aberta pelo ID da corretora", any(o["orderLinkId"] == "c" * 32 and o["orderStatus"] == "Cancelled" for o in ex("/bybitx/__exstate")["orders"]))
         # mobile

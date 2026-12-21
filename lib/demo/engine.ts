@@ -1,7 +1,7 @@
 /** Conta DEMO: simulador de futuros perpétuos USDT (margem cruzada, modo de posição única), com preços reais da Bybit.
  *  Funções puras sobre um estado JSON — as mesmas regras de uma corretora: taxas (taker 0,055% / maker 0,02%), slippage a mercado,
  *  ordens limite que executam quando o preço cruza, stop e alvo da posição, liquidação, margem disponível. */
-export interface DPos { symbol: string; side: "long" | "short"; size: number; avg: number; lev: number; sl: number | null; tp: number | null; opened: string }
+export interface DPos { symbol: string; side: "long" | "short"; size: number; avg: number; lev: number; sl: number | null; tp: number | null; opened: string; trail?: { dist: number; act: number | null; armed: boolean; best: number } | null }
 export interface DOrd { id: string; clientId: string; symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: number; price: number | null; reduceOnly: boolean;
   status: "new" | "filled" | "cancelled" | "rejected"; filled: number; avg: number | null; created: string; updated: string; sl?: number | null; tp?: number | null; lev: number; error?: string | null }
 export interface DFill { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: string }
@@ -84,7 +84,11 @@ export function step(st: DState, marks: Marks, now = new Date().toISOString()): 
     const m = marks[p.symbol]; if (!m) continue; const L = p.side === "long";
     const liq = liqPrice(p);
     let px: number | null = null, kind: DEvent["kind"] | null = null;
+    const t = p.trail; let trig: number | null = null;
+    if (t) { if (!t.armed && (t.act == null || (L ? m >= t.act : m <= t.act))) { t.armed = true; t.best = m; }
+      if (t.armed) { t.best = L ? Math.max(t.best, m) : Math.min(t.best, m); trig = L ? t.best - t.dist : t.best + t.dist; } }
     if (L ? m <= liq : m >= liq) { px = liq; kind = "liq"; }
+    else if (trig != null && (L ? m <= trig : m >= trig)) { px = trig * (L ? 1 - SLIP : 1 + SLIP); kind = "sl"; }
     else if (p.sl != null && (L ? m <= p.sl : m >= p.sl)) { px = p.sl * (L ? 1 - SLIP : 1 + SLIP); kind = "sl"; }
     else if (p.tp != null && (L ? m >= p.tp : m <= p.tp)) { px = p.tp; kind = "tp"; }
     if (px == null || !kind) continue;
@@ -101,3 +105,4 @@ export function cancel(st: DState, by: { clientId?: string; id?: string }, now =
 }
 export function setStops(st: DState, symbol: string, sl: number | null | undefined, tp?: number | null) { const p = pos(st, symbol); if (!p) return false; if (sl !== undefined) p.sl = sl; if (tp !== undefined) p.tp = tp; return true; }
 export const position = pos;
+export function setTrail(st: DState, symbol: string, dist: number | null, act: number | null) { const p = pos(st, symbol); if (!p) return false; p.trail = dist ? { dist, act, armed: false, best: 0 } : null; return true; }
