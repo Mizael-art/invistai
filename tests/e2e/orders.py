@@ -1,5 +1,5 @@
 """E2E do envio de ordens (Bybit e Binance, real e testnet) com simuladores que verificam a assinatura HMAC.
-Cobre: envio desligado por padrão, ligar com confirmação digitada, limites do dono no servidor e no banco, stop obrigatório,
+Cobre: envio desligado por padrão, ligar com confirmação digitada, limites do dono no servidor e no banco, stop opcional (sem stop o risco é a margem),
 idempotência, reconciliação quando a resposta se perde, recusa da corretora, cancelamento, proteção na Binance (Algo Service)
 e desfazer a entrada se o stop for recusado, ticket na UI mostrando só o que a corretora confirmou. Requer `npm run build`."""
 import base64, json, re, subprocess, os, time, urllib.request, shutil
@@ -64,8 +64,11 @@ try:
         st, j, _ = order(pg, t, leverage=6); check("alavancagem acima do limite → leverage_limit", st == 400 and j["error"] == "leverage_limit")
         st, j, _ = order(pg, t, takeProfit=63000); check("alvo do lado errado → recusado", st == 400 and j["error"] == "target_wrong_side")
         st, j, _ = order(pg, t, qty=0.0001); check("abaixo do mínimo do contrato → recusado", st == 400 and j["error"] == "below_min_qty")
-        st, _ = api(pg, "POST", f"/api/broker/{t}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.01, "leverage": 3, "confirmed": True}); check("sem stop-loss → 400", st == 400)
-        check("nenhuma das ordens recusadas chegou à corretora", len(ex("/bybitx/__exstate")["orders"]) == n0)
+        st, j = api(pg, "POST", f"/api/broker/{t}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.01, "leverage": 3, "confirmed": True}); check("sem stop: perda máxima = margem, acima do limite → risk_limit", st == 400 and "risk_limit" in j, j)
+        st, j = api(pg, "POST", f"/api/broker/{t}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.001, "stopLoss": None, "leverage": 5, "confirmed": True})
+        nb = [c for c in ex("/bybitx/__exstate")["calls"] if c["p"] == "/v5/order/create"][-1]["b"] if st == 201 else {}
+        check("sem stop dentro do limite: aceita e não envia stop à corretora (TP/SL opcional)", st == 201 and "stopLoss" not in nb, j + str(nb))
+        check("nenhuma das ordens recusadas chegou à corretora", len(ex("/bybitx/__exstate")["orders"]) == n0 + 1)   # +1 = a ordem sem stop aceita acima
         st, j, o = order(pg, t, type="limit", price=63000, qty=0.005, stopLoss=62500, takeProfit=64900)
         check("ordem limitada: aceita e ABERTA (não 'executada')", st == 201 and j["status"] == "accepted")
         st, c = api(pg, "POST", f"/api/broker/orders/{j['id']}", {"action": "cancel"}); c = json.loads(c)

@@ -1601,3 +1601,22 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .bx-sym .acct-chip{flex:0 0 auto;margin-left:auto}
 .bx-sym .tt-feed{display:none}
 @media (min-width:761px){.bx-sym .tt-feed{display:inline-flex}}
+
+/* ---------- Barra de % da ordem (acompanha o dedo, encaixa em 25/50/75/100) ---------- */
+.pcs{display:grid;gap:6px;margin:4px 0 2px;user-select:none;-webkit-user-select:none}
+.pcs-track{position:relative;height:34px;margin:0 10px;touch-action:pan-y;cursor:pointer;outline:none}
+.pcs.off .pcs-track{cursor:not-allowed;opacity:.5}
+.pcs-rail,.pcs-fill{position:absolute;left:0;top:50%;height:4px;margin-top:-2px;border-radius:4px}
+.pcs-rail{right:0;background:var(--bd2)}
+.pcs-fill{width:var(--v);background:var(--g)}
+.pcs-dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--bg);border:2px solid var(--bd2);pointer-events:none}
+.pcs-dot.on{border-color:var(--g);background:var(--g)}
+.pcs-thumb{position:absolute;left:var(--v);top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--tx);border:3px solid var(--g);box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none;transition:transform .1s}
+.pcs.drag .pcs-thumb{transform:scale(1.15)}
+.pcs-track:focus-visible .pcs-thumb{outline:2px solid var(--g);outline-offset:3px}
+.pcs-tip{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--g);color:var(--on);white-space:nowrap}
+.pcs-foot{display:flex;align-items:center;gap:4px}
+.pcs-foot button{flex:1;min-height:28px;border-radius:7px;border:1px solid var(--bd);background:var(--sf2);color:var(--mt);font:inherit;font-size:12px;cursor:pointer;padding:0}
+.pcs-foot button.on{border-color:var(--g);color:var(--g-tx)}
+.pcs-in{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--mt)}
+.pcs-in input{width:38px;min-height:28px;text-align:right;padding:0 6px;border-radius:7px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);font:inherit;font-size:12.5px}

@@ -1,6 +1,6 @@
 """E2E do terminal de FUTUROS (/trade): catálogo dinâmico, gráfico com velas reais (mock no formato Bybit v5), livro de ofertas,
 stream ao vivo (WebSocket simulado no navegador) e queda para consultas quando o WebSocket não abre, seletor com busca/favoritos,
-formulário com stop obrigatório e estimativas, envio pela conta (MAX + chave de negociação + envio ligado), fechar posição
+formulário com TP/SL opcional, barra de % e estimativas, envio pela conta (MAX + chave de negociação + envio ligado), fechar posição
 reduceOnly e cancelar ordem. Requer `npm run build`."""
 import base64, json, re, subprocess, os, time, urllib.request, shutil
 from playwright.sync_api import sync_playwright
@@ -102,7 +102,15 @@ try:
         check("alavancagem limitada ao limite da conexão (10x)", p3.locator(".tt-lev select option").last.inner_text() == "10x")
         p3.select_option(".tt-lev select", "5"); frm.get_by_label("Quantidade").fill("0.049")
         L, S = p3.locator(".tt-c .tt-go.tt-long"), p3.locator(".tt-c .tt-go.tt-short")
-        check("sem stop: Long e Short bloqueados (stop obrigatório no TRADEON)", L.is_disabled() and S.is_disabled() and "stop-loss (obrigatório)" in frm.inner_text() and "stop obrigatório no TRADEON" in frm.inner_text())
+        frm.get_by_label("Quantidade").fill("0.003"); p3.wait_for_timeout(200)
+        check("TP/SL opcional: sem stop a ordem é liberada e mostra a perda máxima (margem)", not L.is_disabled() and "Perda máx. (sem stop)" in frm.inner_text() and "opcional" in frm.inner_text())
+        frm.get_by_label("Quantidade").fill("0.2"); p3.wait_for_timeout(200)
+        check("sem stop, margem acima do limite por ordem bloqueia", L.is_disabled() and "sem stop" in (L.get_attribute("title") or "").lower())
+        frm.get_by_label("Quantidade").fill("0.049")
+        sl_ = p3.locator(".tt-c [data-testid=pct-slider]"); bb = sl_.bounding_box(); p3.mouse.move(bb["x"] + bb["width"] * 0.1, bb["y"] + bb["height"] / 2); p3.mouse.down(); p3.mouse.move(bb["x"] + bb["width"] * 0.49, bb["y"] + bb["height"] / 2, steps=8); p3.mouse.up()
+        check("barra de %: acompanha o arraste e encaixa em 50%", sl_.get_attribute("aria-valuenow") == "50" and p3.locator(".tt-c [data-testid=pct-input]").input_value() == "50")
+        p3.locator(".tt-c [data-testid=pct-input]").fill("33"); check("barra de %: % exato digitado", sl_.get_attribute("aria-valuenow") == "33")
+        frm.get_by_label("Quantidade").fill("0.049"); frm.get_by_test_id("tpsl").check()
         frm.get_by_label("Stop loss").fill("70000"); check("stop acima do preço: Long recusado por lado errado (Short avaliado à parte)", L.is_disabled() and "lado errado" in (L.get_attribute("title") or "") and "lado errado" not in (S.get_attribute("title") or ""))
         frm.get_by_label("Quantidade").fill("0.049"); frm.get_by_label("Stop loss").fill("63000"); L.hover(); time.sleep(0.3)
         txt = frm.inner_text(); check("estimativas: valor, margem, taxa, liquidação, perda no stop", all(k in txt for k in ["Valor", "Custo (margem)", "Liquidação", "Perda no stop"]), txt[-400:])

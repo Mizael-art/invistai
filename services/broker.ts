@@ -57,7 +57,7 @@ export async function loadSnapshot(userId: string, id: string): Promise<{ ok: tr
 
 // ------------------------------------------------------------------ ordens
 export const ORDER_COLS = "id,connection_id,exchange,env,source,symbol,side,order_type,qty,price,stop_loss,take_profit,leverage,est_loss_usd,status,exchange_order_id,avg_price,filled_qty,protection,error,created_at,updated_at";
-export interface OrderRec { id: string; connection_id: string | null; exchange: Exchange; env: Env; source: "site" | "radar"; symbol: string; side: "long" | "short"; order_type: "market" | "limit"; qty: number; price: number | null; stop_loss: number; take_profit: number | null; leverage: number; est_loss_usd: number; status: string; exchange_order_id: string | null; avg_price: number | null; filled_qty: number | null; protection: string | null; error: string | null; created_at: string; updated_at: string }
+export interface OrderRec { id: string; connection_id: string | null; exchange: Exchange; env: Env; source: "site" | "radar"; symbol: string; side: "long" | "short"; order_type: "market" | "limit"; qty: number; price: number | null; stop_loss: number | null; take_profit: number | null; leverage: number; est_loss_usd: number; status: string; exchange_order_id: string | null; avg_price: number | null; filled_qty: number | null; protection: string | null; error: string | null; created_at: string; updated_at: string }
 export async function listOrders(limit = 50): Promise<OrderRec[] | null> {
   const sb = await getSupabase(); if (!sb) return null;
   const { data, error } = await sb.from("broker_orders").select(ORDER_COLS).order("created_at", { ascending: false }).limit(limit); return error ? null : (data as OrderRec[]);

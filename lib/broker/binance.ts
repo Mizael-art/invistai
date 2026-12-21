@@ -91,15 +91,16 @@ export async function binanceQuery(c: Creds, symbol: string, clientId: string): 
   throw new BrokerError("unavailable");
 }
 const reject = (r: { j: unknown; status: number }) => { const e = r.j as BnErr | null; return new ExchangeReject(`${e?.msg ?? "recusada"} (${e?.code ?? r.status})`); };
-export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string; tp: string | null }): Promise<OrderResult> {
+export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const fb = futBase(c); const side = o.side === "long" ? "BUY" : "SELL", exit = o.side === "long" ? "SELL" : "BUY";
   const lev = await call(c, "POST", fb, "/fapi/v1/leverage", { symbol: o.symbol, leverage: String(o.leverage) }); if (!lev.ok) throw reject(lev);
   const p: Record<string, string> = { symbol: o.symbol, side, type: o.type === "market" ? "MARKET" : "LIMIT", quantity: fmt.qty, newClientOrderId: o.clientId, newOrderRespType: "RESULT" };
   if (o.type === "limit" && fmt.price) { p.price = fmt.price; p.timeInForce = "GTC"; }
   const r = await call(c, "POST", fb, "/fapi/v1/order", p); if (!r.ok) throw reject(r);
   const res = toRes(r.j as Record<string, unknown>);
-  // Proteção: stop obrigatório. Se o stop não entrar, desfaz a entrada (nunca deixa posição sem stop).
+  // Proteção: se o usuário pediu stop e ele não entrar, desfaz a entrada (nunca deixa sem o stop pedido).
   const algo = (type: string, trigger: string, tag: string) => call(c, "POST", fb, "/fapi/v1/algoOrder", { algoType: "CONDITIONAL", symbol: o.symbol, side: exit, type, triggerPrice: trigger, closePosition: "true", workingType: "MARK_PRICE", clientAlgoId: `${o.clientId}${tag}` });
+  if (!fmt.sl) { if (fmt.tp) await algo("TAKE_PROFIT_MARKET", fmt.tp, "t").catch(() => null); return { ...res, protection: fmt.tp ? "placed" : null }; }
   const sl = await algo("STOP_MARKET", fmt.sl, "s").catch(() => ({ ok: false, status: 0, j: null }));
   if (!sl.ok) {
     if (res.status === "filled" || res.status === "partially_filled") await call(c, "POST", fb, "/fapi/v1/order", { symbol: o.symbol, side: exit, type: "MARKET", quantity: fmt.qty, reduceOnly: "true", newClientOrderId: `${o.clientId}x` }).catch(() => null);

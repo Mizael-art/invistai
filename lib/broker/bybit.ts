@@ -86,16 +86,17 @@ export async function bybitQuery(c: Creds, symbol: string, clientId: string): Pr
   }
   return null;
 }
-export async function bybitPlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string; tp: string | null }): Promise<OrderResult> {
+export async function bybitPlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const lev = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol: o.symbol, buyLeverage: String(o.leverage), sellLeverage: String(o.leverage) });
   if (lev.retCode !== 0 && lev.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${lev.retMsg ?? lev.retCode}`);   // 110043 = já está nessa alavancagem
   const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "long" ? "Buy" : "Sell", orderType: o.type === "market" ? "Market" : "Limit", qty: fmt.qty,
-    timeInForce: o.type === "market" ? "IOC" : "GTC", positionIdx: 0, orderLinkId: o.clientId, stopLoss: fmt.sl, slTriggerBy: "MarkPrice", tpslMode: "Full", slOrderType: "Market" };
+    timeInForce: o.type === "market" ? "IOC" : "GTC", positionIdx: 0, orderLinkId: o.clientId, tpslMode: "Full" };
+  if (fmt.sl) { body.stopLoss = fmt.sl; body.slTriggerBy = "MarkPrice"; body.slOrderType = "Market"; }
   if (fmt.price) body.price = fmt.price; if (fmt.tp) { body.takeProfit = fmt.tp; body.tpTriggerBy = "MarkPrice"; body.tpOrderType = "Market"; }
   const r = await raw(c, "POST", "/v5/order/create", {}, body);
   if (r.retCode !== 0) throw new ExchangeReject(r.retCode === 10001 && /position idx/i.test(r.retMsg ?? "") ? "conta em modo hedge — mude para modo de posição única" : `${r.retMsg ?? "recusada"} (${r.retCode})`);
   const q = await bybitQuery(c, o.symbol, o.clientId).catch(() => null);
-  return q ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: "attached" };
+  return q ?? { status: "accepted", exchangeOrderId: String((r.result ?? {}).orderId ?? ""), avgPrice: null, filledQty: null, error: null, protection: fmt.sl || fmt.tp ? "attached" : null };
 }
 export async function bybitCancel(c: Creds, symbol: string, clientId: string): Promise<void> {
   const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderLinkId: clientId });

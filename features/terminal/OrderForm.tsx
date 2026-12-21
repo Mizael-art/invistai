@@ -16,15 +16,15 @@ export interface Prefill { side: Side; type: "market" | "limit"; price: number |
 export interface PosLite { side: Side; size: number }
 
 /** Formulário de ordem no estilo do app da Bybit (margem · alavancagem, disponível, tipo, quantidade com troca de unidade, régua 0–100%,
- *  Valor/Custo/Liquidação, TP/SL, Somente reduzir, Long e Short). Diferença TRADEON: toda ordem de abertura sai com stop-loss
- *  (proteção obrigatória), a perda no stop é mostrada antes e checada contra o seu limite, e a IA pode preencher o formulário. */
+ *  Valor/Custo/Liquidação, TP/SL, Somente reduzir, Long e Short). Diferença TRADEON: TP/SL opcional (sem stop, o risco considerado é a margem inteira)
+ *  a perda no stop é mostrada antes e checada contra o seu limite, e a IA pode preencher o formulário. */
 export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft, onSent, prefill, position, initialSide }: {
   inst: Instrument | null; ticker: Ticker | null; conn: ConnLite | null; available: number | null; pickedPrice: number | null;
   onDraft: (l: Level[]) => void; onSent: () => void; prefill?: Prefill | null; position?: PosLite | null; initialSide?: Side | null;
 }) {
   const [type, setType] = useState<"market" | "limit">("market"); const [price, setPrice] = useState(""); const [qty, setQty] = useState("");
   const [unit, setUnit] = useState<"coin" | "usdt">("coin"); const [lev, setLev] = useState(5); const [sl, setSl] = useState(""); const [tp, setTp] = useState("");
-  const [pct, setPct] = useState(0); const [reduce, setReduce] = useState(false); const [focus, setFocus] = useState<Side>(initialSide ?? "long");
+  const [pct, setPct] = useState(0); const [tpsl, setTpsl] = useState(false); const [reduce, setReduce] = useState(false); const [focus, setFocus] = useState<Side>(initialSide ?? "long");
   const [confirm, setConfirm] = useState<Side | null>(null); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<Sent | null>(null); const [err, setErr] = useState<string | null>(null);
   const [marginInfo, setMarginInfo] = useState(false); const [aiTag, setAiTag] = useState(false);
   const cid = useRef(newId());
@@ -34,7 +34,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   useEffect(() => { if (pickedPrice) { setType("limit"); setPrice(pickedPrice.toFixed(dp)); } }, [pickedPrice, dp]);
   useEffect(() => { setPrice(""); setQty(""); setSl(""); setTp(""); setPct(0); setSent(null); setErr(null); setReduce(false); setAiTag(false); }, [inst?.symbol]);
   useEffect(() => { if (initialSide) setFocus(initialSide); }, [initialSide]);
-  useEffect(() => { if (!prefill) return; setFocus(prefill.side); setType(prefill.type); setPrice(prefill.price ? prefill.price.toFixed(dp) : ""); setSl(prefill.stop.toFixed(dp)); setTp(prefill.target ? prefill.target.toFixed(dp) : ""); setLev(Math.min(prefill.leverage, maxLev)); setReduce(false); setAiTag(true); }, [prefill, dp, maxLev]);
+  useEffect(() => { if (!prefill) return; setFocus(prefill.side); setType(prefill.type); setPrice(prefill.price ? prefill.price.toFixed(dp) : ""); setSl(prefill.stop.toFixed(dp)); setTpsl(true); setTp(prefill.target ? prefill.target.toFixed(dp) : ""); setLev(Math.min(prefill.leverage, maxLev)); setReduce(false); setAiTag(true); }, [prefill, dp, maxLev]);
 
   const refFor = (side: Side) => (type === "market" ? (side === "long" ? ticker?.ask1 ?? ticker?.last : ticker?.bid1 ?? ticker?.last) ?? null : num(price));
   const ex = conn?.exchange ?? "bybit";
@@ -42,8 +42,9 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
     const ref = refFor(side); if (!ref || !inst) return null; const q0 = num(qty);
     const q = q0 ? floorStep(unit === "coin" ? q0 : q0 / ref, inst.qtyStep) : 0; const notional = q * ref;
     const feeOpen = notional * FEE[ex][type === "market" ? "taker" : "maker"]; const margin = notional / lev; const long = side === "long";
-    const liq = long ? ref * (1 - 1 / lev + MMR) : ref * (1 + 1 / lev - MMR); const slv = num(sl), tpv = num(tp);
-    const loss = slv && q ? q * Math.abs(ref - slv) + notional * FEE[ex].taker * 2 + (type === "market" ? notional * SLIP : 0) : null;
+    const liq = long ? ref * (1 - 1 / lev + MMR) : ref * (1 + 1 / lev - MMR); const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null;
+    // sem stop, a perda máxima é a margem inteira (liquidação)
+    const loss = q ? (slv ? q * Math.abs(ref - slv) : margin) + notional * FEE[ex].taker * 2 + (type === "market" ? notional * SLIP : 0) : null;
     const gain = tpv && q ? q * Math.abs(tpv - ref) - notional * FEE[ex].taker * 2 : null;
     const slBad = slv !== null && (long ? slv >= ref : slv <= ref), tpBad = tpv !== null && (long ? tpv <= ref : tpv >= ref), slBeyondLiq = slv !== null && (long ? slv <= liq : slv >= liq);
     return { ref, q, notional, feeOpen, margin, liq, loss, gain, slBad, tpBad, slBeyondLiq, rr: loss && gain && loss > 0 ? gain / loss : null };
@@ -55,17 +56,17 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
     if (type === "limit" && !num(price)) return "Informe o preço.";
     if (!(k.q > 0)) return "Informe a quantidade."; if (k.q < inst.minQty) return `Mínimo: ${inst.minQty} ${inst.base}.`;
     if (reduce) { if (!position || position.size <= 0) return "Sem posição para reduzir."; if ((side === "long" ? "short" : "long") !== position.side) return `Reduzir só fecha a posição ${position.side === "long" ? "Long" : "Short"}.`; return null; }
-    if (!num(sl)) return "Defina o stop-loss (obrigatório)."; if (k.slBad) return "Stop do lado errado."; if (k.tpBad) return "Alvo do lado errado."; if (k.slBeyondLiq) return "Stop além da liquidação.";
-    if (conn && k.loss != null && k.loss > conn.maxRiskUsd * 1.02) return "Perda no stop passa do seu limite.";
+    if (k.slBad) return "Stop do lado errado."; if (k.tpBad) return "Alvo do lado errado."; if (k.slBeyondLiq) return "Stop além da liquidação.";
+    if (conn && k.loss != null && k.loss > conn.maxRiskUsd * 1.02) return tpsl && num(sl) ? "Perda no stop passa do seu limite." : "Sem stop, a perda máxima (a margem) passa do seu limite por ordem.";
     return null;
   };
   const wl = why("long"), ws = why("short");
 
   useEffect(() => {
-    const l: Level[] = []; const slv = num(sl), tpv = num(tp), pv = type === "limit" ? num(price) : null;
+    const l: Level[] = []; const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null, pv = type === "limit" ? num(price) : null;
     if (pv) l.push({ price: pv, kind: "draft-entry", label: "Entrada" }); if (slv && !reduce) l.push({ price: slv, kind: "draft-sl", label: "SL" }); if (tpv && !reduce) l.push({ price: tpv, kind: "draft-tp", label: "TP" });
     onDraft(l);
-  }, [sl, tp, price, type, reduce, onDraft]);
+  }, [sl, tp, tpsl, price, type, reduce, onDraft]);
 
   const setFromPct = (p: number) => { setPct(p); const ref = refFor(focus); if (!inst || !ref) return;
     if (reduce && position) { setQty((floorStep(position.size * p / 100, inst.qtyStep)).toFixed(qdp)); setUnit("coin"); return; }
@@ -80,7 +81,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
       const r = reduce && position
         ? await fetch(`/api/broker/${conn.id}/positions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "close", symbol: inst.symbol, fraction: Math.min(1, k.q / position.size), clientId: cid.current, confirmed: true }) })
         : await fetch(`/api/broker/${conn.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: cid.current, symbol: inst.symbol, side, type,
-            qty: Number(k.q.toFixed(qdp)), price: type === "limit" ? num(price) : null, stopLoss: num(sl), takeProfit: num(tp), leverage: lev, confirmed: true }) });
+            qty: Number(k.q.toFixed(qdp)), price: type === "limit" ? num(price) : null, stopLoss: tpsl ? num(sl) : null, takeProfit: tpsl ? num(tp) : null, leverage: lev, confirmed: true }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(errMsg(j.error)); if (j.error !== "unavailable") cid.current = newId(); return; }
       setSent(j); cid.current = newId(); setConfirm(null); onSent();
@@ -99,27 +100,25 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
         <button type="button" className="bx-dd" onClick={() => setMarginInfo((v) => !v)} aria-expanded={marginInfo}>Margem<span aria-hidden>▾</span></button>
         <label className="bx-dd tt-lev"><span className="sr-only">Alavancagem</span><select value={lev} onChange={(e) => { setLev(+e.target.value); setPct(0); }} aria-label="Alavancagem">{levOpts.map((x) => <option key={x} value={x}>{x}x</option>)}</select></label>
       </div>
-      {marginInfo && <p className="bx-info">Isolada ou cruzada segue a configuração da sua conta na {ex === "binance" ? "Binance" : "Bybit"}. Altere lá; aqui o risco é controlado pelo stop obrigatório e pelo seu limite por ordem.</p>}
+      {marginInfo && <p className="bx-info">Isolada ou cruzada segue a configuração da sua conta na {ex === "binance" ? "Binance" : "Bybit"}. Altere lá; aqui o risco é controlado pelo stop (se usar) e pelo seu limite por ordem.</p>}
       <div className="tt-kv bx-avail"><span>Disponível</span><b className="mono">{available != null ? `${f(available, 4)} USDT` : "—"}</b></div>
       <label className="bx-dd bx-type"><span className="sr-only">Tipo de ordem</span><select value={type} onChange={(e) => setType(e.target.value as "market" | "limit")} aria-label="Tipo de ordem"><option value="market">Mercado</option><option value="limit">Limite</option></select></label>
       {type === "limit" && <label className="bx-in"><input className="mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Preço" aria-label="Preço" /><span>USDT</span></label>}
       <label className="bx-in"><input className="mono" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setPct(0); }} placeholder="Quantidade" aria-label="Quantidade" />
         <button type="button" className="bx-unit" onClick={swapUnit} aria-label={`Unidade: ${unit === "coin" ? inst?.base ?? "moeda" : "USDT"} (trocar)`}>{unit === "coin" ? inst?.base ?? "—" : "USDT"} ⇄</button></label>
-      <div className="bx-slider"><input type="range" min={0} max={100} step={1} value={pct} onChange={(e) => setFromPct(+e.target.value)} aria-label="Percentual do disponível" disabled={!available && !reduce} style={{ ["--p" as string]: `${pct}%` }} />
-        <div className="bx-dots" aria-hidden>{[0, 25, 50, 75, 100].map((d) => <button type="button" key={d} tabIndex={-1} className={pct >= d ? "on" : ""} onClick={() => setFromPct(d)} />)}</div>
-        {pct > 0 && <span className="bx-pct mono">{pct}%</span>}</div>
+      <PctSlider value={pct} onChange={setFromPct} disabled={!available && !reduce} label={reduce ? "Percentual da posição" : "Percentual do disponível"} />
       <dl className="bx-box tt-sum">
         <div><dt>Valor</dt><dd className="mono">{shown && shown.q ? `${f(shown.notional)} USDT` : "0 USDT"}</dd></div>
         <div><dt>Custo (margem)</dt><dd className="mono">{shown && shown.q ? `${f(shown.margin + shown.feeOpen)} USDT` : "0 USDT"}</dd></div>
         <div><dt>Liquidação (est.)</dt><dd className="mono">{shown && shown.q ? f(shown.liq, dp) : "—"}</dd></div>
-        {!reduce && <div className="bx-risk"><dt>Perda no stop <i className="bx-tag">TRADEON</i></dt><dd className={`mono ${overRisk ? "dn" : ""}`}>{shown?.loss != null ? `${f(shown.loss)} USDT${shown.rr ? ` · R:R ${shown.rr.toFixed(2)}` : ""}` : "—"}</dd></div>}
+        {!reduce && <div className="bx-risk"><dt>{tpsl && num(sl) ? "Perda no stop" : "Perda máx. (sem stop)"} <i className="bx-tag">TRADEON</i></dt><dd className={`mono ${overRisk ? "dn" : ""}`}>{shown?.loss != null ? `${f(shown.loss)} USDT${shown.rr ? ` · R:R ${shown.rr.toFixed(2)}` : ""}` : "—"}</dd></div>}
       </dl>
-      {overRisk && conn && <p className="note warn" role="alert">A perda no stop passa do seu limite por ordem ({f(conn.maxRiskUsd)} USDT). Reduza a quantidade ou aproxime o stop.</p>}
+      {overRisk && conn && <p className="note warn" role="alert">{tpsl && num(sl) ? "A perda no stop" : "Sem stop, a perda máxima (a margem)"} passa do seu limite por ordem ({f(conn.maxRiskUsd)} USDT). Reduza a quantidade{tpsl && num(sl) ? " ou aproxime o stop" : " ou coloque um stop"}.</p>}
       {!reduce && <div className="tt-sltp bx-tpsl">
-        <label className="bx-chk"><input type="checkbox" checked readOnly aria-describedby="tpsl-note" /> TP/SL <small id="tpsl-note">stop obrigatório no TRADEON</small>{aiTag && <i className="bx-tag ai">preenchido pela IA</i>}</label>
-        <label className="bx-in sm"><input className="mono" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="Take profit (opcional)" aria-label="Take profit" aria-invalid={!!shown?.tpBad} /></label>
-        <label className="bx-in sm"><input className="mono" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="Stop loss" aria-label="Stop loss" aria-invalid={!!shown && (shown.slBad || shown.slBeyondLiq)} /></label>
-        <div className="tt-pct">{[0.5, 1, 2, 3].map((p) => <button type="button" key={p} className="chip" onClick={() => slPct(p)}>SL {p}%</button>)}</div>
+        <label className="bx-chk"><input type="checkbox" checked={tpsl} onChange={(e) => setTpsl(e.target.checked)} aria-label="TP/SL" data-testid="tpsl" /> TP/SL <small>opcional</small>{aiTag && <i className="bx-tag ai">preenchido pela IA</i>}</label>
+        {tpsl && <><label className="bx-in sm"><input className="mono" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="Take profit (opcional)" aria-label="Take profit" aria-invalid={!!shown?.tpBad} /></label>
+        <label className="bx-in sm"><input className="mono" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="Stop loss (opcional)" aria-label="Stop loss" aria-invalid={!!shown && (shown.slBad || shown.slBeyondLiq)} /></label>
+        <div className="tt-pct">{[0.5, 1, 2, 3].map((p) => <button type="button" key={p} className="chip" onClick={() => slPct(p)}>SL {p}%</button>)}</div></>}
       </div>}
       <label className="bx-chk"><input type="checkbox" checked={reduce} onChange={(e) => { setReduce(e.target.checked); setPct(0); setQty(""); }} disabled={!position} /> Somente reduzir{!position && <small>sem posição</small>}</label>
       {block && <p className="note">{block} <a href="/corretora">Minha corretora</a></p>}
@@ -136,8 +135,8 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
               <div><dt>Tipo</dt><dd>{reduce ? "Mercado · somente reduzir" : type === "market" ? "Mercado" : `Limite a ${price}`}</dd></div>
               <div><dt>Quantidade</dt><dd className="mono">{k.q.toFixed(qdp)} {inst.base}</dd></div>
               {!reduce && <><div><dt>Valor · Alavancagem</dt><dd className="mono">{f(k.notional)} USDT · {lev}x</dd></div>
-                <div><dt>Stop-loss</dt><dd className="mono dn">{sl}</dd></div><div><dt>Take-profit</dt><dd className="mono up">{tp || "—"}</dd></div>
-                <div><dt>Perda estimada no stop</dt><dd className="mono">{f(k.loss)} USDT</dd></div></>}
+                <div><dt>Stop-loss</dt><dd className="mono dn">{tpsl && sl ? sl : "sem stop"}</dd></div><div><dt>Take-profit</dt><dd className="mono up">{tpsl && tp ? tp : "—"}</dd></div>
+                <div><dt>{tpsl && num(sl) ? "Perda estimada no stop" : "Perda máxima (margem)"}</dt><dd className="mono">{f(k.loss)} USDT</dd></div></>}
             </dl>
             {err && <p className="note warn" role="alert">{err}</p>}
             <div className="row"><button type="button" className="btn s" onClick={() => { setConfirm(null); setErr(null); }} disabled={busy}>Cancelar</button>
@@ -146,4 +145,25 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
         </div>, document.body)}
     </section>
   );
+}
+
+/** Barra de % (como na corretora): acompanha o dedo, encaixa em 0/25/50/75/100, mostra o valor e aceita digitar o % exato. */
+function PctSlider({ value, onChange, disabled, label }: { value: number; onChange: (v: number) => void; disabled?: boolean; label: string }) {
+  const ref = useRef<HTMLDivElement>(null); const [drag, setDrag] = useState(false); const [txt, setTxt] = useState<string | null>(null);
+  const at = (x: number) => { const r = ref.current!.getBoundingClientRect(); let v = Math.round(((x - r.left) / r.width) * 100); v = Math.max(0, Math.min(100, v)); for (const d of [0, 25, 50, 75, 100]) if (Math.abs(v - d) <= 2) v = d; return v; };
+  const set = (v: number) => { if (!disabled && v !== value) onChange(Math.max(0, Math.min(100, Math.round(v)))); };
+  return (<div className={`pcs${disabled ? " off" : ""}${drag ? " drag" : ""}`}>
+    <div className="pcs-track" ref={ref} role="slider" tabIndex={disabled ? -1 : 0} aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value} aria-valuetext={`${value}%`} aria-disabled={disabled} data-testid="pct-slider"
+      onPointerDown={(e) => { if (disabled) return; e.currentTarget.setPointerCapture(e.pointerId); setDrag(true); set(at(e.clientX)); }}
+      onPointerMove={(e) => { if (drag) set(at(e.clientX)); }} onPointerUp={() => setDrag(false)} onPointerCancel={() => setDrag(false)}
+      onKeyDown={(e) => { const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : e.key === "PageUp" ? 10 : e.key === "PageDown" ? -10 : 0; if (d) { e.preventDefault(); set(value + d); } else if (e.key === "Home") set(0); else if (e.key === "End") set(100); }}
+      style={{ ["--v" as string]: `${value}%` }}>
+      <span className="pcs-rail" /><span className="pcs-fill" />
+      {[0, 25, 50, 75, 100].map((d) => <i key={d} className={`pcs-dot${value >= d ? " on" : ""}`} style={{ left: `${d}%` }} />)}
+      <b className="pcs-thumb">{(drag || value > 0) && <em className="pcs-tip mono">{value}%</em>}</b>
+    </div>
+    <div className="pcs-foot">{[25, 50, 75, 100].map((d) => <button type="button" key={d} disabled={disabled} className={value === d ? "on" : ""} onClick={() => set(d)}>{d}%</button>)}
+      <label className="pcs-in"><input inputMode="numeric" aria-label="Percentual exato" value={txt ?? String(value)} disabled={disabled} onFocus={() => setTxt(String(value))}
+        onChange={(e) => { const t = e.target.value.replace(/\D/g, "").slice(0, 3); setTxt(t); if (t !== "") set(Math.min(100, +t)); }} onBlur={() => setTxt(null)} data-testid="pct-input" />%</label></div>
+  </div>);
 }

@@ -20,7 +20,7 @@ const floorTo = (v: number, step: number) => (step > 0 ? Math.floor(v / step + 1
 const roundTo = (v: number, step: number, mode: "floor" | "ceil" | "round") => (step > 0 ? Math[mode](v / step - (mode === "ceil" ? 1e-9 : mode === "floor" ? -1e-9 : 0)) * step : v);
 export const fmtNum = (v: number, step: number) => v.toFixed(dec(step)).replace(/\.?0+$/, "") || "0";
 
-export interface Plan { req: OrderReq; ref: number; mark: number; rules: SymbolRules; qty: number; estLoss: number; notional: number; fmt: { qty: string; price: string | null; sl: string; tp: string | null } }
+export interface Plan { req: OrderReq; ref: number; mark: number; rules: SymbolRules; qty: number; estLoss: number; notional: number; fmt: { qty: string; price: string | null; sl: string | null; tp: string | null } }
 export type Check = { ok: true; plan: Plan } | { ok: false; reason: string };
 
 /** Confere e normaliza a ordem com dados ao vivo da própria corretora (mesmo ambiente: real ou testnet). Não envia nada. */
@@ -34,20 +34,21 @@ export async function preflight(ex: Exchange, c: Creds, o: OrderReq, limits: { m
   const long = o.side === "long";
   const ref = o.type === "market" ? mark : o.price ?? 0; if (!(ref > 0)) return { ok: false, reason: "invalid_price" };
   if (o.type === "limit" && Math.abs(ref - mark) / mark > 0.15) return { ok: false, reason: "price_far" };
-  // stop arredondado no sentido de MENOS risco (para perto da entrada) e risco recalculado com o valor final
-  const sl = roundTo(o.stopLoss, rules.tickSize, long ? "ceil" : "floor");
-  if (long ? !(sl < ref) : !(sl > ref)) return { ok: false, reason: o.type === "market" ? "stop_crossed" : "stop_wrong_side" };
-  if (long ? !(sl < mark) : !(sl > mark)) return { ok: false, reason: "stop_crossed" };
+  // stop (opcional) arredondado no sentido de MENOS risco (para perto da entrada) e risco recalculado com o valor final
+  const sl = o.stopLoss ? roundTo(o.stopLoss, rules.tickSize, long ? "ceil" : "floor") : null;
+  if (sl !== null && (long ? !(sl < ref) : !(sl > ref))) return { ok: false, reason: o.type === "market" ? "stop_crossed" : "stop_wrong_side" };
+  if (sl !== null && (long ? !(sl < mark) : !(sl > mark))) return { ok: false, reason: "stop_crossed" };
   const tp = o.takeProfit ? roundTo(o.takeProfit, rules.tickSize, long ? "floor" : "ceil") : null;
   if (tp !== null && (long ? !(tp > ref) : !(tp < ref))) return { ok: false, reason: "target_wrong_side" };
   const qty = floorTo(o.qty, rules.qtyStep);
   if (!(qty > 0) || qty < rules.minQty) return { ok: false, reason: "below_min_qty" };
   const notional = qty * ref; if (notional < rules.minNotional) return { ok: false, reason: "below_min_notional" };
-  const fee = A[ex].fee; const estLoss = qty * Math.abs(ref - sl) + notional * fee * 2 + (o.type === "market" ? notional * SLIP_PCT / 100 : 0);
+  const fee = A[ex].fee; // sem stop, a perda máxima considerada é a margem inteira (liquidação)
+  const estLoss = (sl !== null ? qty * Math.abs(ref - sl) : notional / o.leverage) + notional * fee * 2 + (o.type === "market" ? notional * SLIP_PCT / 100 : 0);
   if (estLoss > limits.maxRiskUsd * 1.02) return { ok: false, reason: "risk_limit" };
   const price = o.type === "limit" ? roundTo(ref, rules.tickSize, "round") : null;
   return { ok: true, plan: { req: { ...o, qty, stopLoss: sl, takeProfit: tp, price }, ref, mark, rules, qty, estLoss, notional,
-    fmt: { qty: fmtNum(qty, rules.qtyStep), price: price !== null ? fmtNum(price, rules.tickSize) : null, sl: fmtNum(sl, rules.tickSize), tp: tp !== null ? fmtNum(tp, rules.tickSize) : null } } };
+    fmt: { qty: fmtNum(qty, rules.qtyStep), price: price !== null ? fmtNum(price, rules.tickSize) : null, sl: sl !== null ? fmtNum(sl, rules.tickSize) : null, tp: tp !== null ? fmtNum(tp, rules.tickSize) : null } } };
 }
 
 /** Envia. Em falha de rede/tempo esgotado consulta a ordem pelo nosso ID antes de concluir (sem duplicar). */
