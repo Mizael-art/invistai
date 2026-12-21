@@ -15,15 +15,16 @@ export default async function Assinatura({ searchParams }: { searchParams: Promi
   const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Fassinatura");
   const sp = await searchParams; const { lang, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
   const [payments, events, quota] = await Promise.all([listPayments(), listPlanEvents(), aiQuota()]);
-  const s = ent.sub; const configured = !!stripeEnv();
+  const s = ent.sub; const env = stripeEnv(); const configured = !!env;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" }) : "—");
   const st = s?.status ?? "none";
   return (<>
-    <div className="page-h"><div><h1>{tr("pl.title")}</h1><p className="mt" style={{ margin: "6px 0 0" }}>{tr("pl.sub")}</p></div></div>
+    <div className="page-h pz-hero"><div><span className="kicker">TRADEON</span><h1>{tr("pl.title")}</h1><p className="mt" style={{ margin: "6px 0 0" }}>{tr("pl.sub")}</p></div></div>
     {sp.checkout === "success" && <p className="note" role="status" data-testid="checkout-success">{tr("pl.ok")}</p>}
     {sp.checkout === "cancel" && <p className="note" role="status">{tr("pl.cancelled")}</p>}
     {!configured && <p className="note" role="status" data-testid="billing-off">{tr("pl.notConfigured")}</p>}
 
+    <PlanCards current={ent.plan} configured={configured} hasCustomer={!!s?.provider_customer_id} labels={labels} lang={lang === "pt" ? "pt" : "en"} yearly={{ pro: !!env?.pricesYear.pro, max: !!env?.pricesYear.max }} />
     <section className="card sub-sum" aria-label={tr("pl.currentPlan")} data-testid="sub-summary">
       <div><small>{tr("pl.currentPlan")}</small><b data-testid="cur-plan">{PLANS[ent.plan].name}</b></div>
       <div><small>Status</small><b><span className={`bd ${st === "active" || st === "trialing" ? "" : st === "past_due" ? "a" : st === "none" ? "v" : "r"}`} data-testid="cur-status">{tr(`pl.st.${st}` as never)}</span></b></div>
@@ -35,8 +36,6 @@ export default async function Assinatura({ searchParams }: { searchParams: Promi
     {s?.cancel_at_period_end && ent.plan !== "free" && <p className="note" role="status">{tr("pl.cancelNote", { date: date(s.current_period_end) })}</p>}
     {st === "past_due" && ent.plan !== "free" && <p className="note" role="alert">{tr("pl.pastDueNote", { date: date(s?.current_period_end ?? null) })}</p>}
 
-    <div className="seg" style={{ width: "auto", alignSelf: "flex-start" }} role="group" aria-label={tr("pl.monthly")}><span className="on" style={{ padding: "0 18px", display: "inline-flex", alignItems: "center", minHeight: 36, borderRadius: 9 }}>{tr("pl.monthly")}</span></div>
-    <PlanCards current={ent.plan} configured={configured} hasCustomer={!!s?.provider_customer_id} labels={labels} />
 
     <section className="card" aria-labelledby="pay-h">
       <h2 id="pay-h">{tr("pl.payments")}</h2>

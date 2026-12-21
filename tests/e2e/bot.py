@@ -31,9 +31,13 @@ try:
         t = p2.inner_text("main")
         check("painel: aviso de SIMULAÇÃO e as duas contas (validada e laboratório)", "SIMULAÇÃO" in t and "Bot swing (validado)" in t and "Laboratório day trade" in t and "1.000,00 USDT" in t, t[:300])
         check("aba Abertas mostra cartões de posição (ou aviso sem posição)", p2.locator("[data-testid=bot-pos]").count() > 0 or "Nenhuma posição aberta" in p2.inner_text("main"))
+        check("três contas: principal, laboratório swing e day", "Laboratório swing" in t)
+        vt = p2.inner_text("[data-testid=bot-validation]"); check("validação à frente: cada estratégia com progresso até 40 trades e regra explícita", p2.locator("[data-testid=bv-row]").count() >= 7 and "0/40 trades" in vt and "vai sozinha para a conta principal" in vt and "Em validação" in vt, vt[:300])
+        r0 = p2.inner_text(".bot-res") if p2.locator(".bot-res").count() else ""
         p2.get_by_role("tab", name="Registro").click(); check("registro mostra a criação das contas", "Conta simulada criada" in p2.inner_text(".bot-log"))
         p2.get_by_role("tab", name="Pesquisa e backtest").click(); r = p2.inner_text(".bot-res")
         check("pesquisa: aprovadas e reprovadas com critério explícito", "aprovada" in r and "reprovada" in r and "fora da amostra" in r)
+        check("pesquisa: reteste em 30 criptos com o resultado da Tartaruga", "30 criptos" in r and "não se sustentou" in r)
         p2.goto(B + "/"); p2.click("[data-testid=user-menu]") if p2.locator("[data-testid=user-menu]").count() else None
         mb = b.new_context(viewport={"width": 390, "height": 844}, storage_state=c2.storage_state()).new_page(); mb.goto(B + "/bot"); mb.wait_for_selector("[data-testid=bot-acc-principal]")
         check("mobile: sem rolagem horizontal da página", not mb.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))

@@ -3,13 +3,13 @@ import { createHmac } from "node:crypto";
 import { can, effectivePlan, minPlanFor, PLANS, brl } from "@/lib/plans";
 import { formEncode, verifyStripeSignature, mapStatus, readSub, stripeEnv, planFromPrice } from "@/lib/billing/stripe";
 
-const env = { secretKey: "sk_test_x", webhookSecret: "whsec_x", prices: { pro: "price_pro", max: "price_max" }, apiBase: "https://api.stripe.com", dbSecret: "d".repeat(40) };
+const env = { secretKey: "sk_test_x", webhookSecret: "whsec_x", prices: { pro: "price_pro", max: "price_max" }, pricesYear: { pro: "price_pro_y" }, apiBase: "https://api.stripe.com", dbSecret: "d".repeat(40) };
 const sign = (payload: string, t: number, secret = env.webhookSecret) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex")}`;
 
 describe("planos e permissões", () => {
   it("matriz FREE/PRO/MAX conforme especificação", () => {
     expect(["ai_unlimited", "calls", "vip_portfolios", "bots", "broker_api", "auto_calls"].map((f) => [can("free", f as never), can("pro", f as never), can("max", f as never)])).toEqual([[false, true, true], [false, true, true], [false, true, true], [false, false, true], [false, false, true], [false, false, true]]);
-    expect([PLANS.free.priceCents, PLANS.pro.priceCents, PLANS.max.priceCents]).toEqual([0, 3000, 5000]);
+    expect([PLANS.free.priceCents, PLANS.pro.priceCents, PLANS.max.priceCents]).toEqual([0, 3990, 7990]); expect([PLANS.pro.yearCents, PLANS.max.yearCents]).toEqual([PLANS.pro.priceCents * 10, PLANS.max.priceCents * 10]);
     expect(minPlanFor("calls")).toBe("pro"); expect(minPlanFor("bots")).toBe("max");
     expect(brl(3000).replace(/\s/g, " ")).toBe("R$ 30"); expect(brl(4990).replace(/\s/g, " ")).toBe("R$ 49,90");
   });
@@ -45,7 +45,7 @@ describe("Stripe", () => {
     expect(readSub(env, { ...base, current_period_end: 1765000000, items: { data: [{ price: { id: "price_max" } }] } })).toMatchObject({ plan: "max", status: "active", periodEnd: new Date(1765000000e3).toISOString(), userId: base.metadata.user_id });
     expect(readSub(env, { ...base, items: { data: [{ price: { id: "price_pro" }, current_period_end: 1766000000 }] } })).toMatchObject({ plan: "pro", periodEnd: new Date(1766000000e3).toISOString() });
     expect(readSub(env, { ...base, metadata: { user_id: "x' or 1=1" }, items: { data: [{ price: { id: "price_x" } }] } })).toMatchObject({ plan: null, userId: null });
-    expect(planFromPrice(env, "price_pro")).toBe("pro"); expect(planFromPrice(env, undefined)).toBeNull();
+    expect(planFromPrice(env, "price_pro")).toBe("pro"); expect(planFromPrice(env, undefined)).toBeNull(); expect(planFromPrice(env, "price_pro_y")).toBe("pro"); expect(planFromPrice(env, "price_x")).toBeNull();
   });
   it("sem todas as variáveis (ou segredo do banco curto) a cobrança fica desligada", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk"); vi.stubEnv("STRIPE_WEBHOOK_SECRET", "wh"); vi.stubEnv("STRIPE_PRICE_PRO", "p1"); vi.stubEnv("STRIPE_PRICE_MAX", "p2"); vi.stubEnv("BILLING_DB_SECRET", "curto");

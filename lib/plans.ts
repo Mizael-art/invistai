@@ -6,10 +6,11 @@ export const FEATURES = ["ai_unlimited", "calls", "vip_portfolios", "bots", "bro
 export type Feature = (typeof FEATURES)[number];
 
 export const AI_FREE_LIMIT = 3;
-export const PLANS: Record<PlanId, { name: string; priceCents: number; rank: number; features: Record<Feature, boolean> }> = {
-  free: { name: "Free", priceCents: 0, rank: 0, features: { ai_unlimited: false, calls: false, vip_portfolios: false, bots: false, broker_api: false, auto_calls: false, radar: false } },
-  pro: { name: "Pro", priceCents: 3000, rank: 1, features: { ai_unlimited: true, calls: true, vip_portfolios: true, bots: false, broker_api: false, auto_calls: false, radar: true } },
-  max: { name: "Max", priceCents: 5000, rank: 2, features: { ai_unlimited: true, calls: true, vip_portfolios: true, bots: true, broker_api: true, auto_calls: true, radar: true } },
+/** Preço mensal e anual (anual = 10 meses: 2 meses grátis). */
+export const PLANS: Record<PlanId, { name: string; priceCents: number; yearCents: number; rank: number; features: Record<Feature, boolean> }> = {
+  free: { name: "Free", priceCents: 0, yearCents: 0, rank: 0, features: { ai_unlimited: false, calls: false, vip_portfolios: false, bots: false, broker_api: false, auto_calls: false, radar: false } },
+  pro: { name: "Pro", priceCents: 3990, yearCents: 39900, rank: 1, features: { ai_unlimited: true, calls: true, vip_portfolios: true, bots: false, broker_api: false, auto_calls: false, radar: true } },
+  max: { name: "Max", priceCents: 7990, yearCents: 79900, rank: 2, features: { ai_unlimited: true, calls: true, vip_portfolios: true, bots: true, broker_api: true, auto_calls: true, radar: true } },
 };
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && (PLAN_IDS as readonly string[]).includes(v);
 export const can = (plan: PlanId, f: Feature) => PLANS[plan].features[f];

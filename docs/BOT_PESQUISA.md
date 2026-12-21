@@ -32,3 +32,20 @@ Testamos 13 estratégias, então parte do resultado pode ser sorte. Taxa de acer
 pausa automática de novas entradas com queda de 15% desde o pico, sem novas entradas depois de perder 3% no dia. Nada é enviado à corretora.
 
 Reproduzir: `npx tsx scripts/research.ts <pasta com SYMBOL_60.json> saida.json` (o histórico vem de `/api/bot/history`, protegido por segredo).
+
+## Reteste ampliado — 30 criptos (21/12/2026)
+
+**Dados:** velas de 4h da Bybit, mar/2024 → dez/2026. Às 12 moedas originais somaram-se 18: ADA, LTC, DOT, TRX, BCH, ATOM, APT, ARB, OP, INJ, TIA, SEI, WLD, FIL, AAVE, UNI, ETC, HBAR.
+Script: `npx tsx scripts/research-swing.ts <pasta 1h> <pasta 4h> saida.json` (resultado em `lib/bot/research-swing.json`).
+
+**Universo novo (parâmetros já fixados, moedas nunca vistas):** Rompimento 4h — 1.505 trades, PF 1,05, +0,02R (positivo, porém fraco);
+Tartaruga diária — 275 trades, PF 0,95, −0,03R (não se sustentou).
+
+**Walk-forward 60/40 nas 30 moedas** (novo critério extra: mínimo do intervalo de 90% da expectativa > 0):
+Rompimento 4h **aprovado** de novo (444 trades, PF 1,39, +0,17R, 22/30 no lucro). Tartaruga diária reprovada (só 9/30 no lucro).
+Perto de passar: Cruzamento EMA 4h (PF 1,22), Supertrend 4h (PF 1,22), Pullback 4h (PF 1,13).
+
+**Mudanças no bot:** conta principal só com o Rompimento 4h; Tartaruga diária e as três "quase aprovadas" vão para o **Laboratório swing**,
+rodando em paralelo em 30 moedas. **Validação à frente automática** (`lib/bot/validate.ts`): com 40 trades, PF ≥ 1,2, expectativa ≥ 0,08R e
+mínimo do IC 90% > 0 a estratégia é promovida para a principal; uma validada com máximo do IC 90% < 0 é rebaixada. Laboratórios arriscam 0,5% por trade,
+sem pausa e com até 120 posições, para não perder sinais (o que conta ali é o resultado em R).

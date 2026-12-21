@@ -1,14 +1,18 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { RULE, eta, summary, type FStat } from "@/lib/bot/validate";
+import swing from "@/lib/bot/research-swing.json";
 
 interface Acc { id: string; name: string; description: string; validated: boolean; start_equity: number; equity: number; peak: number; paused: boolean; pause_reason: string | null; config: { strategies?: { id: string }[] } }
 interface Pos { trail_atr?: number | null; max_until?: string | null; fees?: number | null; funding?: number | null; id: string; account_id: string; strategy_id: string; symbol: string; side: "long" | "short"; status: string; entry: number; qty: number; stop: number; initial_stop: number; target: number | null; risk_usd: number; opened_at: string; closed_at: string | null; exit: number | null; pnl: number | null; r: number | null; reason: string | null; why: string | null }
 interface Ev { id: number; at: string; account_id: string | null; kind: string; message: string }
-interface View { accounts: Acc[]; positions: Pos[]; events: Ev[]; equity: [string, string, number][]; state: Record<string, string> }
+interface View { accounts: Acc[]; positions: Pos[]; events: Ev[]; equity: [string, string, number][]; state: Record<string, unknown> }
 interface Row { id: string; name: string; style: string; tf: string; params: Record<string, number>; is: { trades: number; pfR: number; expR: number } | null; oos: { trades: number; pfR: number; expR: number; winRate: number } | null; assetsPositive: string; medianDD: number; valid: boolean }
 export interface Research { generatedAt: string; cut: string; from: string; to: string; symbols: string[]; costs: string; risk: string; report: Row[] }
 
-const NAMES: Record<string, string> = { swing_donchian_4h: "Rompimento 4h", swing_turtle_1d: "Tartaruga diária", day_donchian: "Rompimento 1h", day_supertrend_mtf: "Supertrend 1h" };
+const NAMES: Record<string, string> = { swing_donchian_4h: "Rompimento 4h", swing_turtle_1d: "Tartaruga diária", day_donchian: "Rompimento 1h", day_supertrend_mtf: "Supertrend 1h", swing_ema_4h: "Cruzamento EMA 4h", swing_supertrend_4h: "Supertrend 4h", swing_pullback_4h: "Pullback 4h" };
+const ST_L: Record<string, string> = { principal: "Validada · conta principal", promoted: "Promovida · conta principal", lab: "Em validação", demoted: "Rebaixada · laboratório" };
+type SRow = { id: string; tf: string; oos: { trades: number; pfR: number; expR: number }; assetsPositive: string; valid: boolean };
 const f2 = (v: number | null | undefined, d = 2) => (v == null || !Number.isFinite(+v) ? "—" : (+v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
 const fp = (v: number) => (v >= 100 ? f2(v, 2) : v >= 1 ? f2(v, 4) : (+v).toPrecision(5));
 const ago = (iso: string) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60e3); return m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
@@ -68,7 +72,8 @@ export function BotDashboard({ research }: { research: Research }) {
   const unreal = (p: Pos) => (px[p.symbol] ? +p.qty * (px[p.symbol] - +p.entry) * (p.side === "long" ? 1 : -1) : null);
   if (err) return <p className="note warn" role="alert">{err === "forbidden" ? "Somente o administrador vê o bot." : "Não foi possível carregar o bot agora."}</p>;
   if (!v) return <div className="sk" style={{ height: 160 }} aria-label="Carregando" />;
-  const last = v.state["meta:last_tick"];
+  const last = v.state["meta:last_tick"] as string | undefined; const val = (v.state["meta:validation"] ?? {}) as Record<string, FStat>;
+  const strats = [...new Set(v.accounts.flatMap((a) => (a.config.strategies ?? []).map((s) => s.id)))];
   return (<div className="bot">
     <p className="note bot-sim" role="note"><b>SIMULAÇÃO.</b> Resultados com taxas, slippage e funding estimados; nenhuma ordem é enviada. {last ? <>Último ciclo: {ago(last)}.</> : <>O bot ainda não rodou.</>}</p>
     <div className="bot-accs">{v.accounts.map((a) => {
@@ -84,6 +89,7 @@ export function BotDashboard({ research }: { research: Research }) {
         <p className="mt bot-desc">{a.description}</p>{a.pause_reason && <p className="note warn">{a.pause_reason}</p>}
       </section>);
     })}</div>
+    <Validation strats={strats} val={val} accs={v.accounts} />
     <div className="seg bot-tabs" role="tablist">{([["open", `Abertas (${open.length})`], ["closed", `Fechadas (${closed.length})`], ["log", "Registro"], ["research", "Pesquisa e backtest"]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab === "open" && (open.length ? <div className="bp-list">{open.map((p) => <PosCard key={p.id} p={p} px={px[p.symbol] ?? null} />)}</div>
       : <div className="card empty"><b>Nenhuma posição aberta.</b><span>As estratégias de swing esperam rompimentos no fechamento das velas de 4h e diárias; podem passar dias sem sinal.</span></div>)}
@@ -97,7 +103,29 @@ export function BotDashboard({ research }: { research: Research }) {
       <div className="bot-tbl"><div className="bot-tr bot-th bot-r"><span>Estratégia</span><span>Estilo · TF</span><span>Trades (fora)</span><span>Fator de lucro</span><span>Expectativa</span><span>Ativos no lucro</span><span>Resultado</span></div>
         {research.report.map((r) => <div key={r.id} className="bot-tr bot-r"><span>{r.name}</span><span className="mt">{r.style === "day" ? "Day" : "Swing"} · {r.tf === "60" ? "1h" : r.tf === "240" ? "4h" : "1D"}</span><span className="mono">{r.oos?.trades ?? "—"}</span>
           <span className={`mono ${(r.oos?.pfR ?? 0) >= 1 ? "up" : "dn"}`}>{f2(r.oos?.pfR)}</span><span className="mono">{f2(r.oos?.expR, 3)}R</span><span className="mono">{r.assetsPositive}</span><span className={`bd ${r.valid ? "" : "warnb"}`}>{r.valid ? "aprovada" : "reprovada"}</span></div>)}</div>
+      <h3>Reteste ampliado: 30 criptos ({new Date(swing.from).toLocaleDateString("pt-BR")} a {new Date(swing.to).toLocaleDateString("pt-BR")}, velas de 4h)</h3>
+      <p className="mt">Mesma regra de aprovação, agora também exigindo que o mínimo do intervalo de 90% da expectativa seja positivo. As 2 estratégias aprovadas antes foram testadas, com os parâmetros já fixados, em 18 moedas que nunca tinham visto: {swing.freshUniverse.map((f) => `${NAMES[f.id as string] ?? f.id} fator ${f2(f.pfR as number)} e ${f2(f.expR as number, 3)}R em ${f.trades} trades`).join("; ")}. Resultado: o Rompimento 4h se confirmou nas 30 moedas; a Tartaruga diária não se sustentou e voltou para o laboratório.</p>
+      <div className="bot-tbl"><div className="bot-tr bot-th bot-r"><span>Estratégia</span><span>TF</span><span>Trades (fora)</span><span>Fator de lucro</span><span>Expectativa</span><span>Ativos no lucro</span><span>Resultado</span></div>
+        {(swing.report as SRow[]).map((r) => <div key={r.id} className="bot-tr bot-r"><span>{NAMES[r.id] ?? r.id}</span><span className="mt">{r.tf === "240" ? "4h" : "1D"}</span><span className="mono">{r.oos.trades}</span><span className={`mono ${r.oos.pfR >= 1 ? "up" : "dn"}`}>{f2(r.oos.pfR)}</span><span className="mono">{f2(r.oos.expR, 3)}R</span><span className="mono">{r.assetsPositive}</span><span className={`bd ${r.valid ? "" : "warnb"}`}>{r.valid ? "aprovada" : "reprovada"}</span></div>)}</div>
       <p className="mt">Nenhuma estratégia de day trade em 1h passou: depois de taxas e slippage, todas perderam fora da amostra. Por isso a conta principal só opera swing; o day trade roda separado, como laboratório.</p>
     </section>}
   </div>);
+}
+
+/** Validação à frente: cada estratégia junta trades reais da simulação; com 40 trades e números bons ela é promovida sozinha. */
+function Validation({ strats, val, accs }: { strats: string[]; val: Record<string, FStat>; accs: Acc[] }) {
+  const where = (id: string) => accs.find((a) => (a.config.strategies ?? []).some((s) => s.id === id))?.id ?? "";
+  const rows = strats.map((id) => { const f = val[id]; const x = f ? summary(f) : null; const st = f?.status ?? (where(id) === "principal" ? "principal" : "lab"); return { id, f, x, st, eta: f ? eta(f) : null }; })
+    .sort((a, b) => (a.st === "lab" ? 1 : 0) - (b.st === "lab" ? 1 : 0) || (b.x?.n ?? 0) - (a.x?.n ?? 0));
+  return (<section className="card bot-val" data-testid="bot-validation">
+    <h2>Validação à frente</h2>
+    <p className="mt">Backtest aprova, mas o que conta é o resultado daqui para frente. Todas as estratégias rodam em paralelo em 30 moedas. Com <b>{RULE.minTrades} trades</b>, fator de lucro ≥ {f2(RULE.pf, 1)}, expectativa ≥ {f2(RULE.expR)}R e margem estatística positiva (intervalo de 90%), a candidata vai sozinha para a conta principal. Se uma validada ficar claramente negativa, ela sai.</p>
+    <div className="bv-list">{rows.map((r) => { const n = r.x?.n ?? 0; const pct = Math.min(100, (n / RULE.minTrades) * 100);
+      return (<div key={r.id} className="bv-row" data-testid="bv-row">
+        <div className="bv-h"><b>{NAMES[r.id] ?? r.id}</b><span className={`bd ${r.st === "lab" || r.st === "demoted" ? "warnb" : ""}`}>{ST_L[r.st]}</span></div>
+        <div className="bv-bar" role="progressbar" aria-valuemin={0} aria-valuemax={RULE.minTrades} aria-valuenow={n}><i style={{ width: `${pct}%` }} /></div>
+        <div className="bv-kpi mono"><span>{n}/{RULE.minTrades} trades</span><span>fator {r.x && n ? f2(r.x.pf) : "—"}</span><span className={r.x && r.x.expR >= 0 ? "up" : "dn"}>{r.x && n ? `${r.x.expR >= 0 ? "+" : ""}${f2(r.x.expR)}R` : "—"}</span><span className="mt">{n >= 2 && r.x ? `IC90 ${f2(r.x.lo90)} a ${f2(r.x.hi90)}R` : ""}</span>
+          <span className="mt">{n >= RULE.minTrades ? "amostra completa" : r.eta != null ? `~${r.eta} dia(s) para decidir` : "aguardando os primeiros trades"}</span></div>
+      </div>); })}</div>
+  </section>);
 }

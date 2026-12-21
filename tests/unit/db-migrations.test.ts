@@ -116,9 +116,9 @@ describe("Etapa 1 — planos, assinaturas e cota da IA (Postgres real)", () => {
   beforeAll(async () => {
     await db.query("insert into auth.users (id, email) values ($1,'c@t.com'), ($2,'d@t.com')", [C, D]);
   });
-  it("catálogo com FREE R$0 (3 mensagens), PRO R$30 e MAX R$50 (IA ilimitada)", async () => {
+  it("catálogo com FREE R$0 (3 mensagens), PRO R$39,90 e MAX R$79,90 (IA ilimitada)", async () => {
     const r = await db.query("select id, price_cents, ai_message_limit from public.subscription_plans order by sort");
-    expect(r.rows).toEqual([{ id: "free", price_cents: 0, ai_message_limit: 3 }, { id: "pro", price_cents: 3000, ai_message_limit: null }, { id: "max", price_cents: 5000, ai_message_limit: null }]);
+    expect(r.rows).toEqual([{ id: "free", price_cents: 0, ai_message_limit: 3 }, { id: "pro", price_cents: 3990, ai_message_limit: null }, { id: "max", price_cents: 7990, ai_message_limit: null }]);
   });
   it("toda conta nova nasce com assinatura FREE", async () => {
     const r = await db.query<{ plan_id: string; status: string }>("select plan_id, status from public.subscriptions where user_id = $1", [C]);
