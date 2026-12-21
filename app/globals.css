@@ -1441,3 +1441,19 @@ main:focus,main[tabindex="-1"]:focus{outline:none}
 .bal-pnl{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}.bal-pnl span{display:flex;flex-direction:column}.bal-pnl i{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#A6A098}.bal-pnl b{font-size:14px!important;font-weight:600}
 .bal-card.empty .bal-empty{font-size:12.5px}
 .bal-wrap .src{margin:0}
+/* terminal: anula a classe .tt antiga (ficha de trade em modal), que criava uma segunda rolagem e uma caixa com borda */
+main>.tt{max-height:none!important;overflow:visible!important;background:none!important;border:0!important;border-radius:0!important;padding:0!important;box-shadow:none!important;width:100%!important;display:flex!important;flex-direction:column}
+@media (max-width:860px){main:has(>.tt){padding:4px 14px calc(170px + env(safe-area-inset-bottom))}.bx-top{padding-top:6px}}
+.tt-ema{display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px}
+@media (max-width:860px){
+  .tt-cbar{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tt-cbar::-webkit-scrollbar{display:none}
+  .tt-cbar .seg{background:none;border:0;padding:0;gap:0}.tt-cbar .seg button{background:none!important;color:var(--mt)!important;font-weight:600;min-height:32px;padding:0 9px;font-size:14px;box-shadow:none}
+  .tt-cbar .seg button[aria-pressed=true]{color:var(--tx)!important;font-weight:800}
+  .tt-ctools{flex-wrap:nowrap;margin-left:auto}.tt-ctools .chip{min-height:28px;padding:0 8px;font-size:11.5px;border-color:var(--bd)!important;background:none!important;color:var(--mt)!important}
+  .tt-ctools .chip[aria-pressed=true]{color:var(--tx)!important;border-color:var(--bd2)!important}
+  .tt-ohlc{font-size:11px;gap:6px}.tt-ema{font-size:11px;gap:8px}
+  .bx-notice{padding:6px 0}.bx-notice>button:first-of-type{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}
+  .tt-cv{height:min(52vh,420px)}
+  .bx-price b{font-size:28px}
+}
+@media (max-width:860px){.tt-cbar .seg{flex-wrap:nowrap;flex:none;display:flex}.tt-cbar .seg button{flex:none;padding:0 7px}}
