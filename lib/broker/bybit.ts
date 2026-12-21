@@ -113,3 +113,33 @@ export async function bybitCancelById(c: Creds, symbol: string, orderId: string)
   const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderId });
   if (r.retCode !== 0 && r.retCode !== 110001) throw new ExchangeReject(`${r.retMsg ?? "cancelamento recusado"} (${r.retCode})`);
 }
+
+/* ---------- Operações para robôs (grid, DCA, combo) ---------- */
+import type { BotEx, BotOpenOrder, BotPosition } from "./bots";
+export const bybitBot = (c: Creds): BotEx => ({
+  async setLeverage(symbol, lev) { const r = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol, buyLeverage: String(lev), sellLeverage: String(lev) }); if (r.retCode !== 0 && r.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${r.retMsg ?? r.retCode}`); },
+  async order(o) {
+    const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "buy" ? "Buy" : "Sell", orderType: o.type === "market" ? "Market" : "Limit", qty: o.qty, positionIdx: 0, orderLinkId: o.clientId, timeInForce: o.type === "market" ? "IOC" : "GTC", reduceOnly: o.reduceOnly };
+    if (o.price) body.price = o.price;
+    const r = await raw(c, "POST", "/v5/order/create", {}, body); if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "recusada"} (${r.retCode})`);
+    return String((r.result ?? {}).orderId ?? "");
+  },
+  async cancel(symbol, clientId) { const r = await raw(c, "POST", "/v5/order/cancel", {}, { category: "linear", symbol, orderLinkId: clientId }); if (r.retCode !== 0 && r.retCode !== 110001) throw new ExchangeReject(`${r.retMsg ?? "cancelamento recusado"} (${r.retCode})`); },
+  async open(symbol) {
+    const out: BotOpenOrder[] = []; let cursor = "";
+    for (let i = 0; i < 5; i++) { const r = await get(c, "/v5/order/realtime", { category: "linear", symbol, limit: "50", ...(cursor ? { cursor } : {}) });
+      for (const o of list(r)) out.push({ clientId: String(o.orderLinkId ?? ""), side: o.side === "Buy" ? "buy" : "sell", price: num(o.price), qty: num(o.qty) ?? 0, filled: num(o.cumExecQty) ?? 0, reduceOnly: !!o.reduceOnly });
+      cursor = String(r.nextPageCursor ?? ""); if (!cursor) break; }
+    return out;
+  },
+  async status(symbol, clientId) { const q = await bybitQuery(c, symbol, clientId); return q ? { status: q.status, filled: q.filledQty ?? 0, avg: q.avgPrice } : null; },
+  async position(symbol): Promise<BotPosition | null> {
+    const p = list(await get(c, "/v5/position/list", { category: "linear", symbol }))[0]; const size = num(p?.size) ?? 0;
+    return p && size > 0 ? { side: p.side === "Sell" ? "short" : "long", size, avg: num(p.avgPrice) ?? 0, upnl: num(p.unrealisedPnl) ?? 0, liq: num(p.liqPrice) } : null;
+  },
+  async setStop(symbol, _side, price) {
+    const r = await raw(c, "POST", "/v5/position/trading-stop", {}, { category: "linear", symbol, stopLoss: price ?? "0", slTriggerBy: "MarkPrice", tpslMode: "Full", slOrderType: "Market", positionIdx: 0 });
+    if (r.retCode !== 0 && r.retCode !== 34040) throw new ExchangeReject(`stop: ${r.retMsg ?? r.retCode}`);   // 34040 = não mudou
+  },
+  mark: (symbol) => bybitMark(c, symbol), rules: (symbol) => bybitRules(c, symbol),
+});

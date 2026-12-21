@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 const ITEMS: [string, string, string][] = [
-  ["/trade", "candles", "Futuros"], ["/oportunidades", "target", "Oportunidades IA"], ["/ia", "sparkle", "TRADEON IA"], ["/achador", "radar", "Calls"],
-  ["/corretora", "wallet", "Ativos"], ["/aprender", "learn", "Aprender"], ["/noticias", "news", "Notícias"], ["/vip", "vip", "VIP"],
+  ["/trade", "candles", "Futuros"], ["/oportunidades", "target", "Oportunidades IA"], ["/ia", "sparkle", "TRADEON IA"], ["/robos", "bot", "Robôs"],
+  ["/corretora", "wallet", "Ativos"], ["/aprender", "learn", "Aprender"], ["/achador", "radar", "Calls"], ["/vip", "vip", "VIP"],
 ];
 /** Atalhos em grade, como no app de uma corretora. */
 export function QuickGrid({ extra }: { extra?: [string, string, string] }) {

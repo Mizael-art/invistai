@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "admin_audit_logs", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "call_signals", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "trade_bot_events", "trade_bots", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -610,5 +610,29 @@ describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket priva
     expect(await fails(as(A, () => db.query("select * from public.bot_positions")))).toBe(true);
     await db.query("insert into auth.users (id, email, encrypted_password) values ($1, 'adm@t.com', 'h') on conflict do nothing", [Adm]); await db.query("insert into public.app_admins (user_id) values ($1) on conflict do nothing", [Adm]);
     const v = (await as(Adm, () => db.query<{ j: { positions: unknown[]; events: unknown[] } }>("select public.bot_view() j"))).rows[0].j; expect(v.positions).toHaveLength(1); expect(v.events.length).toBeGreaterThan(0);
+  });
+  it("robôs reais: criação só com segredo + dono, limites (alavancagem, contrato ocupado, publicar VIP), parar, vitrine sem dados pessoais", async () => {
+    const S = "s".repeat(40), U = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1", O = "a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2";
+    await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
+    for (const [id, e] of [[U, "tbu@t.com"], [O, "tbo@t.com"]]) await db.query("insert into auth.users (id, email, encrypted_password) values ($1, $2, 'h') on conflict do nothing", [id, e]);
+    const conn = (await db.query<{ id: string }>("insert into public.broker_connections (user_id, exchange, key_hint, key_enc, secret_enc, trading_enabled, max_leverage, status, can_trade) values ($1, 'bybit', 'h', 'ke', 'se', true, 5, 'active', true) returning id", [U])).rows[0].id;
+    const P = (x: object = {}) => JSON.stringify({ connection_id: conn, type: "grid", symbol: "BTCUSDT", symbols: ["BTCUSDT"], params: { lower: 1, upper: 2 }, investment: 100, leverage: 3, ...x });
+    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", ["e".repeat(40), P()])))).toBe(true);
+    expect(await fails(as(O, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P()])))).toBe(true);                       // conexão de outro usuário
+    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P({ leverage: 9 })])))).toBe(true);        // acima do limite da conexão
+    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P({ public: true })])))).toBe(true);       // publicar sem VIP/MAX
+    const id = (await as(U, () => db.query<{ id: string }>("select public.tb_create($1, $2::jsonb) id", [S, P()]))).rows[0].id;
+    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P({ type: "combo", symbols: ["ETHUSDT", "BTCUSDT"] })])))).toBe(true); // contrato ocupado
+    expect(await fails(as(U, () => db.query("select * from public.trade_bots")))).toBe(true);
+    const l = (await as(null, () => db.query<{ j: { bot: { id: string }; conn: { key_enc: string } }[] }>("select public.tb_load($1, 10) j", [S]))).rows[0].j; expect(l).toHaveLength(1); expect(l[0].conn.key_enc).toBe("ke");
+    expect(await fails(as(null, () => db.query("select public.tb_load($1, 10)", ["e".repeat(40)])))).toBe(true);
+    await as(null, () => db.query("select public.tb_save($1, $2::jsonb)", [S, JSON.stringify([{ id, status: "running", state: { x: 1 }, realized_delta: 2.5, unrealized: 1, events: [{ kind: "pair", message: "ok" }] }])]));
+    await db.query("update public.trade_bots set public = true where id = $1", [id]);
+    const pub = (await as(null, () => db.query<{ j: Record<string, unknown>[] }>("select public.tb_public('grid') j"))).rows[0].j; expect(pub).toHaveLength(1); expect(pub[0].roi).toBe(3.5); expect(pub[0]).not.toHaveProperty("user_id"); expect(pub[0]).not.toHaveProperty("state");
+    expect((await as(O, () => db.query<{ n: number }>("select public.tb_stop($1) n", [id]))).rows[0].n).toBe(0);   // outro usuário não para
+    expect((await as(U, () => db.query<{ n: number }>("select public.tb_stop(null) n"))).rows[0].n).toBe(1);
+    await as(null, () => db.query("select public.tb_save($1, $2::jsonb)", [S, JSON.stringify([{ id, status: "running" }])]));   // "parar" prevalece sobre o ciclo
+    expect((await db.query<{ status: string }>("select status from public.trade_bots where id = $1", [id])).rows[0].status).toBe("stopping");
+    const mine = (await as(U, () => db.query<{ j: { bot: Record<string, unknown>; events: unknown[] }[] }>("select public.tb_mine() j"))).rows[0].j; expect(mine[0].bot).not.toHaveProperty("state"); expect(mine[0].events.length).toBeGreaterThan(1);
   });
 });

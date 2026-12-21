@@ -13,7 +13,7 @@ export async function listConnections(): Promise<Conn[] | null> {
 }
 export const aad = (userId: string, ex: Exchange) => `${userId}:${ex}`;
 interface CredRow { exchange: Exchange; env: Env; key_enc: string; secret_enc: string; trading_enabled: boolean; max_order_risk_usd: number | string; max_orders_day: number; max_leverage: number; status: string; can_trade: boolean }
-const decrypt = (userId: string, row: CredRow): Creds => ({ apiKey: open(row.key_enc, aad(userId, row.exchange)), apiSecret: open(row.secret_enc, aad(userId, row.exchange)), env: row.env ?? "live" });
+export const decrypt = (userId: string, row: Pick<CredRow, "key_enc" | "secret_enc" | "exchange" | "env">): Creds => ({ apiKey: open(row.key_enc, aad(userId, row.exchange)), apiSecret: open(row.secret_enc, aad(userId, row.exchange)), env: row.env ?? "live" });
 export async function loadSnapshot(userId: string, id: string): Promise<{ ok: true; data: AccountSnapshot } | { ok: false; code: string }> {
   const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) return { ok: false, code: "unavailable" };
   const { data, error } = await sb.rpc("broker_credentials", { secret, p_id: id }); const row = Array.isArray(data) ? data[0] : null;
@@ -53,7 +53,7 @@ export const ORDER_ERR: Record<string, string> = {
 };
 export interface OrderView { id: string; status: OrderResult["status"] | "pending"; exchangeOrderId: string | null; error: string | null; existing?: boolean; estLossUsd?: number; avgPrice?: number | null; filledQty?: number | null; protection?: string | null; env?: Env }
 type R<T> = { ok: true; data: T } | { ok: false; code: string };
-async function creds(userId: string, connId: string): Promise<R<{ row: CredRow; c: Creds; sb: NonNullable<Awaited<ReturnType<typeof getSupabase>>>; secret: string }>> {
+export async function creds(userId: string, connId: string): Promise<R<{ row: CredRow; c: Creds; sb: NonNullable<Awaited<ReturnType<typeof getSupabase>>>; secret: string }>> {
   const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) return { ok: false, code: "unavailable" };
   const { data, error } = await sb.rpc("broker_credentials", { secret, p_id: connId }); const row = (Array.isArray(data) ? data[0] : null) as CredRow | null;
   if (error || !row) return { ok: false, code: "not_found" };

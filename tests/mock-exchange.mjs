@@ -3,13 +3,22 @@
 import { createHmac } from "node:crypto";
 const st = (globalThis.__ex ||= { orders: new Map(), algos: new Map(), lev: new Map(), mode: {}, calls: [] });
 const KEYS = { TRADEKEYBYBIT001: "TRADESECRETBYBIT1", TESTKEYBNTRADE01: "TESTSECRETBNTRAD1" };
-const MARK = { BTCUSDT: 64000, SIGUSDT: 145.3, SHTUSDT: 68.85, SWPUSDT: 183.9 };
+const MARK0 = { BTCUSDT: 64000, SIGUSDT: 145.3, SHTUSDT: 68.85, SWPUSDT: 183.9 };
+const MARK = (globalThis.__exMark ||= { ...MARK0 });
+// Posição líquida por contrato com preço médio (ordens executadas na ordem em que chegaram).
+const book = (ex, env) => { const m = new Map(); for (const o of st.orders.values()) { if (o.ex !== ex || o.env !== env || o.orderStatus !== "Filled") continue; const q = +o.cumExecQty * (o.side === "Buy" ? 1 : -1); const px = +o.avgPrice || MARK[o.symbol]; const c = m.get(o.symbol) ?? { q: 0, avg: 0 };
+  if (c.q === 0 || Math.sign(c.q) === Math.sign(q)) { c.avg = (c.avg * Math.abs(c.q) + px * Math.abs(q)) / (Math.abs(c.q) + Math.abs(q)); c.q += q; } else { const nq = c.q + q; if (Math.abs(nq) < 1e-9) { c.q = 0; c.avg = 0; } else if (Math.sign(nq) !== Math.sign(c.q)) { c.q = nq; c.avg = px; } else c.q = nq; }
+  m.set(o.symbol, c); } return m; };
 const RULE = (s) => (s === "BTCUSDT" ? { step: "0.001", min: "0.001", tick: "0.1", lev: "100" } : { step: "0.01", min: "0.01", tick: "0.01", lev: "50" });
 const body = (req) => new Promise((r) => { let d = ""; req.on("data", (c) => (d += c)); req.on("end", () => r(d)); });
 export async function exchange(req, res, u, send) {
   const m = u.pathname.match(/^\/(bybitx|bybitt|bnf|bnft)(\/.*)$/); if (!m) return false;
   const [, pre, p] = m; const env = pre.endsWith("t") ? "testnet" : "live";
-  if (p === "/__exmode") { for (const [k, v] of u.searchParams) st.mode[k] = v; if (u.searchParams.has("reset")) { st.orders.clear(); st.algos.clear(); st.calls.length = 0; st.mode = {}; } send(200, { ok: true }); return true; }
+  if (p === "/__exmode") { for (const [k, v] of u.searchParams) st.mode[k] = v; if (u.searchParams.has("reset")) { Object.assign(MARK, MARK0); st.stops = {}; st.orders.clear(); st.algos.clear(); st.calls.length = 0; st.mode = {}; } send(200, { ok: true }); return true; }
+  // Move o preço e executa as ordens limite que o preço cruzou (só testes).
+  if (p === "/__mark") { const s = u.searchParams.get("s"), px = +u.searchParams.get("p"); MARK[s] = px;
+    for (const o of st.orders.values()) if (o.ex === "bybit" && o.symbol === s && o.orderStatus === "New" && ((o.side === "Buy" && +o.price >= px) || (o.side === "Sell" && +o.price <= px))) { o.orderStatus = "Filled"; o.cumExecQty = o.qty; o.avgPrice = o.price; }
+    send(200, { ok: true }); return true; }
   if (p === "/__exstate") { send(200, { orders: [...st.orders.values()], algos: [...st.algos.values()], calls: st.calls }); return true; }
   if (pre.startsWith("bybit")) {
     const R = (result) => send(200, { retCode: 0, retMsg: "OK", result, time: Date.now() });
@@ -34,9 +43,10 @@ export async function exchange(req, res, u, send) {
     if (p === "/v5/order/cancel") { const o = b.orderId ? [...st.orders.values()].find((x) => x.orderId === b.orderId) : st.orders.get(b.orderLinkId); if (!o || o.orderStatus !== "New") send(200, { retCode: 110001, retMsg: "order not exists or too late to cancel", result: {} }); else { o.orderStatus = "Cancelled"; R({ orderId: o.orderId }); } return true; }
     // conta simulada (terminal): saldo fixo, posição líquida a partir das ordens a mercado executadas
     if (p === "/v5/account/wallet-balance") { R({ list: [{ totalEquity: "1000", totalAvailableBalance: "900", totalPerpUPL: "0", coin: [{ coin: "USDT", walletBalance: "1000", availableToWithdraw: "900", usdValue: "1000" }] }] }); return true; }
-    if (p === "/v5/position/list") { const net = new Map(); for (const o of st.orders.values()) if (o.ex === "bybit" && o.env === env && o.orderStatus === "Filled") { const q = +o.cumExecQty * (o.side === "Buy" ? 1 : -1); net.set(o.symbol, (net.get(o.symbol) ?? 0) + q); }
-      R({ list: [...net.entries()].filter(([, q]) => Math.abs(q) > 1e-9).map(([sym, q]) => ({ symbol: sym, side: q > 0 ? "Buy" : "Sell", size: String(Math.abs(+q.toFixed(8))), avgPrice: String(MARK[sym]), markPrice: String(MARK[sym]), unrealisedPnl: "0", leverage: st.lev.get(sym) ?? "1", liqPrice: "", takeProfit: "", stopLoss: String(MARK[sym] * (q > 0 ? 0.98 : 1.02)), positionValue: String(Math.abs(q) * MARK[sym]) })) }); return true; }
-    if (p === "/v5/order/realtime" && !u.searchParams.get("orderLinkId")) { R({ list: [...st.orders.values()].filter((o) => o.ex === "bybit" && o.env === env && o.orderStatus === "New").map((o) => ({ ...o, createdTime: String(Date.now()) })) }); return true; }
+    if (p === "/v5/position/trading-stop") { (st.stops ||= {})[b.symbol] = b.stopLoss; R({}); return true; }
+    if (p === "/v5/position/list") { const sym0 = u.searchParams.get("symbol");
+      R({ list: [...book("bybit", env).entries()].filter(([sym, c]) => Math.abs(c.q) > 1e-9 && (!sym0 || sym === sym0)).map(([sym, c]) => ({ symbol: sym, side: c.q > 0 ? "Buy" : "Sell", size: String(Math.abs(+c.q.toFixed(8))), avgPrice: String(+c.avg.toFixed(8)), markPrice: String(MARK[sym]), unrealisedPnl: String(+((MARK[sym] - c.avg) * c.q).toFixed(8)), leverage: st.lev.get(sym) ?? "1", liqPrice: "", takeProfit: "", stopLoss: st.stops?.[sym] ?? String(MARK[sym] * (c.q > 0 ? 0.98 : 1.02)), positionValue: String(Math.abs(c.q) * MARK[sym]) })) }); return true; }
+    if (p === "/v5/order/realtime" && !u.searchParams.get("orderLinkId")) { const sym0 = u.searchParams.get("symbol"); R({ list: [...st.orders.values()].filter((o) => o.ex === "bybit" && o.env === env && o.orderStatus === "New" && (!sym0 || o.symbol === sym0)).map((o) => ({ ...o, createdTime: String(Date.now()) })) }); return true; }
     if (p === "/v5/execution/list" || p === "/v5/position/closed-pnl") { R({ list: [] }); return true; }
     if (p === "/v5/order/realtime" || p === "/v5/order/history") {
       const id = u.searchParams.get("orderLinkId"); if (!id) return false;
