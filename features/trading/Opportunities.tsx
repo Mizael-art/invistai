@@ -54,7 +54,7 @@ export function Opportunities({ conns }: { conns: ConnLite[]; defaultCapital?: n
         {!res.request.allowFallback && <button type="button" className="btn s" style={{ marginTop: 10 }} data-testid="op-fallback" onClick={() => submit(res.request.mode, true)}>Ver o melhor trade disponível mesmo assim</button>}</div>)
         : <div className="op-list">{res.opportunities.map((o) => <SetupCard key={o.id} op={o} busy={busyId === o.id} onRefresh={() => refresh(o)} onTrade={() => setTicket(o)} />)}</div>}
       {dropped.length > 0 && <details className="op-dd"><summary>O que a IA descartou</summary><ul className="op-drop">{dropped.map(([k, n]) => <li key={k}>{k}: {n}</li>)}</ul></details>}
-      <p className="src">{res.disclaimer}</p>
+      <p className="src">{res.disclaimer} <a href="/desempenho" data-testid="perf-link">Ver o histórico de acerto da IA</a></p>
     </section>)}
     {ticket && <TradeTicket op={ticket} conns={conns} onClose={() => setTicket(null)} />}
   </>);

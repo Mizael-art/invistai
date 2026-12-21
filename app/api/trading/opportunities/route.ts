@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { recordCalls } from "@/services/aicalls";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
@@ -38,6 +39,7 @@ export async function POST(req: Request) {
   if (conn && form.capitalUsd === undefined && !request.capitalUsd) { const snap = await loadSnapshot(ent.user.id, conn.id).catch(() => null); if (snap?.ok && snap.data.availableUsd && snap.data.availableUsd > 0) request.capitalUsd = snap.data.availableUsd; }
   try {
     const r = await findOpportunities(request);
+    await recordCalls(r.opportunities).catch(() => undefined);
     return NextResponse.json({ ...r, understood }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const code = e instanceof EngineError ? e.code : "unavailable";

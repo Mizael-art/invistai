@@ -9,7 +9,7 @@ import { Icon } from "@/components/ui/Icon";
  *  Tudo aqui envia ordens REAIS na corretora conectada — por isso há confirmação digitada, stop obrigatório e "Parar todos". */
 type BType = "grid" | "dca" | "combo";
 type Leg = { symbol: string; side: "long" | "short"; weight: number };
-interface PubBot { id: string; type: BType; symbol: string; symbols: string[]; params: Record<string, unknown>; leverage: number; title: string | null; owner: string; status: string; copies: number; started_at: string | null; stopped_at: string | null; roi: number | null; pnl: number; min_investment: number }
+interface PubBot { id: string; type: BType; symbol: string; symbols: string[]; params: Record<string, unknown>; leverage: number; title: string | null; owner: string; status: string; copies: number; started_at: string | null; stopped_at: string | null; roi: number | null; pnl: number; min_investment: number; maxdd?: number; pnl_source?: string; curve?: { v: number }[] }
 interface MyBot { bot: { id: string; type: BType; symbol: string; symbols: string[]; params: Record<string, unknown>; investment: number; leverage: number; status: string; realized: number; unrealized: number; error: string | null; stop_reason: string | null; public: boolean; title: string | null; copies: number; started_at: string | null; stopped_at: string | null; created_at: string; summary?: Record<string, unknown> | null }; events: { at: string; kind: string; message: string }[] }
 interface Conn { id: string; exchange: string; label: string; env: string; status: string; trading_enabled: boolean; max_leverage: number; futures_trade: boolean }
 interface Preview { items: { symbol: string; mark: number | null; rules: { qtyStep: number; minQty: number; minNotional: number; tickSize: number; maxLeverage: number } | null }[]; available: number | null; maxLeverage: number; tradingEnabled: boolean; exchange: string; env: string }
@@ -48,7 +48,7 @@ export function TradeBots({ initialSymbol, plan, signedIn }: { initialSymbol: st
 
     {view === "pub" && (<>
       <div className="tbz-types" role="tablist">{(["grid", "dca", "combo"] as BType[]).map((t) => <button key={t} role="tab" aria-selected={type === t} className={type === t ? "on" : ""} onClick={() => setType(t)} data-testid={`tb-type-${t}`}>{TYPE_L[t]}</button>)}</div>
-      <p className="mt tbz-hint">Robôs públicos rodando de verdade nas contas de quem criou. Resultado passado não garante resultado futuro. Ao copiar, os parâmetros vêm prontos e o robô roda na <b>sua</b> corretora, com o seu capital.</p>
+      <p className="mt tbz-hint">Robôs públicos rodando de verdade nas contas de quem criou. Só aparecem robôs com pelo menos 7 dias rodando. Resultado passado não garante resultado futuro. Ao copiar, os parâmetros vêm prontos e o robô roda na <b>sua</b> corretora, com o seu capital.</p>
       {pub === null ? <div className="sk" style={{ height: 160 }} /> : pub.length === 0 ? (
         <div className="card empty" data-testid="tb-pub-empty"><Icon name="bot" size={28} /><p><b>Nenhum robô público de {TYPE_L[type]} ainda.</b></p><p className="mt">Assinantes VIP e MAX podem publicar os próprios robôs para outros copiarem.</p><button className="btn s" onClick={() => setSheet({ type })}>Criar o primeiro</button></div>
       ) : (<div className="tbz-list">{pub.map((b) => (
@@ -56,6 +56,8 @@ export function TradeBots({ initialSymbol, plan, signedIn }: { initialSymbol: st
           <header><div><b className="mono">{b.symbols.length > 1 ? b.symbols.map((s) => s.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="mt">Perpétuo</span></div><span className="tbz-tag">{TYPE_L[b.type]}</span></header>
           <div className="tbz-side"><span className={sideOf(b) === "short" ? "dn" : "up"}>{SIDE_L[sideOf(b)]} {b.leverage}x</span>{b.title && <span className="mt"> · {b.title}</span>}</div>
           <div className="tbz-kpi"><div><span className="mt">ROI</span><b className={`mono ${sgn(b.roi ?? 0)}`}>{b.roi == null ? "—" : `${b.roi > 0 ? "+" : ""}${n(b.roi)}%`}</b></div><div><span className="mt">PnL (USDT)</span><b className={`mono ${sgn(b.pnl)}`}>{b.pnl > 0 ? "+" : ""}{n(b.pnl, 4)}</b></div></div>
+          <Spark curve={b.curve} base={b.min_investment} />
+          <div className="tbz-meta"><span><span className="mt">Pior queda</span> <span className="mono dn" data-testid="tb-maxdd">{n(Number(b.maxdd ?? 0))}%</span></span><span className="tbz-src mt" data-testid="tb-src">{b.pnl_source === "corretora" ? "P&L das execuções na corretora" : "P&L estimado"}</span></div>
           <div className="tbz-meta"><span><span className="mt">Copiado por</span> {b.copies}</span><span><span className="mt">{b.status === "running" ? "Em execução" : "Rodou"}</span> {dur(b.started_at, b.status === "running" ? null : b.stopped_at)}</span><span><span className="mt">Criador</span> {b.owner}</span></div>
           <button className="btn tbz-copy" onClick={() => setSheet({ type: b.type, from: b })} data-testid="tb-copy">Copiar</button>
         </article>))}</div>)}
@@ -95,7 +97,8 @@ function MyBots({ bots, plan, signedIn, reload, onMsg }: { bots: MyBot[] | null;
         <header><div><b className="mono">{b.symbols.length > 1 ? b.symbols.map((x) => x.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="tbz-tag">{TYPE_L[b.type]}</span></div><span className={`tbz-st ${b.status}`} data-testid="tb-status">{STATUS_L[b.status] ?? b.status}</span></header>
         <div className="tbz-side"><span className={sideOf(b) === "short" ? "dn" : "up"}>{SIDE_L[sideOf(b)]} {b.leverage}x</span><span className="mt"> · capital {n(Number(b.investment))} USDT{b.public ? " · público" : ""}{b.copies ? ` · ${b.copies} cópia(s)` : ""}</span></div>
         <div className="tbz-kpi three"><div><span className="mt">ROI</span><b className={`mono ${sgn(roi)}`}>{roi > 0 ? "+" : ""}{n(roi)}%</b></div><div><span className="mt">Realizado</span><b className={`mono ${sgn(Number(b.realized))}`}>{n(Number(b.realized), 4)}</b></div><div><span className="mt">Em aberto</span><b className={`mono ${sgn(Number(b.unrealized))}`}>{n(Number(b.unrealized), 4)}</b></div></div>
-        <div className="tbz-meta">
+        <p className="tbz-src mt" data-testid="tb-mine-src">{s.pnl_source === "corretora" ? "Resultado pelas execuções reais na corretora (com taxas)" : "Resultado estimado pelo preço (a corretora não informa as execuções do robô)"}{s.maxdd != null ? ` · pior queda ${n(Number(s.maxdd))}%` : ""}</p>
+<div className="tbz-meta">
           {b.type === "grid" && <><span><span className="mt">Faixa</span> {n(b.params.lower as number, 6)} – {n(b.params.upper as number, 6)}</span><span><span className="mt">Grades</span> {String(b.params.grids)}</span><span><span className="mt">Ciclos completos</span> {String(s.pairs ?? 0)}</span><span><span className="mt">Stop</span> {n(b.params.stopLoss as number, 6)}</span></>}
           {b.type === "dca" && <><span><span className="mt">Ciclo</span> {String(s.cycle ?? 0)}{Number(b.params.cycles) ? `/${String(b.params.cycles)}` : ""}</span><span><span className="mt">Preço médio</span> {s.avg ? n(s.avg as number, 6) : "—"}</span><span><span className="mt">Alvo</span> +{String(b.params.tpPct)}%</span><span><span className="mt">Stop</span> {s.stop ? n(s.stop as number, 6) : `${String(b.params.slPct)}%`}</span></>}
           {b.type === "combo" && <><span><span className="mt">Pernas</span> {(b.params.legs as Leg[]).map((l) => `${l.side === "long" ? "L" : "S"} ${l.symbol.replace("USDT", "")} ${l.weight}%`).join(" · ")}</span><span><span className="mt">Perda máx.</span> {String(b.params.slPct)}%</span></>}
@@ -235,4 +238,12 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
     </div>
   </div>);
   return typeof document === "undefined" ? null : createPortal(ui, document.body);
+}
+
+/** Curva do resultado (uma amostra a cada ~6 h). */
+function Spark({ curve, base }: { curve?: { v: number }[]; base: number }) {
+  const v = (curve ?? []).map((p) => Number((p as unknown as { v?: number }).v ?? p)).filter(Number.isFinite); if (v.length < 2) return null;
+  const lo = Math.min(0, ...v), hi = Math.max(0, ...v), span = hi - lo || 1; const pts = v.map((x, i) => `${(i / (v.length - 1)) * 100},${36 - ((x - lo) / span) * 34 - 1}`).join(" ");
+  const zero = 36 - ((0 - lo) / span) * 34 - 1; const up = v[v.length - 1] >= 0;
+  return (<svg className="tbz-spark" viewBox="0 0 100 36" preserveAspectRatio="none" aria-label={`Curva de resultado sobre ${base} USDT`} data-testid="tb-curve"><line x1="0" x2="100" y1={zero} y2={zero} stroke="currentColor" strokeOpacity=".2" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" /><polyline points={pts} fill="none" stroke={up ? "var(--up,#20b26c)" : "var(--dn,#ef454a)"} strokeWidth="1.5" vectorEffect="non-scaling-stroke" /></svg>);
 }
