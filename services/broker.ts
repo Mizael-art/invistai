@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/server";
 import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } from "@/lib/broker";
 import { open } from "@/lib/broker/vault";
 import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broker/types";
-import { cancel as exCancel, cancelById, closePosition, closePositionLimit, preflight, query as exQuery, send, setPositionTpSl, setPositionTrailing } from "@/lib/broker/execute";
+import { adjustPositionMargin, cancel as exCancel, cancelById, closePosition, closePositionLimit, partialProtect, preflight, query as exQuery, send, setPositionLeverage, setPositionTpSl, setPositionTrailing } from "@/lib/broker/execute";
 import { cookies } from "next/headers";
 import "@/services/notify";   // liga os avisos da conta demo
 import { can, type PlanId } from "@/lib/plans";
@@ -65,6 +65,7 @@ export async function listOrders(limit = 50): Promise<OrderRec[] | null> {
 /** Erros de negócio com mensagem pronta para o usuário (o resto vira "unavailable"). */
 export const ORDER_ERR: Record<string, string> = {
   trading_disabled: "O envio de ordens está desligado nesta conexão. Ative em Minha corretora → Envio de ordens.",
+  not_isolated: "Adicionar ou retirar margem só vale para posição em margem isolada.",
   trade_permission_required: "A chave não tem permissão de negociar futuros. Crie uma chave com 'Contratos/Futuros' (sem saque) e reconecte.",
   risk_limit: "A perda estimada no stop passa do seu limite por ordem.", leverage_limit: "A alavancagem passa do seu limite (ou do máximo do contrato).",
   daily_limit: "Limite de ordens do dia atingido.", symbol_unavailable: "Contrato indisponível nesta corretora.", price_unavailable: "Sem preço da corretora agora. Tente de novo.",
@@ -147,13 +148,22 @@ export async function cancelExchangeOrder(userId: string, connId: string, symbol
 }
 
 /** TP/SL ou trailing stop da posição aberta (posição atual lida na corretora antes). */
-export async function protectPosition(userId: string, connId: string, symbol: string, a: { kind: "tpsl"; tp: number | null; sl: number | null } | { kind: "trailing"; dist: number | null; activation: number | null }): Promise<R<{ ok: true }>> {
+export type PosAction = { kind: "tpsl"; tp: number | null; sl: number | null } | { kind: "trailing"; dist: number | null; activation: number | null } | { kind: "leverage"; leverage: number }
+  | { kind: "margin"; amount: number } | { kind: "partial"; tp: number | null; sl: number | null; fraction: number; clientId: string };
+export async function protectPosition(userId: string, connId: string, symbol: string, a: PosAction): Promise<R<{ ok: true }>> {
   const k = await creds(userId, connId); if (!k.ok) return k; const { row, c } = k.data;
   if (!row.trading_enabled) return { ok: false, code: "trading_disabled" };
   let snap; try { snap = await accountSnapshot(row.exchange, c); } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
   const pos = snap.positions.find((p) => p.symbol === symbol && p.market !== "Spot"); if (!pos || !(pos.size > 0)) return { ok: false, code: "no_position" };
   try {
-    const r = a.kind === "tpsl" ? await setPositionTpSl(row.exchange, c, pos, a.tp, a.sl) : await setPositionTrailing(row.exchange, c, pos, a.dist, a.activation);
+    if (a.kind === "partial") {
+      const q = pos.size * a.fraction; const out = [];
+      if (a.tp) out.push(await partialProtect(row.exchange, c, pos, "tp", a.tp, q, `${a.clientId.slice(0, 30)}t`));
+      if (a.sl) out.push(await partialProtect(row.exchange, c, pos, "sl", a.sl, q, `${a.clientId.slice(0, 30)}s`));
+      const bad = out.find((x) => x.status === "rejected"); return bad ? { ok: false, code: bad.error ?? "rejected" } : { ok: true, data: { ok: true } };
+    }
+    const r = a.kind === "tpsl" ? await setPositionTpSl(row.exchange, c, pos, a.tp, a.sl) : a.kind === "trailing" ? await setPositionTrailing(row.exchange, c, pos, a.dist, a.activation)
+      : a.kind === "leverage" ? await setPositionLeverage(row.exchange, c, pos, a.leverage, row.max_leverage) : await adjustPositionMargin(row.exchange, c, pos, a.amount);
     return r.ok ? { ok: true, data: { ok: true } } : { ok: false, code: r.reason };
   } catch (e) { return { ok: false, code: e instanceof BrokerError ? e.code : "unavailable" }; }
 }

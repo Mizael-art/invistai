@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancel, FEE, liqPrice, metrics, newState, place, setStops, setTrail, SLIP, step } from "@/lib/demo/engine";
+import { cancel, FEE, liqPrice, metrics, newState, place, setLeverage, setStops, setTrail, SLIP, step } from "@/lib/demo/engine";
 import { alertFires, diffPositions } from "@/lib/notify/logic";
 
 describe("conta demo (simulador)", () => {
@@ -37,6 +37,18 @@ describe("conta demo (simulador)", () => {
     const st = newState(1000); place(st, { clientId: "t", symbol: "ETHUSDT", side: "buy", type: "market", qty: 0.1, lev: 5 }, { ETHUSDT: 3000 });
     setTrail(st, "ETHUSDT", 50, null); expect(step(st, { ETHUSDT: 3100 })).toHaveLength(0); expect(step(st, { ETHUSDT: 3060 })).toHaveLength(0);
     const ev = step(st, { ETHUSDT: 3049 }); expect(ev[0].kind).toBe("sl"); expect(ev[0].price).toBeCloseTo(3050 * (1 - SLIP)); expect(st.positions).toHaveLength(0);
+  });
+  it("ordem condicional dispara a mercado no gatilho; reduce-only parcial fecha só a parte", () => {
+    const st = newState(1000); place(st, { clientId: "c", symbol: "BTCUSDT", side: "buy", type: "market", qty: 0.01, trigger: 61000, lev: 5 }, { BTCUSDT: 60000 });
+    expect(st.orders[0].status).toBe("new"); expect(step(st, { BTCUSDT: 60500 })).toHaveLength(0);
+    const ev = step(st, { BTCUSDT: 61050 }); expect(ev[0].kind).toBe("filled"); expect(st.positions[0].size).toBe(0.01);
+    place(st, { clientId: "r", symbol: "BTCUSDT", side: "sell", type: "market", qty: 0.005, trigger: 62000, reduceOnly: true }, { BTCUSDT: 61050 });
+    step(st, { BTCUSDT: 62100 }); expect(st.positions[0].size).toBeCloseTo(0.005);
+  });
+  it("muda a alavancagem da posição e recusa se faltar margem", () => {
+    const st = newState(100); place(st, { clientId: "a", symbol: "BTCUSDT", side: "buy", type: "market", qty: 0.01, lev: 10 }, { BTCUSDT: 60000 });
+    expect(setLeverage(st, "BTCUSDT", 20, { BTCUSDT: 60000 })).toBeNull(); expect(st.positions[0].lev).toBe(20);
+    expect(setLeverage(st, "BTCUSDT", 1, { BTCUSDT: 60000 })).toMatch(/Margem/); expect(st.positions[0].lev).toBe(20);
   });
   it("liquidação a ~1/alavancagem", () => {
     const st = newState(1000); place(st, { clientId: "a", symbol: "BTCUSDT", side: "buy", type: "market", qty: 0.1, lev: 20 }, { BTCUSDT: 60000 });

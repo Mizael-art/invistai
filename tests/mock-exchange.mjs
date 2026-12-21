@@ -14,10 +14,11 @@ const body = (req) => new Promise((r) => { let d = ""; req.on("data", (c) => (d 
 export async function exchange(req, res, u, send) {
   const m = u.pathname.match(/^\/(bybitx|bybitt|bnf|bnft)(\/.*)$/); if (!m) return false;
   const [, pre, p] = m; const env = pre.endsWith("t") ? "testnet" : "live";
-  if (p === "/__exmode") { for (const [k, v] of u.searchParams) st.mode[k] = v; if (u.searchParams.has("reset")) { Object.assign(MARK, MARK0); st.stops = {}; st.prot = {}; st.orders.clear(); st.algos.clear(); st.calls.length = 0; st.mode = {}; } send(200, { ok: true }); return true; }
+  if (p === "/__exmode") { for (const [k, v] of u.searchParams) st.mode[k] = v; if (u.searchParams.has("marginMode")) st.marginMode = u.searchParams.get("marginMode"); if (u.searchParams.has("reset")) { Object.assign(MARK, MARK0); st.stops = {}; st.prot = {}; st.marginMode = undefined; st.addMargin = []; st.orders.clear(); st.algos.clear(); st.calls.length = 0; st.mode = {}; } send(200, { ok: true }); return true; }
   // Move o preço e executa as ordens limite que o preço cruzou (só testes).
   if (p === "/__mark") { const s = u.searchParams.get("s"), px = +u.searchParams.get("p"); MARK[s] = px;
-    for (const o of st.orders.values()) if (o.ex === "bybit" && o.symbol === s && o.orderStatus === "New" && ((o.side === "Buy" && +o.price >= px) || (o.side === "Sell" && +o.price <= px))) { o.orderStatus = "Filled"; o.cumExecQty = o.qty; o.avgPrice = o.price; }
+    for (const o of st.orders.values()) if (o.ex === "bybit" && o.symbol === s && o.orderStatus === "New" && !o.triggerPrice && ((o.side === "Buy" && +o.price >= px) || (o.side === "Sell" && +o.price <= px))) { o.orderStatus = "Filled"; o.cumExecQty = o.qty; o.avgPrice = o.price; }
+    for (const o of st.orders.values()) if (o.ex === "bybit" && o.symbol === s && o.orderStatus === "New" && o.triggerPrice && (o.triggerDirection === 1 ? px >= +o.triggerPrice : px <= +o.triggerPrice)) { o.orderStatus = "Filled"; o.cumExecQty = o.qty; o.avgPrice = String(px); }
     send(200, { ok: true }); return true; }
   if (p === "/__exstate") { send(200, { orders: [...st.orders.values()], algos: [...st.algos.values()], calls: st.calls }); return true; }
   if (pre.startsWith("bybit")) {
@@ -35,7 +36,8 @@ export async function exchange(req, res, u, send) {
       if (st.mode.create === "reject") { send(200, { retCode: 110007, retMsg: "ab not enough for new order", result: {} }); return true; }
       if (st.orders.has(b.orderLinkId)) { send(200, { retCode: 10001, retMsg: "OrderLinkedID is duplicate", result: {} }); return true; }
       const o = { ex: "bybit", env, orderLinkId: b.orderLinkId, orderId: `by-${st.orders.size + 1}`, symbol: b.symbol, side: b.side, orderType: b.orderType, qty: b.qty, price: b.price ?? "", stopLoss: b.stopLoss ?? "", takeProfit: b.takeProfit ?? "",
-        reduceOnly: !!b.reduceOnly, orderStatus: b.orderType === "Market" ? "Filled" : "New", avgPrice: b.orderType === "Market" ? String(MARK[b.symbol]) : "", cumExecQty: b.orderType === "Market" ? b.qty : "0" };
+        reduceOnly: !!b.reduceOnly, triggerPrice: b.triggerPrice ?? "", triggerDirection: b.triggerDirection ?? 0,
+        orderStatus: b.orderType === "Market" && !b.triggerPrice ? "Filled" : "New", avgPrice: b.orderType === "Market" && !b.triggerPrice ? String(MARK[b.symbol]) : "", cumExecQty: b.orderType === "Market" && !b.triggerPrice ? b.qty : "0" };
       st.orders.set(b.orderLinkId, o);
       if (st.mode.create === "drop") { res.writeHead(502); res.end("bad gateway"); return true; }       // a corretora recebeu, mas a resposta se perdeu
       R({ orderId: o.orderId, orderLinkId: o.orderLinkId }); return true;
@@ -43,6 +45,8 @@ export async function exchange(req, res, u, send) {
     if (p === "/v5/order/cancel") { const o = b.orderId ? [...st.orders.values()].find((x) => x.orderId === b.orderId) : st.orders.get(b.orderLinkId); if (!o || o.orderStatus !== "New") send(200, { retCode: 110001, retMsg: "order not exists or too late to cancel", result: {} }); else { o.orderStatus = "Cancelled"; R({ orderId: o.orderId }); } return true; }
     // conta simulada (terminal): saldo fixo, posição líquida a partir das ordens a mercado executadas
     if (p === "/v5/account/wallet-balance") { R({ list: [{ totalEquity: "1000", totalAvailableBalance: "900", totalPerpUPL: "0", coin: [{ coin: "USDT", walletBalance: "1000", availableToWithdraw: "900", usdValue: "1000" }] }] }); return true; }
+    if (p === "/v5/position/add-margin") { (st.addMargin ||= []).push(b); R({}); return true; }
+    if (p === "/v5/account/info") { R({ marginMode: st.marginMode ?? "REGULAR_MARGIN", unifiedMarginStatus: 3 }); return true; }
     if (p === "/v5/position/trading-stop") { const k = (st.prot ||= {})[b.symbol] ||= {}; if ("stopLoss" in b) { (st.stops ||= {})[b.symbol] = b.stopLoss; k.sl = b.stopLoss; } if ("takeProfit" in b) k.tp = b.takeProfit; if ("trailingStop" in b) { k.trail = b.trailingStop; k.act = b.activePrice ?? null; } R({}); return true; }
     if (p === "/v5/position/list") { const sym0 = u.searchParams.get("symbol");
       R({ list: [...book("bybit", env).entries()].filter(([sym, c]) => Math.abs(c.q) > 1e-9 && (!sym0 || sym === sym0)).map(([sym, c]) => ({ symbol: sym, side: c.q > 0 ? "Buy" : "Sell", size: String(Math.abs(+c.q.toFixed(8))), avgPrice: String(+c.avg.toFixed(8)), markPrice: String(MARK[sym]), unrealisedPnl: String(+((MARK[sym] - c.avg) * c.q).toFixed(8)), leverage: st.lev.get(sym) ?? "1", liqPrice: "", takeProfit: st.prot?.[sym]?.tp ?? "", trailingStop: st.prot?.[sym]?.trail ?? "0", stopLoss: st.stops?.[sym] ?? String(MARK[sym] * (c.q > 0 ? 0.98 : 1.02)), positionValue: String(Math.abs(c.q) * MARK[sym]) })) }); return true; }

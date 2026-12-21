@@ -15,6 +15,9 @@ const Body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("close"), symbol: SYM, fraction: z.number().gt(0).lte(1), clientId: z.string().regex(/^[a-f0-9]{32}$/), price: PX.optional(), confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("tpsl"), symbol: SYM, tp: PX, sl: PX, confirmed: z.literal(true) }).strict(),
   z.object({ action: z.literal("trailing"), symbol: SYM, distance: PX, activation: PX.optional(), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("leverage"), symbol: SYM, leverage: z.number().int().min(1).max(125), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("margin"), symbol: SYM, amount: z.number().finite().refine((v) => v !== 0), confirmed: z.literal(true) }).strict(),
+  z.object({ action: z.literal("partial"), symbol: SYM, tp: PX, sl: PX, fraction: z.number().gt(0).lte(1), clientId: z.string().regex(/^[a-f0-9]{32}$/), confirmed: z.literal(true) }).strict(),
 ]);
 /** Posição aberta: fechar (mercado ou limite, reduceOnly), definir TP/SL e trailing stop — sempre após confirmação explícita. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -27,9 +30,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const d = b.data;
   const acct = await connAccount(id);
   if (d.action !== "close") {
-    const gate = await stepUp(ent.user.id, acct ?? "real"); if (gate) return gate;
-    const r = await protectPosition(ent.user.id, id, d.symbol, d.action === "tpsl" ? { kind: "tpsl", tp: d.tp, sl: d.sl } : { kind: "trailing", dist: d.distance, activation: d.activation ?? null });
-    await logAction(ent.user.id, d.action, { ok: r.ok, account: acct, symbol: d.symbol, detail: d.action === "tpsl" ? `TP ${d.tp ?? "—"} · SL ${d.sl ?? "—"}` : `distância ${d.distance ?? "removido"}${d.activation ? ` · ativação ${d.activation}` : ""}` });
+    const reduces = d.action === "margin" && d.amount > 0;   // adicionar margem só reduz risco
+    if (!reduces) { const gate = await stepUp(ent.user.id, acct ?? "real"); if (gate) return gate; }
+    const act = d.action === "tpsl" ? { kind: "tpsl" as const, tp: d.tp, sl: d.sl } : d.action === "trailing" ? { kind: "trailing" as const, dist: d.distance, activation: d.activation ?? null }
+      : d.action === "leverage" ? { kind: "leverage" as const, leverage: d.leverage } : d.action === "margin" ? { kind: "margin" as const, amount: d.amount }
+      : { kind: "partial" as const, tp: d.tp, sl: d.sl, fraction: d.fraction, clientId: d.clientId };
+    const r = await protectPosition(ent.user.id, id, d.symbol, act);
+    await logAction(ent.user.id, d.action, { ok: r.ok, account: acct, symbol: d.symbol, detail: d.action === "tpsl" ? `TP ${d.tp ?? "—"} · SL ${d.sl ?? "—"}` : d.action === "trailing" ? `distância ${d.distance ?? "removido"}${d.activation ? ` · ativação ${d.activation}` : ""}`
+      : d.action === "leverage" ? `alavancagem ${d.leverage}x` : d.action === "margin" ? `margem ${d.amount > 0 ? "+" : ""}${d.amount} USDT` : `parcial ${Math.round(d.fraction * 100)}% · TP ${d.tp ?? "—"} · SL ${d.sl ?? "—"}` });
     return r.ok ? NextResponse.json({ ok: true }) : NextResponse.json({ error: r.code, message: ORDER_ERR[r.code] ?? r.code }, { status: r.code === "unavailable" ? 503 : 400 });
   }
   const r = await closeBrokerPosition(ent.user.id, id, d.symbol, d.fraction, d.clientId, d.price ?? null);

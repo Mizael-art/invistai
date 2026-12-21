@@ -6,7 +6,7 @@ export const EXCHANGES: { id: Exchange; name: string; docs: string }[] = [
 ];
 export interface Permissions { read: boolean; spotTrade: boolean; futuresTrade: boolean; withdraw: boolean; ipRestricted: boolean; expiresAt: string | null }
 export interface Balance { asset: string; total: number; free: number; usdValue: number | null; account: string }
-export interface Position { symbol: string; side: "long" | "short"; size: number; entry: number; mark: number | null; pnl: number | null; pnlPct: number | null; leverage: number | null; liq: number | null; tp: number | null; sl: number | null; trail?: number | null; value: number | null; market: string }
+export interface Position { symbol: string; side: "long" | "short"; size: number; entry: number; mark: number | null; pnl: number | null; pnlPct: number | null; leverage: number | null; liq: number | null; tp: number | null; sl: number | null; trail?: number | null; marginMode?: "cross" | "isolated" | null; margin?: number | null; value: number | null; market: string }
 export interface OpenOrder { id: string; symbol: string; side: "buy" | "sell"; type: string; price: number | null; qty: number; filled: number; reduceOnly: boolean; createdAt: string; market: string }
 export interface Trade { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number | null; feeAsset: string | null; time: string; market: string }
 export interface ClosedPnl { symbol: string; side: "long" | "short"; qty: number; entry: number | null; exit: number | null; pnl: number; time: string; market: string }
@@ -22,7 +22,8 @@ export class BrokerError extends Error {
 export type Env = "live" | "testnet";
 export interface Creds { apiKey: string; apiSecret: string; env?: Env }
 /** Ordem de futuros perpétuos USDT (modo de posição única). Stop-loss é obrigatório. */
-export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit"; qty: number; price: number | null; stopLoss: number | null; takeProfit: number | null; leverage: number; clientId: string }
+/** type "conditional": ordem a mercado disparada quando o preço de marcação cruza `price` (gatilho). reduceOnly só para TP/SL parcial. */
+export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit" | "conditional"; qty: number; price: number | null; reduceOnly?: boolean; stopLoss: number | null; takeProfit: number | null; leverage: number; clientId: string }
 export type OrderStatus = "accepted" | "filled" | "partially_filled" | "rejected" | "cancelled" | "unknown";
 export interface OrderResult { status: OrderStatus; exchangeOrderId: string | null; avgPrice: number | null; filledQty: number | null; error: string | null; protection: "attached" | "placed" | "failed" | null }
 export interface SymbolRules { qtyStep: number; minQty: number; minNotional: number; tickSize: number; maxLeverage: number }

@@ -1,6 +1,6 @@
 import { getSupabase } from "@/lib/supabase/server";
 const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
-import { cancel as dCancel, metrics, newState, place, position, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
+import { cancel as dCancel, metrics, newState, place, position, setLeverage as dSetLev, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
 import type { BotEx } from "./bots";
 import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
 
@@ -48,7 +48,8 @@ const res = (o: { status: string; id: string; avg: number | null; filled: number
   status: o.status === "new" ? (o.filled > 0 ? "partially_filled" : "accepted") : o.status === "filled" ? "filled" : o.status === "cancelled" ? "cancelled" : "rejected",
   exchangeOrderId: o.id, avgPrice: o.avg, filledQty: o.filled, error: o.error ?? null, protection });
 export async function demoPlace(c: Creds, o: OrderReq): Promise<OrderResult> {
-  const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId: o.clientId, symbol: o.symbol, side: o.side === "long" ? "buy" : "sell", type: o.type, qty: o.qty, price: o.price, sl: o.stopLoss, tp: o.takeProfit, lev: o.leverage }, marks));
+  const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId: o.clientId, symbol: o.symbol, side: o.side === "long" ? "buy" : "sell", type: o.type === "limit" ? "limit" : "market", qty: o.qty,
+    price: o.type === "limit" ? o.price : null, trigger: o.type === "conditional" ? o.price : null, reduceOnly: o.reduceOnly, sl: o.stopLoss, tp: o.takeProfit, lev: o.leverage }, marks));
   const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada");
   if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
   return res(ord, "attached")!;
@@ -73,8 +74,8 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
     realizedPnl7dUsd: st.closed.filter((x) => Date.parse(x.time) >= week).reduce((s, x) => s + x.pnl, 0),
     balances: [{ asset: "USDT", total: m.equity, free: m.available, usdValue: m.equity, account: "Demo" }],
     positions: st.positions.map((p) => { const mk = marks[p.symbol] ?? null; const pnl = mk ? upnl(p, mk) : null; return { symbol: p.symbol, side: p.side, size: p.size, entry: p.avg, mark: mk, pnl,
-      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
-    openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.type === "limit" ? "Limit" : "Market", price: o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
+      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, marginMode: "cross" as const, margin: (p.size * p.avg) / p.lev, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
+    openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.trigger ? "Condicional" : o.type === "limit" ? "Limit" : "Market", price: o.trigger ?? o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
     trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
     closedPnl: st.closed.filter((x) => Date.parse(x.time) >= week).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" })),
     errors: [] };
@@ -106,4 +107,7 @@ export async function demoTrailing(c: Creds, symbol: string, dist: string | null
 export async function demoCloseLimit(c: Creds, symbol: string, posSide: "long" | "short", qty: string, price: string, clientId: string): Promise<OrderResult> {
   const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId, symbol, side: posSide === "long" ? "sell" : "buy", type: "limit", qty: +qty, price: +price, reduceOnly: true }, marks));
   const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada"); return res(ord)!;
+}
+export async function demoLeverage(c: Creds, symbol: string, lev: number): Promise<void> {
+  const r = await demoMutate(c.apiKey, (st, marks) => dSetLev(st, symbol, lev, marks)); if (r.out) throw new ExchangeReject(r.out);
 }

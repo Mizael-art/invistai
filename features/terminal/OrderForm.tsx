@@ -23,7 +23,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   inst: Instrument | null; ticker: Ticker | null; conn: ConnLite | null; available: number | null; pickedPrice: number | null;
   onDraft: (l: Level[]) => void; onSent: () => void; prefill?: Prefill | null; position?: PosLite | null; initialSide?: Side | null;
 }) {
-  const [type, setType] = useState<"market" | "limit">("market"); const [price, setPrice] = useState(""); const [qty, setQty] = useState("");
+  const [type, setType] = useState<"market" | "limit" | "conditional">("market"); const [price, setPrice] = useState(""); const [qty, setQty] = useState("");
   const [unit, setUnit] = useState<"coin" | "usdt">("coin"); const [lev, setLev] = useState(5); const [sl, setSl] = useState(""); const [tp, setTp] = useState("");
   const [pct, setPct] = useState(0); const [tpsl, setTpsl] = useState(false); const [reduce, setReduce] = useState(false); const [focus, setFocus] = useState<Side>(initialSide ?? "long");
   const [confirm, setConfirm] = useState<Side | null>(null); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<Sent | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -42,10 +42,10 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   const calcFor = (side: Side) => {
     const ref = refFor(side); if (!ref || !inst) return null; const q0 = num(qty);
     const q = q0 ? floorStep(unit === "coin" ? q0 : q0 / ref, inst.qtyStep) : 0; const notional = q * ref;
-    const feeOpen = notional * FEE[ex][type === "market" ? "taker" : "maker"]; const margin = notional / lev; const long = side === "long";
+    const feeOpen = notional * FEE[ex][type === "limit" ? "maker" : "taker"]; const margin = notional / lev; const long = side === "long";
     const liq = long ? ref * (1 - 1 / lev + MMR) : ref * (1 + 1 / lev - MMR); const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null;
     // sem stop, a perda máxima é a margem inteira (liquidação)
-    const loss = q ? (slv ? q * Math.abs(ref - slv) : margin) + notional * FEE[ex].taker * 2 + (type === "market" ? notional * SLIP : 0) : null;
+    const loss = q ? (slv ? q * Math.abs(ref - slv) : margin) + notional * FEE[ex].taker * 2 + (type !== "limit" ? notional * SLIP : 0) : null;
     const gain = tpv && q ? q * Math.abs(tpv - ref) - notional * FEE[ex].taker * 2 : null;
     const slBad = slv !== null && (long ? slv >= ref : slv <= ref), tpBad = tpv !== null && (long ? tpv <= ref : tpv >= ref), slBeyondLiq = slv !== null && (long ? slv <= liq : slv >= liq);
     return { ref, q, notional, feeOpen, margin, liq, loss, gain, slBad, tpBad, slBeyondLiq, rr: loss && gain && loss > 0 ? gain / loss : null };
@@ -54,7 +54,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   const block = !conn ? "Conecte uma corretora com permissão de futuros para enviar ordens." : !conn.canTrade ? "A chave conectada é só leitura." : !conn.tradingEnabled ? "O envio de ordens está desligado nesta conexão." : null;
   const why = (side: Side): string | null => {
     const k = c[side]; if (!k || !inst) return "Sem preço agora.";
-    if (type === "limit" && !num(price)) return "Informe o preço.";
+    if (type !== "market" && !num(price)) return type === "conditional" ? "Informe o preço de gatilho." : "Informe o preço.";
     if (!(k.q > 0)) return "Informe a quantidade."; if (k.q < inst.minQty) return `Mínimo: ${inst.minQty} ${inst.base}.`;
     if (reduce) { if (!position || position.size <= 0) return "Sem posição para reduzir."; if ((side === "long" ? "short" : "long") !== position.side) return `Reduzir só fecha a posição ${position.side === "long" ? "Long" : "Short"}.`; return null; }
     if (k.slBad) return "Stop do lado errado."; if (k.tpBad) return "Alvo do lado errado."; if (k.slBeyondLiq) return "Stop além da liquidação.";
@@ -64,7 +64,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   const wl = why("long"), ws = why("short");
 
   useEffect(() => {
-    const l: Level[] = []; const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null, pv = type === "limit" ? num(price) : null;
+    const l: Level[] = []; const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null, pv = type !== "market" ? num(price) : null;
     if (pv) l.push({ price: pv, kind: "draft-entry", label: "Entrada" }); if (slv && !reduce) l.push({ price: slv, kind: "draft-sl", label: "SL" }); if (tpv && !reduce) l.push({ price: tpv, kind: "draft-tp", label: "TP" });
     onDraft(l);
   }, [sl, tp, tpsl, price, type, reduce, onDraft]);
@@ -82,7 +82,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
       const r = reduce && position
         ? await secureFetch(`/api/broker/${conn.id}/positions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "close", symbol: inst.symbol, fraction: Math.min(1, k.q / position.size), clientId: cid.current, confirmed: true }) })
         : await secureFetch(`/api/broker/${conn.id}/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId: cid.current, symbol: inst.symbol, side, type,
-            qty: Number(k.q.toFixed(qdp)), price: type === "limit" ? num(price) : null, stopLoss: tpsl ? num(sl) : null, takeProfit: tpsl ? num(tp) : null, leverage: lev, confirmed: true }) });
+            qty: Number(k.q.toFixed(qdp)), price: type !== "market" ? num(price) : null, stopLoss: tpsl && type !== "conditional" ? num(sl) : null, takeProfit: tpsl && type !== "conditional" ? num(tp) : null, leverage: lev, confirmed: true }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(errMsg(j.error)); if (j.error !== "unavailable") cid.current = newId(); return; }
       setSent(j); cid.current = newId(); setConfirm(null); onSent();
@@ -103,8 +103,9 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
       </div>
       {marginInfo && <p className="bx-info">Isolada ou cruzada segue a configuração da sua conta na {ex === "binance" ? "Binance" : "Bybit"}. Altere lá; aqui o risco é controlado pelo stop (se usar) e pelo seu limite por ordem.</p>}
       <div className="tt-kv bx-avail"><span>Disponível</span><b className="mono">{available != null ? `${f(available, 4)} USDT` : "—"}</b></div>
-      <label className="bx-dd bx-type"><span className="sr-only">Tipo de ordem</span><select value={type} onChange={(e) => setType(e.target.value as "market" | "limit")} aria-label="Tipo de ordem"><option value="market">Mercado</option><option value="limit">Limite</option></select></label>
-      {type === "limit" && <label className="bx-in"><input className="mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Preço" aria-label="Preço" /><span>USDT</span></label>}
+      <label className="bx-dd bx-type"><span className="sr-only">Tipo de ordem</span><select value={type} onChange={(e) => { const t = e.target.value as "market" | "limit" | "conditional"; setType(t); if (t === "conditional") setTpsl(false); }} aria-label="Tipo de ordem"><option value="market">Mercado</option><option value="conditional">Condicional (gatilho)</option><option value="limit">Limite</option></select></label>
+      {type !== "market" && <label className="bx-in"><input className="mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={type === "conditional" ? "Preço de gatilho" : "Preço"} aria-label={type === "conditional" ? "Preço de gatilho" : "Preço"} /><span>USDT</span></label>}
+      {type === "conditional" && <p className="bx-hint mt">Abre a mercado quando o preço de marcação cruzar o gatilho. Alvo e stop você coloca na posição depois que abrir.</p>}
       <label className="bx-in"><input className="mono" inputMode="decimal" value={qty} onChange={(e) => { setQty(e.target.value); setPct(0); }} placeholder="Quantidade" aria-label="Quantidade" />
         <button type="button" className="bx-unit" onClick={swapUnit} aria-label={`Unidade: ${unit === "coin" ? inst?.base ?? "moeda" : "USDT"} (trocar)`}>{unit === "coin" ? inst?.base ?? "—" : "USDT"} ⇄</button></label>
       <PctSlider value={pct} onChange={setFromPct} disabled={!available && !reduce} label={reduce ? "Percentual da posição" : "Percentual do disponível"} />
@@ -116,7 +117,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
       </dl>
       {overRisk && conn && <p className="note warn" role="alert">{tpsl && num(sl) ? "A perda no stop" : "Sem stop, a perda máxima (a margem)"} passa do seu limite por ordem ({f(conn.maxRiskUsd)} USDT). Reduza a quantidade{tpsl && num(sl) ? " ou aproxime o stop" : " ou coloque um stop"}.</p>}
       {!reduce && <div className="tt-sltp bx-tpsl">
-        <label className="bx-chk"><input type="checkbox" checked={tpsl} onChange={(e) => setTpsl(e.target.checked)} aria-label="TP/SL" data-testid="tpsl" /> TP/SL <small>opcional</small>{aiTag && <i className="bx-tag ai">preenchido pela IA</i>}</label>
+        <label className="bx-chk"><input type="checkbox" checked={tpsl} disabled={type === "conditional"} onChange={(e) => setTpsl(e.target.checked)} aria-label="TP/SL" data-testid="tpsl" /> TP/SL <small>opcional</small>{aiTag && <i className="bx-tag ai">preenchido pela IA</i>}</label>
         {tpsl && <><label className="bx-in sm"><input className="mono" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="Take profit (opcional)" aria-label="Take profit" aria-invalid={!!shown?.tpBad} /></label>
         <label className="bx-in sm"><input className="mono" inputMode="decimal" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="Stop loss (opcional)" aria-label="Stop loss" aria-invalid={!!shown && (shown.slBad || shown.slBeyondLiq)} /></label>
         <div className="tt-pct">{[0.5, 1, 2, 3].map((p) => <button type="button" key={p} className="chip" onClick={() => slPct(p)}>SL {p}%</button>)}</div></>}
@@ -133,7 +134,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
             <h3>{reduce ? `Reduzir posição ${inst.symbol}` : `Confirmar ${confirm === "long" ? "LONG" : "SHORT"} ${inst.symbol}`}</h3>
             <p className="mt">Esta ordem vai para a sua <b>{env}</b> na {ex === "binance" ? "Binance" : "Bybit"}. Confira antes de enviar.</p>
             <dl className="tt-sum">
-              <div><dt>Tipo</dt><dd>{reduce ? "Mercado · somente reduzir" : type === "market" ? "Mercado" : `Limite a ${price}`}</dd></div>
+              <div><dt>Tipo</dt><dd>{reduce ? "Mercado · somente reduzir" : type === "market" ? "Mercado" : type === "conditional" ? `Condicional · dispara em ${price}` : `Limite a ${price}`}</dd></div>
               <div><dt>Quantidade</dt><dd className="mono">{k.q.toFixed(qdp)} {inst.base}</dd></div>
               {!reduce && <><div><dt>Valor · Alavancagem</dt><dd className="mono">{f(k.notional)} USDT · {lev}x</dd></div>
                 <div><dt>Stop-loss</dt><dd className="mono dn">{tpsl && sl ? sl : "sem stop"}</dd></div><div><dt>Take-profit</dt><dd className="mono up">{tpsl && tp ? tp : "—"}</dd></div>

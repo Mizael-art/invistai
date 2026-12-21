@@ -47,8 +47,8 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
   balances.sort((a, b) => (b.usdValue ?? 0) - (a.usdValue ?? 0));
   const pos: Position[] = fPos.filter((p) => (num(p.positionAmt) ?? 0) !== 0).map((p) => {
     const amt = num(p.positionAmt) ?? 0, entry = num(p.entryPrice) ?? 0, pnl = num(p.unRealizedProfit), lev = num(p.leverage); const size = Math.abs(amt);
-    const margin = entry && lev ? (entry * size) / lev : null;
-    return { symbol: String(p.symbol), side: amt < 0 ? "short" : "long", size, entry, mark: num(p.markPrice), pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liquidationPrice) || null, tp: null, sl: null, value: num(p.notional) !== null ? Math.abs(num(p.notional)!) : null, market: "Futuros USDT-M" };
+    const iso = String(p.marginType ?? "").toLowerCase() === "isolated"; const margin = iso ? num(p.isolatedMargin) ?? num(p.isolatedWallet) : entry && lev ? (entry * size) / lev : null;
+    return { marginMode: p.marginType ? (iso ? "isolated" as const : "cross" as const) : null, margin, symbol: String(p.symbol), side: amt < 0 ? "short" : "long", size, entry, mark: num(p.markPrice), pnl, pnlPct: pnl !== null && margin ? (pnl / margin) * 100 : null, leverage: lev, liq: num(p.liquidationPrice) || null, tp: null, sl: null, value: num(p.notional) !== null ? Math.abs(num(p.notional)!) : null, market: "Futuros USDT-M" };
   });
   const ord: OpenOrder[] = fOrders.map((o) => ({ id: String(o.orderId), symbol: String(o.symbol), side: o.side === "SELL" ? "sell" : "buy", type: String(o.type ?? ""), price: num(o.price) || num(o.stopPrice), qty: num(o.origQty) ?? 0, filled: num(o.executedQty) ?? 0, reduceOnly: o.reduceOnly === true, createdAt: iso(o.time), market: "Futuros USDT-M" }));
   // Histórico de execuções de futuros dos símbolos com P&L/posição recente (a API exige o símbolo).
@@ -94,6 +94,13 @@ const reject = (r: { j: unknown; status: number }) => { const e = r.j as BnErr |
 export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const fb = futBase(c); const side = o.side === "long" ? "BUY" : "SELL", exit = o.side === "long" ? "SELL" : "BUY";
   const lev = await call(c, "POST", fb, "/fapi/v1/leverage", { symbol: o.symbol, leverage: String(o.leverage) }); if (!lev.ok) throw reject(lev);
+  if (o.type === "conditional" && fmt.price) {   // ordem condicional pelo Algo Service: STOP_MARKET dispara a favor do rompimento, TAKE_PROFIT_MARKET contra
+    const mk = await binanceMark(c, o.symbol); const up = mk != null && +fmt.price > mk; const buy = o.side === "long";
+    const a: Record<string, string> = { algoType: "CONDITIONAL", symbol: o.symbol, side, type: (buy && up) || (!buy && !up) ? "STOP_MARKET" : "TAKE_PROFIT_MARKET", triggerPrice: fmt.price, quantity: fmt.qty, workingType: "MARK_PRICE", clientAlgoId: o.clientId };
+    if (o.reduceOnly) a.reduceOnly = "true";
+    const r = await call(c, "POST", fb, "/fapi/v1/algoOrder", a); if (!r.ok) throw reject(r);
+    return { status: "accepted", exchangeOrderId: String((r.j as Record<string, unknown>)?.algoId ?? ""), avgPrice: null, filledQty: 0, error: null, protection: null };
+  }
   const p: Record<string, string> = { symbol: o.symbol, side, type: o.type === "market" ? "MARKET" : "LIMIT", quantity: fmt.qty, newClientOrderId: o.clientId, newOrderRespType: "RESULT" };
   if (o.type === "limit" && fmt.price) { p.price = fmt.price; p.timeInForce = "GTC"; }
   const r = await call(c, "POST", fb, "/fapi/v1/order", p); if (!r.ok) throw reject(r);
@@ -173,4 +180,12 @@ export async function binanceTrailing(c: Creds, symbol: string, posSide: "long" 
 export async function binanceCloseLimit(c: Creds, symbol: string, posSide: "long" | "short", qty: string, price: string, clientId: string): Promise<OrderResult> {
   const r = await call(c, "POST", futBase(c), "/fapi/v1/order", { symbol, side: posSide === "long" ? "SELL" : "BUY", type: "LIMIT", timeInForce: "GTC", price, quantity: qty, reduceOnly: "true", newClientOrderId: clientId, newOrderRespType: "RESULT" });
   if (!r.ok) throw reject(r); return toRes(r.j as Record<string, unknown>);
+}
+
+/* ---------- Alavancagem e margem de posição aberta ---------- */
+export async function binanceLeverage(c: Creds, symbol: string, lev: number): Promise<void> {
+  const r = await call(c, "POST", futBase(c), "/fapi/v1/leverage", { symbol, leverage: String(lev) }); if (!r.ok) throw reject(r);
+}
+export async function binanceMargin(c: Creds, symbol: string, amount: string): Promise<void> {
+  const v = Number(amount); const r = await call(c, "POST", futBase(c), "/fapi/v1/positionMargin", { symbol, amount: String(Math.abs(v)), type: v >= 0 ? "1" : "2" }); if (!r.ok) throw reject(r);
 }

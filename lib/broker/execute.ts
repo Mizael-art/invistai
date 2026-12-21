@@ -1,9 +1,9 @@
 import { bybitCancel, bybitCancelById, bybitClose, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
 import { binanceCancel, binanceCancelById, binanceClose, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
 import { validateKey } from "./index";
-import { demoCancel, demoCancelById, demoClose, demoCloseLimit, demoMark, demoPlace, demoQuery, demoRules, demoTpSl, demoTrailing } from "./demo";
-import { bybitCloseLimit, bybitTpSl, bybitTrailing } from "./bybit";
-import { binanceCloseLimit, binanceTpSl, binanceTrailing } from "./binance";
+import { demoCancel, demoCancelById, demoClose, demoCloseLimit, demoLeverage, demoMark, demoPlace, demoQuery, demoRules, demoTpSl, demoTrailing } from "./demo";
+import { bybitCloseLimit, bybitLeverage, bybitMargin, bybitTpSl, bybitTrailing } from "./bybit";
+import { binanceCloseLimit, binanceLeverage, binanceMargin, binanceTpSl, binanceTrailing } from "./binance";
 import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
 
 /** Execução de ordens (futuros perpétuos USDT, modo de posição única). Regras fixas, que nenhum pedido muda:
@@ -36,6 +36,7 @@ export async function preflight(ex: Exchange, c: Creds, o: OrderReq, limits: { m
   const long = o.side === "long";
   const ref = o.type === "market" ? mark : o.price ?? 0; if (!(ref > 0)) return { ok: false, reason: "invalid_price" };
   if (o.type === "limit" && Math.abs(ref - mark) / mark > 0.15) return { ok: false, reason: "price_far" };
+  if (o.type === "conditional" && (Math.abs(ref - mark) / mark > 0.3 || Math.abs(ref - mark) / mark < 0.0005)) return { ok: false, reason: "price_far" };
   // stop (opcional) arredondado no sentido de MENOS risco (para perto da entrada) e risco recalculado com o valor final
   const sl = o.stopLoss ? roundTo(o.stopLoss, rules.tickSize, long ? "ceil" : "floor") : null;
   if (sl !== null && (long ? !(sl < ref) : !(sl > ref))) return { ok: false, reason: o.type === "market" ? "stop_crossed" : "stop_wrong_side" };
@@ -48,7 +49,7 @@ export async function preflight(ex: Exchange, c: Creds, o: OrderReq, limits: { m
   const fee = A[ex].fee; // sem stop, a perda máxima considerada é a margem inteira (liquidação)
   const estLoss = (sl !== null ? qty * Math.abs(ref - sl) : notional / o.leverage) + notional * fee * 2 + (o.type === "market" ? notional * SLIP_PCT / 100 : 0);
   if (estLoss > limits.maxRiskUsd * 1.02) return { ok: false, reason: "risk_limit" };
-  const price = o.type === "limit" ? roundTo(ref, rules.tickSize, "round") : null;
+  const price = o.type !== "market" ? roundTo(ref, rules.tickSize, "round") : null;
   return { ok: true, plan: { req: { ...o, qty, stopLoss: sl, takeProfit: tp, price }, ref, mark, rules, qty, estLoss, notional,
     fmt: { qty: fmtNum(qty, rules.qtyStep), price: price !== null ? fmtNum(price, rules.tickSize) : null, sl: sl !== null ? fmtNum(sl, rules.tickSize) : null, tp: tp !== null ? fmtNum(tp, rules.tickSize) : null } } };
 }
@@ -114,4 +115,32 @@ export async function closePositionLimit(ex: Exchange, c: Creds, p: PosRef, qty:
   const fq = fmtNum(q, rules.qtyStep), fp = fmtNum(roundTo(price, rules.tickSize, "round"), rules.tickSize);
   try { return ex === "bybit" ? await bybitCloseLimit(c, p.symbol, p.side, fq, fp, clientId) : ex === "binance" ? await binanceCloseLimit(c, p.symbol, p.side, fq, fp, clientId) : await demoCloseLimit(c, p.symbol, p.side, fq, fp, clientId); }
   catch (e) { if (e instanceof ExchangeReject) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e.reason.slice(0, 190), protection: null }; throw e; }
+}
+
+type Res = { ok: true } | { ok: false; reason: string };
+const guard = async (f: () => Promise<void>): Promise<Res> => { try { await f(); return { ok: true }; } catch (e) { if (e instanceof ExchangeReject) return { ok: false, reason: e.reason.slice(0, 190) }; throw e; } };
+/** Muda a alavancagem do contrato com posição aberta (limitada ao máximo da conexão e do contrato). */
+export async function setPositionLeverage(ex: Exchange, c: Creds, p: PosRef, lev: number, maxLev: number): Promise<Res> {
+  const rules = await A[ex].rules(c, p.symbol); if (!rules) return { ok: false, reason: "symbol_unavailable" };
+  if (!(Number.isInteger(lev) && lev >= 1 && lev <= Math.min(maxLev, rules.maxLeverage))) return { ok: false, reason: "leverage_limit" };
+  return guard(() => (ex === "bybit" ? bybitLeverage(c, p.symbol, lev) : ex === "binance" ? binanceLeverage(c, p.symbol, lev) : demoLeverage(c, p.symbol, lev)));
+}
+/** Adiciona (+) ou retira (−) margem de posição em margem ISOLADA. */
+export async function adjustPositionMargin(ex: Exchange, c: Creds, p: PosRef & { marginMode?: string | null }, amount: number): Promise<Res> {
+  if (ex === "demo" || p.marginMode !== "isolated") return { ok: false, reason: "not_isolated" };
+  if (!(Math.abs(amount) >= 0.01 && Math.abs(amount) <= 1_000_000)) return { ok: false, reason: "invalid_price" };
+  const v = (Math.round(amount * 100) / 100).toFixed(2);
+  return guard(() => (ex === "bybit" ? bybitMargin(c, p.symbol, v) : binanceMargin(c, p.symbol, v)));
+}
+/** TP/SL PARCIAL: ordem condicional reduce-only (a mercado no gatilho) para uma parte da posição. */
+export async function partialProtect(ex: Exchange, c: Creds, p: PosRef & { leverage?: number | null }, kind: "tp" | "sl", trigger: number, qty: number, clientId: string): Promise<OrderResult> {
+  const [rules, mark] = await Promise.all([A[ex].rules(c, p.symbol), A[ex].mark(c, p.symbol)]);
+  const fail = (e: string): OrderResult => ({ status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e, protection: null });
+  if (!rules) return fail("symbol_unavailable"); if (!mark) return fail("price_unavailable");
+  const L = p.side === "long"; const t = roundTo(trigger, rules.tickSize, "round");
+  if (kind === "tp" ? (L ? !(t > mark) : !(t < mark)) : (L ? !(t < mark) : !(t > mark))) return fail(kind === "tp" ? "target_wrong_side" : "stop_crossed");
+  const q = Math.min(p.size, floorTo(qty, rules.qtyStep)); if (!(q >= rules.minQty)) return fail("below_min_qty");
+  const req: OrderReq = { symbol: p.symbol, side: L ? "short" : "long", type: "conditional", qty: q, price: t, reduceOnly: true, stopLoss: null, takeProfit: null, leverage: Math.max(1, Math.round(p.leverage ?? 1)), clientId };
+  try { return await A[ex].place(c, req, { qty: fmtNum(q, rules.qtyStep), price: fmtNum(t, rules.tickSize), sl: null, tp: null }); }
+  catch (e) { if (e instanceof ExchangeReject) return fail(e.reason.slice(0, 190)); throw e; }
 }

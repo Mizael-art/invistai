@@ -1701,3 +1701,7 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .fs-list a:hover{border-color:var(--g)}.fs-list b{font-size:14px}.fs-list span{font-size:12.5px;color:var(--mt)}
 .legal h2{font-size:17px;margin:20px 0 6px}.legal p,.legal li{font-size:15px;line-height:1.6}.legal ul{padding-left:20px;display:grid;gap:6px}
 .risk-line{font-size:12px;color:var(--mt);margin:6px 0 0}.risk-line a{color:var(--g-tx)}
+.bx-hint{font-size:12px;margin:-2px 0 2px}
+.bxp-lev{background:var(--sf2);border:0;border-radius:6px;color:var(--tx);font:inherit;font-size:13px;font-weight:600;padding:2px 8px;cursor:pointer}.bxp-lev:disabled{cursor:default;background:none;padding:0}
+.bxp-plus{background:none;border:0;color:var(--mt);font-size:16px;margin-left:6px;cursor:pointer;padding:0;vertical-align:-1px}
+.bxa-bar select{min-height:32px;border-radius:8px;border:1px solid var(--bd2);background:var(--sf2);color:var(--tx);padding:0 8px;margin-left:auto}
