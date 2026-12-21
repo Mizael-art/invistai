@@ -1,7 +1,8 @@
 import { resample, type C } from "./ind";
 import { strategyById, type Side } from "./strategies";
 import { COSTS } from "./backtest";
-import { ACCOUNTS, RISK, marginPctFor, type AccountCfg } from "./config";
+import { ACCOUNTS, RISK, limitsOf, marginPctFor, type AccountCfg } from "./config";
+import { addTrade, decide, effective, empty, summary, type Validation } from "./validate";
 
 /** Um passo do bot SIMULADO (puro, testável): recebe o estado salvo e os dados de mercado; devolve as mudanças a gravar.
  *  Mesmas regras do backtest: sinal no fechamento da vela do tempo gráfico, entrada logo depois ao preço atual (+slippage),
@@ -18,7 +19,9 @@ const fmt = (v: number) => (v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.
 export function step(now: number, db: Loaded, mk: Market, newId: () => string, cfg: AccountCfg[] = ACCOUNTS): Ops {
   const ops: Ops = { accounts: [], open: [], update: [], events: [], equity: [], state: [] };
   const iso = (t: number) => new Date(t).toISOString();
-  for (const a of cfg) {
+  const V: Validation = JSON.parse(JSON.stringify(db.state["meta:validation"] ?? {}));
+  for (const a of effective(cfg, V)) {
+    const lim = limitsOf(a);
     const saved = db.accounts.find((x) => x.id === a.id);
     const acc: Acc = saved ? { ...saved, equity: num(saved.equity), peak: num(saved.peak), start_equity: num(saved.start_equity) } : { id: a.id, equity: a.startEquity, peak: a.startEquity, paused: false, pause_reason: null, start_equity: a.startEquity };
     if (!saved) ops.events.push({ account_id: a.id, kind: "start", message: `Conta simulada criada com ${a.startEquity} USDT.`, data: { strategies: a.strategies } });
@@ -27,6 +30,7 @@ export function step(now: number, db: Loaded, mk: Market, newId: () => string, c
       const dir = p.side === "long" ? 1 : -1; const hours = (at - Date.parse(p.opened_at)) / 3600e3;
       const fees = p.qty * (p.entry + px) * COSTS.fee, funding = p.qty * p.entry * COSTS.fundingPer8h * Math.max(0, hours) / 8;
       const pnl = p.qty * (px - p.entry) * dir - fees - funding; acc.equity += pnl;
+      V[p.strategy_id] = addTrade(V[p.strategy_id] ?? empty(a.id === "principal" ? "principal" : "lab"), pnl / p.risk_usd, iso(at));
       ops.update.push({ id: p.id, status: "closed", closed_at: iso(at), exit: px, pnl: +pnl.toFixed(6), r: +(pnl / p.risk_usd).toFixed(4), fees: +fees.toFixed(6), funding: +funding.toFixed(6), reason, last_check: iso(now) });
       ops.events.push({ account_id: a.id, kind: "close", message: `${p.side === "long" ? "Long" : "Short"} ${p.symbol} fechado (${reason}) a ${fmt(px)}: ${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)} USDT (${(pnl / p.risk_usd).toFixed(2)}R).`, data: { id: p.id, strategy: p.strategy_id } });
       open = open.filter((x) => x.id !== p.id);
@@ -42,7 +46,7 @@ export function step(now: number, db: Loaded, mk: Market, newId: () => string, c
     }
     const markEq = () => acc.equity + open.reduce((s, p) => { const px = mk.price[p.symbol]; return px ? s + p.qty * (px - p.entry) * (p.side === "long" ? 1 : -1) : s; }, 0);
     const guard = () => { const e = markEq(); acc.peak = Math.max(acc.peak, e);
-      if (!acc.paused && (acc.peak - e) / acc.peak * 100 >= RISK.maxDrawdownPct) { acc.paused = true; acc.pause_reason = `Queda de ${RISK.maxDrawdownPct}% desde o pico — novas entradas pausadas (posições abertas seguem com stop).`; ops.events.push({ account_id: a.id, kind: "pause", message: acc.pause_reason }); } };
+      if (lim.pause && !acc.paused && (acc.peak - e) / acc.peak * 100 >= RISK.maxDrawdownPct) { acc.paused = true; acc.pause_reason = `Queda de ${RISK.maxDrawdownPct}% desde o pico — novas entradas pausadas (posições abertas seguem com stop).`; ops.events.push({ account_id: a.id, kind: "pause", message: acc.pause_reason }); } };
     guard();
     // 2) no fechamento de cada vela do tempo gráfico: saídas, stop móvel e novas entradas
     const evalOk = !!mk.h1;
@@ -65,12 +69,12 @@ export function step(now: number, db: Loaded, mk: Market, newId: () => string, c
         }
         if (!fresh || acc.paused) continue;
         const s = ctx.signal(i); if (!s) continue;
-        if (open.length >= RISK.maxOpen) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${s.side} ${sym} (${st.name}) ignorado: limite de ${RISK.maxOpen} posições.` }); continue; }
+        if (open.length >= lim.maxOpen) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${s.side} ${sym} (${st.name}) ignorado: limite de ${lim.maxOpen} posições.` }); continue; }
         const dayKey = `day:${a.id}`; const day = db.state[dayKey] as { d: string; eq: number } | undefined;
-        if (day && day.d === iso(now).slice(0, 10) && (day.eq - acc.equity) / day.eq * 100 >= RISK.dailyLossPct) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${sym} ignorado: perda do dia atingiu ${RISK.dailyLossPct}%.` }); continue; }
+        if (lim.pause && day && day.d === iso(now).slice(0, 10) && (day.eq - acc.equity) / day.eq * 100 >= RISK.dailyLossPct) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${sym} ignorado: perda do dia atingiu ${RISK.dailyLossPct}%.` }); continue; }
         const L = s.side === "long"; const entry = px * (L ? 1 + COSTS.slip : 1 - COSTS.slip); const dist = L ? entry - s.stop : s.stop - entry;
         if (!(dist > 0) || dist / entry < 0.001 || (s.target !== null && (L ? s.target <= entry : s.target >= entry))) { ops.events.push({ account_id: a.id, kind: "skip", message: `Sinal ${sym} descartado: preço já passou do stop/alvo.` }); continue; }
-        const risk = acc.equity * RISK.riskPct; const margin = acc.equity * marginPctFor(sc.id); const qty = Math.min(risk / dist, (margin * RISK.maxLev) / entry);
+        const risk = acc.equity * lim.riskPct; const margin = acc.equity * marginPctFor(sc.id); const qty = Math.min(risk / dist, (margin * RISK.maxLev) / entry);
         const np: Pos = { id: newId(), account_id: a.id, strategy_id: sc.id, symbol: sym, side: s.side, entry, qty, stop: s.stop, target: s.target, trail_atr: s.trailAtr, risk_usd: qty * dist,
           opened_at: iso(now), signal_bar: iso(barT), max_until: iso(now + s.maxBars * tfMs), last_check: iso(now) };
         open.push(np); ops.open.push({ ...np, why: `${st.name} — sinal no fechamento da vela ${st.tf === "D" ? "diária" : st.tf === "240" ? "de 4h" : "de 1h"} de ${new Date(barT + tfMs).toISOString().slice(0, 16).replace("T", " ")} UTC` });
@@ -82,8 +86,17 @@ export function step(now: number, db: Loaded, mk: Market, newId: () => string, c
     const dayKey = `day:${a.id}`; const d = iso(now).slice(0, 10); const day = db.state[dayKey] as { d: string } | undefined;
     if (!day || day.d !== d) ops.state.push({ key: dayKey, value: { d, eq: eqNow } });
     if (evalOk) ops.equity.push({ account_id: a.id, at: iso(Math.floor(now / 3600e3) * 3600e3), equity: +eqNow.toFixed(4), open_positions: open.length });
-    ops.accounts.push({ id: a.id, name: a.name, description: a.description, validated: a.validated, start_equity: acc.start_equity, equity: +acc.equity.toFixed(6), peak: +acc.peak.toFixed(6), paused: acc.paused, pause_reason: acc.pause_reason, config: { strategies: a.strategies, risk: RISK } });
+    ops.accounts.push({ id: a.id, name: a.name, description: a.description, validated: a.validated, start_equity: acc.start_equity, equity: +acc.equity.toFixed(6), peak: +acc.peak.toFixed(6), paused: acc.paused, pause_reason: acc.pause_reason, config: { strategies: a.strategies, risk: { ...RISK, riskPct: lim.riskPct, maxOpen: lim.maxOpen, pause: lim.pause } } });
   }
+  // 4) promoção / rebaixamento automático (regras fixas; vale a partir do próximo ciclo; posições abertas ficam onde estão)
+  for (const [id, f] of Object.entries(V)) {
+    const next = decide(f); if (!next) continue; const x = summary(f); const name = strategyById(id)?.name ?? id;
+    V[id] = { ...f, status: next, changedAt: iso(now) };
+    ops.events.push({ account_id: next === "promoted" ? "principal" : "lab_swing", kind: next === "promoted" ? "promote" : "demote", message: next === "promoted"
+      ? `${name} PROMOVIDA para a conta principal: ${x.n} trades à frente, fator de lucro ${x.pf.toFixed(2)}, expectativa ${x.expR.toFixed(2)}R (mínimo do intervalo de 90%: ${x.lo90.toFixed(2)}R).`
+      : `${name} REBAIXADA para o laboratório: ${x.n} trades à frente com expectativa ${x.expR.toFixed(2)}R (máximo do intervalo de 90% abaixo de zero).`, data: { strategy: id } });
+  }
+  ops.state.push({ key: "meta:validation", value: V });
   ops.state.push({ key: "meta:last_tick", value: iso(now) }); if (mk.h1) ops.state.push({ key: "meta:last_eval", value: iso(now) });
   return ops;
 }

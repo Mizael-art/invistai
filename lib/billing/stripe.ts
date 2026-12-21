@@ -3,13 +3,13 @@ import { isPlanId, type PlanId } from "@/lib/plans";
 
 /** Integração Stripe (Checkout + Portal do Cliente + Webhooks) via API REST, sem SDK.
  *  Só roda no servidor. Nenhuma chave é enviada ao navegador. */
-export interface StripeEnv { secretKey: string; webhookSecret: string; prices: Record<"pro" | "max", string>; apiBase: string; dbSecret: string }
+export interface StripeEnv { secretKey: string; webhookSecret: string; prices: Record<"pro" | "max", string>; pricesYear: Partial<Record<"pro" | "max", string>>; apiBase: string; dbSecret: string }
 export function stripeEnv(): StripeEnv | null {
   const e = process.env;
   if (!e.STRIPE_SECRET_KEY || !e.STRIPE_WEBHOOK_SECRET || !e.STRIPE_PRICE_PRO || !e.STRIPE_PRICE_MAX || !e.BILLING_DB_SECRET || e.BILLING_DB_SECRET.length < 32) return null;
-  return { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET, prices: { pro: e.STRIPE_PRICE_PRO, max: e.STRIPE_PRICE_MAX }, apiBase: (e.STRIPE_API_BASE || "https://api.stripe.com").replace(/\/$/, ""), dbSecret: e.BILLING_DB_SECRET };
+  return { secretKey: e.STRIPE_SECRET_KEY, webhookSecret: e.STRIPE_WEBHOOK_SECRET, prices: { pro: e.STRIPE_PRICE_PRO, max: e.STRIPE_PRICE_MAX }, pricesYear: { ...(e.STRIPE_PRICE_PRO_YEAR ? { pro: e.STRIPE_PRICE_PRO_YEAR } : {}), ...(e.STRIPE_PRICE_MAX_YEAR ? { max: e.STRIPE_PRICE_MAX_YEAR } : {}) }, apiBase: (e.STRIPE_API_BASE || "https://api.stripe.com").replace(/\/$/, ""), dbSecret: e.BILLING_DB_SECRET };
 }
-export const planFromPrice = (env: StripeEnv, priceId: string | null | undefined): PlanId | null => priceId === env.prices.pro ? "pro" : priceId === env.prices.max ? "max" : null;
+export const planFromPrice = (env: StripeEnv, priceId: string | null | undefined): PlanId | null => !priceId ? null : priceId === env.prices.pro || priceId === env.pricesYear.pro ? "pro" : priceId === env.prices.max || priceId === env.pricesYear.max ? "max" : null;
 
 /** Codifica objetos aninhados no formato de formulário da Stripe: a[b][0][c]=v. */
 export function formEncode(obj: Record<string, unknown>, prefix = ""): string {
