@@ -22,7 +22,7 @@ export class BrokerError extends Error {
 export type Env = "live" | "testnet";
 export interface Creds { apiKey: string; apiSecret: string; env?: Env }
 /** Ordem de futuros perpétuos USDT (modo de posição única). Stop-loss é obrigatório. */
-export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit"; qty: number; price: number | null; stopLoss: number; takeProfit: number | null; leverage: number; clientId: string }
+export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit"; qty: number; price: number | null; stopLoss: number | null; takeProfit: number | null; leverage: number; clientId: string }
 export type OrderStatus = "accepted" | "filled" | "partially_filled" | "rejected" | "cancelled" | "unknown";
 export interface OrderResult { status: OrderStatus; exchangeOrderId: string | null; avgPrice: number | null; filledQty: number | null; error: string | null; protection: "attached" | "placed" | "failed" | null }
 export interface SymbolRules { qtyStep: number; minQty: number; minNotional: number; tickSize: number; maxLeverage: number }

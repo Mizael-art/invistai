@@ -81,7 +81,8 @@ try:
         acc = pg.evaluate("[document.documentElement.dataset.accent, getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()]")
         check("paleta azul aplica na hora", acc[0] == "blue" and acc[1].lower() == "#3b82f6", str(acc))
         pg.reload(); check("paleta fica salva após recarregar", pg.evaluate("document.documentElement.dataset.accent") == "blue")
-        pg.goto(B + "/trade"); pg.wait_for_selector("[data-testid=acct-switch]"); pg.screenshot(path="/tmp/demo_trade_blue.png")
+        pg.goto(B + "/trade"); pg.wait_for_selector("[data-testid=acct-switch]"); pg.click("[data-testid=view-trade]"); pg.wait_for_timeout(1500)
+        pg.locator("[data-testid=tpsl]").first.check(); pg.screenshot(path="/tmp/demo_trade_blue.png")
         pg.goto(B + "/perfil"); pg.click("[data-testid=palette] [data-accent=gold]"); check("volta ao dourado", pg.evaluate("document.documentElement.dataset.accent") is None)
         check_js(errs); b.close()
 finally:

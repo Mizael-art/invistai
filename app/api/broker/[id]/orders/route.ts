@@ -12,7 +12,7 @@ export const maxDuration = 30;
 const ID = /^[0-9a-f-]{36}$/i;
 const Body = z.object({
   clientId: z.string().regex(/^[a-f0-9]{32}$/), symbol: z.string().regex(/^[A-Z0-9]{2,20}USDT$/), side: z.enum(["long", "short"]), type: z.enum(["market", "limit"]),
-  qty: z.number().positive().finite(), price: z.number().positive().finite().nullable().optional(), stopLoss: z.number().positive().finite(), takeProfit: z.number().positive().finite().nullable().optional(),
+  qty: z.number().positive().finite(), price: z.number().positive().finite().nullable().optional(), stopLoss: z.number().positive().finite().nullable().optional(), takeProfit: z.number().positive().finite().nullable().optional(),
   leverage: z.number().int().min(1).max(50), confirmed: z.literal(true),
 }).strict();
 /** Envia UMA ordem à corretora após a confirmação explícita do usuário (confirmed: true vem do botão do ticket).
@@ -27,7 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!rateLimit(`broker:order:${ent.user.id}`, Number(process.env.ORDER_RATE_PER_MIN) || 10, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const source = /^Bearer /.test((await headers()).get("authorization") ?? "") ? "radar" : "site";
   const r = await placeOrder(ent.user.id, id, { clientId: b.data.clientId, symbol: b.data.symbol, side: b.data.side, type: b.data.type, qty: b.data.qty, price: b.data.price ?? null,
-    stopLoss: b.data.stopLoss, takeProfit: b.data.takeProfit ?? null, leverage: b.data.leverage }, source);
+    stopLoss: b.data.stopLoss ?? null, takeProfit: b.data.takeProfit ?? null, leverage: b.data.leverage }, source);
   if (!r.ok) return NextResponse.json({ error: r.code }, { status: ["unavailable", "rate_limited"].includes(r.code) ? 503 : r.code === "not_found" ? 404 : 400 });
   return NextResponse.json(r.data, { status: r.data.existing ? 200 : 201, headers: { "cache-control": "no-store" } });
 }
