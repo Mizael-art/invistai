@@ -56,7 +56,7 @@ export default async function Corretora({ searchParams }: { searchParams: Promis
 async function Account({ conn, userId, lang, holder }: { conn: Conn; userId: string; lang: "pt" | "en"; holder: string | null }) {
   const [r, allOrders] = await Promise.all([loadSnapshot(userId, conn.id), listOrders(50)]);
   const orders = (allOrders ?? []).filter((o) => o.connection_id === conn.id);
-  const trading = <TradingSettings id={conn.id} env={conn.env} canTrade={conn.can_trade && conn.permissions?.futuresTrade === true} enabled={conn.trading_enabled} maxRisk={Number(conn.max_order_risk_usd)} maxOrders={conn.max_orders_day} maxLev={conn.max_leverage} />;
+  const trading = <TradingSettings demo={conn.exchange === "demo"} id={conn.id} env={conn.env} canTrade={conn.can_trade && conn.permissions?.futuresTrade === true} enabled={conn.trading_enabled} maxRisk={Number(conn.max_order_risk_usd)} maxOrders={conn.max_orders_day} maxLev={conn.max_leverage} />;
   const tradeOn = r.ok ? r.data.permissions.spotTrade || r.data.permissions.futuresTrade : conn.can_trade;
   const head = (<div className="bk-head">
     <BrokerCard exchange={conn.exchange} label={conn.label} keyHint={conn.key_hint} env={conn.env} holder={holder} equity={r.ok ? r.data.equityUsd : null} available={r.ok ? r.data.availableUsd : null}

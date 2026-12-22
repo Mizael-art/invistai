@@ -30,7 +30,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
       localization: { locale: "pt-BR" },
       // no celular, arrastar para cima/baixo rola a página (não o gráfico); arrasto horizontal e pinça seguem no gráfico
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: false } } });
-    cs.current = c.addSeries(CandlestickSeries, { upColor: "#20C997", downColor: "#FF6474", borderVisible: false, wickUpColor: "#20C997", wickDownColor: "#FF6474" });
+    cs.current = c.addSeries(CandlestickSeries, { upColor: css("--positive", "#20C997"), downColor: css("--negative", "#FF6474"), borderVisible: false, wickUpColor: css("--positive", "#20C997"), wickDownColor: css("--negative", "#FF6474") });
     vs.current = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
     c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     es.current = [["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([color]) => c.addSeries(LineSeries, { color: color as string, lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }));

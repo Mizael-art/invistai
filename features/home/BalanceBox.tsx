@@ -5,10 +5,19 @@ import { Icon } from "@/components/ui/Icon";
 import { AccountSwitch, type AcctInfo } from "@/features/broker/AccountSwitch";
 
 const K = "iv:hide-values";
+/** Curva do patrimônio nos últimos 7 dias, refeita a partir dos trades fechados (dados reais). Só aparece no visual neon. */
+function Curve({ v }: { v: number[] }) {
+  const W = 200, H = 84, lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+  const pt = v.map((y, i) => [(i / (v.length - 1)) * (W - 8), H - 8 - ((y - lo) / r) * (H - 20)] as const);
+  const d = pt.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(""); const [lx, ly] = pt[pt.length - 1];
+  return (<svg className={`bal-curve ${v[v.length - 1] >= v[0] ? "up" : "dn"}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true" data-testid="bal-curve">
+    <defs><linearGradient id="balc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="currentColor" stopOpacity=".38" /><stop offset="1" stopColor="currentColor" stopOpacity="0" /></linearGradient></defs>
+    <path d={`${d}L${lx.toFixed(1)} ${H}L0 ${H}Z`} fill="url(#balc)" /><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /><circle cx={lx} cy={ly} r="3.4" fill="currentColor" /></svg>);
+}
 /** Saldo do Início em forma de cartão (mesmo visual do cartão da corretora): patrimônio total, P&L em aberto e realizado 7d,
  *  final da chave e titular, com botão de ocultar valores (lembrado neste aparelho). Valores vêm da corretora; nada é inventado. */
 export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "bybit" | "binance" | "demo"; env?: string; label?: string; keyHint?: string; holder?: string | null; tradingEnabled?: boolean;
-  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string; acct?: AcctInfo | null }) {
+  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string; acct?: AcctInfo | null; curve?: number[] }) {
   const [hide, setHide] = useState(false);
   useEffect(() => { try { setHide(localStorage.getItem(K) === "1"); } catch { /* */ } }, []);
   const toggle = () => setHide((h) => { try { localStorage.setItem(K, h ? "0" : "1"); } catch { /* */ } return !h; });
@@ -33,8 +42,9 @@ export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "b
     <section className="bal-wrap" aria-label="Seu saldo" data-testid="bal">
       {p.acct && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
       <div className={`bcard bal-card ${p.exId ?? "bybit"}${p.env === "testnet" ? " test" : ""}`}>
+        {!hide && p.curve && <Curve v={p.curve} />}
         <div className="bcard-top"><span className="bcard-ex">{p.exchange}{p.label ? <small> · {p.label}</small> : null}</span>
-          <span className="row" style={{ gap: 6 }}><span className={`bcard-env ${p.env === "testnet" ? "testnet" : "live"}`}>{p.exId === "demo" ? "DEMO" : p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>{eye}</span></div>
+          <span className="row" style={{ gap: 6 }}><span className={`bcard-env ${p.exId === "demo" ? "demo" : p.env === "testnet" ? "testnet" : "live"}`}>{p.exId === "demo" ? "DEMO" : p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>{eye}</span></div>
         <div className="bcard-mid"><span className="bcard-chip" aria-hidden="true"><i /><i /><i /></span>
           <svg className="bcard-nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.5a13 13 0 0 1 0 19" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg></div>
         <div className="bcard-bal"><span className="bcard-k">Patrimônio total</span><b className="num" data-testid="bal-equity">{m(p.equity)} <small>USDT</small></b>

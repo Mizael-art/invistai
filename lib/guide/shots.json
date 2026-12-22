@@ -66,25 +66,25 @@
    {
     "n": 1,
     "x": 4.62,
-    "y": 20.72,
+    "y": 64.68,
     "label": "Trocar de conta (real ↔ demo)"
    },
    {
     "n": 2,
     "x": 9.49,
-    "y": 40.95,
+    "y": 84.94,
     "label": "Seu patrimônio"
    },
    {
     "n": 3,
     "x": 84.87,
-    "y": 29.61,
+    "y": 73.57,
     "label": "Esconder valores"
    },
    {
     "n": 4,
     "x": 4.62,
-    "y": 71.05,
+    "y": 98,
     "label": "Atalhos"
    },
    {
@@ -108,13 +108,13 @@
    {
     "n": 1,
     "x": 6.41,
-    "y": 11.52,
+    "y": 11.5,
     "label": "Listas: favoritos, em alta, maiores altas…"
    },
    {
     "n": 2,
     "x": 6.41,
-    "y": 20.19,
+    "y": 20.18,
     "label": "Toque para abrir o contrato no Operar"
    }
   ]
@@ -131,13 +131,13 @@
    },
    {
     "n": 2,
-    "x": 39.6,
+    "x": 39.34,
     "y": 15.37,
     "label": "Conta em uso"
    },
    {
     "n": 3,
-    "x": 82.82,
+    "x": 82.56,
     "y": 14.9,
     "label": "Ir para o formulário de ordem"
    },
@@ -167,13 +167,13 @@
    },
    {
     "n": 2,
-    "x": 7.69,
+    "x": 7.95,
     "y": 30.75,
     "label": "Mercado ou Limite"
    },
    {
     "n": 3,
-    "x": 7.18,
+    "x": 7.44,
     "y": 38.21,
     "label": "Quantidade"
    },
@@ -186,7 +186,7 @@
    {
     "n": 5,
     "x": 4.1,
-    "y": 71.06,
+    "y": 71.12,
     "label": "Alvo e stop (opcional)"
    },
    {
@@ -211,48 +211,48 @@
  },
  "operar-posicao": {
   "w": 390,
-  "h": 325.75,
+  "h": 333,
   "pins": [
    {
     "n": 1,
     "x": 4.1,
-    "y": 9.21,
+    "y": 9.01,
     "label": "Contrato da posição"
    },
    {
     "n": 2,
     "x": 60.38,
-    "y": 15.66,
+    "y": 15.32,
     "label": "Lucro ou prejuízo agora"
    },
    {
     "n": 3,
     "x": 78.05,
-    "y": 57.39,
+    "y": 57.71,
     "label": "Preço de liquidação (evite chegar perto)"
    },
    {
     "n": 4,
     "x": 4.1,
-    "y": 67.31,
+    "y": 67.42,
     "label": "Alvo e stop da posição"
    },
    {
     "n": 5,
     "x": 4.1,
-    "y": 82.5,
+    "y": 82.88,
     "label": "Mudar alvo/stop"
    },
    {
     "n": 6,
     "x": 35.73,
-    "y": 82.5,
+    "y": 82.88,
     "label": "Stop que acompanha o lucro"
    },
    {
     "n": 7,
     "x": 67.35,
-    "y": 82.5,
+    "y": 82.88,
     "label": "Fechar a posição"
    }
   ]
@@ -391,72 +391,72 @@
  },
  "alertas": {
   "w": 390,
-  "h": 348,
+  "h": 360.5,
   "pins": [
    {
     "n": 1,
     "x": 42.93,
-    "y": 8.91,
+    "y": 8.6,
     "label": "Receber avisos no celular"
    },
    {
     "n": 2,
     "x": 8.97,
-    "y": 42.96,
+    "y": 41.47,
     "label": "Contrato"
    },
    {
     "n": 3,
-    "x": 78.72,
-    "y": 42.96,
+    "x": 51.54,
+    "y": 41.47,
     "label": "Acima ou abaixo de"
    },
    {
     "n": 4,
     "x": 8.97,
-    "y": 58.48,
+    "y": 56.45,
     "label": "Preço"
    },
    {
     "n": 5,
     "x": 8.97,
-    "y": 81.9,
+    "y": 82.52,
     "label": "Criar alerta"
    }
   ]
  },
  "corretora-conectar": {
   "w": 390,
-  "h": 991,
+  "h": 995,
   "pins": [
    {
     "n": 1,
     "x": 10.0,
-    "y": 24.46,
+    "y": 24.36,
     "label": "Escolha a corretora"
    },
    {
     "n": 2,
     "x": 48.45,
-    "y": 29.0,
+    "y": 28.88,
     "label": "Ler e operar"
    },
    {
     "n": 3,
     "x": 8.97,
-    "y": 62.1,
+    "y": 61.85,
     "label": "Chave da API (API Key)"
    },
    {
     "n": 4,
     "x": 52.05,
-    "y": 62.1,
+    "y": 61.85,
     "label": "Segredo (API Secret)"
    },
    {
     "n": 5,
     "x": 8.97,
-    "y": 75.97,
+    "y": 76.07,
     "label": "Conectar"
    }
   ]
@@ -468,25 +468,25 @@
    {
     "n": 1,
     "x": 17.18,
-    "y": 37.37,
+    "y": 37.43,
     "label": "Leia este QR no app autenticador"
    },
    {
     "n": 2,
     "x": 17.18,
-    "y": 51.22,
+    "y": 51.29,
     "label": "Ou digite esta chave"
    },
    {
     "n": 3,
     "x": 17.18,
-    "y": 60.6,
+    "y": 60.67,
     "label": "Código de 6 números do app"
    },
    {
     "n": 4,
     "x": 17.18,
-    "y": 64.93,
+    "y": 65.0,
     "label": "Ligar"
    }
   ]
@@ -498,7 +498,7 @@
    {
     "n": 1,
     "x": 8.97,
-    "y": 17.9,
+    "y": 18.42,
     "label": "Cor do app"
    }
   ]

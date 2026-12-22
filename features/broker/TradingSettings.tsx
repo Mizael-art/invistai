@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 const ERR: Record<string, string> = { confirm_required: "Digite ENVIAR ORDENS para confirmar.", trade_permission_required: "A chave não tem permissão de negociar futuros. Crie uma chave com negociação de contratos (sem saque) e reconecte.", invalid: "Valores inválidos.", not_found: "Conexão não encontrada." };
 /** Envio de ordens por conexão: desligado por padrão. Ligar exige digitar a confirmação. Limites valem para toda ordem (site e Radar) e a IA não os altera. */
-export function TradingSettings({ id, env, canTrade, enabled: enabled0, maxRisk, maxOrders, maxLev }: { id: string; env: "live" | "testnet"; canTrade: boolean; enabled: boolean; maxRisk: number; maxOrders: number; maxLev: number }) {
+export function TradingSettings({ id, env, canTrade, enabled: enabled0, maxRisk, maxOrders, maxLev, demo = false }: { demo?: boolean; id: string; env: "live" | "testnet"; canTrade: boolean; enabled: boolean; maxRisk: number; maxOrders: number; maxLev: number }) {
   const router = useRouter(); const [enabled, setEnabled] = useState(enabled0); const [risk, setRisk] = useState(maxRisk); const [orders, setOrders] = useState(maxOrders); const [lev, setLev] = useState(maxLev);
   const [confirm, setConfirm] = useState(""); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   async function save(on: boolean) {
@@ -17,9 +17,9 @@ export function TradingSettings({ id, env, canTrade, enabled: enabled0, maxRisk,
   }
   return (<section className="card ts" data-testid="bk-trading" aria-labelledby="ts-h">
     <div className="row sp"><h2 className="cv-h" id="ts-h">Envio de ordens</h2>
-      <div className="row" style={{ gap: 6 }}>{env === "testnet" ? <span className="bd">Testnet</span> : <span className="bd r">Conta real</span>}<span className={`bd ${enabled ? "" : "v"}`} data-testid="ts-state">{enabled ? "Ligado" : "Desligado"}</span></div></div>
+      <div className="row" style={{ gap: 6 }}>{demo ? <span className="bd">Demo</span> : env === "testnet" ? <span className="bd">Testnet</span> : <span className="bd r">Conta real</span>}<span className={`bd ${enabled ? "" : "v"}`} data-testid="ts-state">{enabled ? "Ligado" : "Desligado"}</span></div></div>
     {!canTrade ? <p className="mt">Esta chave é somente leitura. Para enviar ordens pela TRADEON, crie na corretora uma chave com negociação de <b>contratos/futuros</b> (nunca com saque) e conecte de novo.</p> : <>
-      <p className="mt">Com o envio ligado, o botão <b>Enviar ordem</b> aparece na confirmação do trade (site e Radar). Toda ordem sai com stop-loss obrigatório, só depois do seu clique, e é recusada se passar dos limites abaixo.{env === "live" ? " Esta é sua conta REAL: as ordens usam dinheiro de verdade." : ""}</p>
+      <p className="mt">Com o envio ligado, o botão <b>Enviar ordem</b> aparece na confirmação do trade (site e Radar). Toda ordem sai com stop-loss obrigatório, só depois do seu clique, e é recusada se passar dos limites abaixo.{demo ? " Esta é a conta demo: o saldo é fictício." : env === "live" ? " Esta é sua conta REAL: as ordens usam dinheiro de verdade." : ""}</p>
       <div className="ts-g">
         <label className="af"><span>Perda máxima por ordem (USDT)</span><input type="number" min={1} max={100000} step={1} value={risk} onChange={(e) => setRisk(+e.target.value)} data-testid="ts-risk" /></label>
         <label className="af"><span>Ordens por dia</span><input type="number" min={1} max={200} step={1} value={orders} onChange={(e) => setOrders(Math.round(+e.target.value))} data-testid="ts-orders" /></label>

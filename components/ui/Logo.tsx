@@ -9,5 +9,5 @@ export function LogoMark({ size = 26 }: { size?: number }) {
 }
 export function Logo({ mark = false }: { mark?: boolean }) {
   if (mark) return <span className="lg" aria-label="TRADEON"><LogoMark /></span>;
-  return (<span className="lg"><LogoMark /><span>TRADE<span className="on-w">ON</span></span></span>);
+  return (<span className="lg"><LogoMark /><span>TRADE<span className="on-w">ON</span><small className="lg-tag" aria-hidden="true">TRADE SMARTER</small></span></span>);
 }

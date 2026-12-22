@@ -14,7 +14,7 @@ try:
         pg.evaluate("window.__mark = 1")
         tg = pg.get_by_test_id("theme-toggle")
         tg.click(); check("1º clique: Claro, sem recarregar a página", th() == ["light", "light"] and pg.evaluate("window.__mark") == 1)
-        pg.wait_for_timeout(400); bg = pg.evaluate("getComputedStyle(document.body).backgroundColor"); check("fundo do tema claro aplicado na hora", bg == "rgb(245, 245, 243)", bg)
+        pg.wait_for_timeout(400); bg = pg.evaluate("getComputedStyle(document.body).backgroundColor"); check("fundo do tema claro aplicado na hora", bg == "rgb(242, 246, 244)", bg)
         tg.click(); check("2º clique: Sistema segue o SO (claro)", th() == ["light", "system"] and pg.evaluate("window.__mark") == 1)
         pg.emulate_media(color_scheme="dark"); pg.wait_for_timeout(200)
         check("Sistema acompanha a troca do SO para escuro", th() == ["dark", "system"])

@@ -19,7 +19,7 @@ export function TradeAlerts({ vapidKey, initialSymbol = "BTCUSDT", compact = fal
     navigator.serviceWorker.getRegistration("/sw.js").then(async (r) => setPush((await r?.pushManager.getSubscription()) ? "on" : "off")).catch(() => setPush("off"));
   }, []);
   // preço atual do contrato para facilitar
-  useEffect(() => { if (!/^[A-Z0-9]{2,20}USDT$/.test(sym)) return; const t = setTimeout(() => { void fetch("/api/futures/tickers").then((r) => r.json()).then((j: { tickers?: { symbol: string; mark: number | null; last: number | null }[] }) => { const x = j.tickers?.find((y) => y.symbol === sym); if (x && !price) setPrice(String(x.mark ?? x.last ?? "")); }).catch(() => null); }, 300); return () => clearTimeout(t); }, [sym]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!/^[A-Z0-9]{2,20}USDT$/.test(sym)) return; const t = setTimeout(() => { void fetch("/api/futures/tickers").then((r) => r.json()).then((j: { tickers?: { symbol: string; mark: number | null; last: number | null }[] }) => { const x = j.tickers?.find((y) => y.symbol === sym); const v = x?.last ?? x?.mark; if (v && !price) setPrice(String(+v.toFixed(v >= 1000 ? 2 : v >= 1 ? 4 : 8))); }).catch(() => null); }, 300); return () => clearTimeout(t); }, [sym]); // eslint-disable-line react-hooks/exhaustive-deps
   async function enablePush() {
     if (!vapidKey) { setMsg("Notificações no celular ainda não configuradas no servidor."); return; }
     setBusy(true); setMsg(null);
