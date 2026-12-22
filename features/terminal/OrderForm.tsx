@@ -13,7 +13,7 @@ const floorStep = (v: number, s: number) => (s > 0 ? Math.floor(v / s + 1e-9) * 
 const num = (s: string) => { const v = Number(s.replace(/\s/g, "").replace(",", ".")); return Number.isFinite(v) && v > 0 ? v : null; };
 type Side = "long" | "short";
 type Sent = { status: string; error: string | null; env?: string; avgPrice?: number | null };
-export interface Prefill { side: Side; type: "market" | "limit"; price: number | null; stop: number; target: number | null; leverage: number; key: string }
+export interface Prefill { side: Side; type: "market" | "limit"; price: number | null; stop: number; target: number | null; leverage: number; key: string; from?: "call" }
 export interface PosLite { side: Side; size: number }
 
 /** Formulário de ordem no estilo do app da Bybit (margem · alavancagem, disponível, tipo, quantidade com troca de unidade, régua 0–100%,
@@ -35,7 +35,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
   useEffect(() => { if (pickedPrice) { setType("limit"); setPrice(pickedPrice.toFixed(dp)); } }, [pickedPrice, dp]);
   useEffect(() => { setPrice(""); setQty(""); setSl(""); setTp(""); setPct(0); setSent(null); setErr(null); setReduce(false); setAiTag(false); }, [inst?.symbol]);
   useEffect(() => { if (initialSide) setFocus(initialSide); }, [initialSide]);
-  useEffect(() => { if (!prefill) return; setFocus(prefill.side); setType(prefill.type); setPrice(prefill.price ? prefill.price.toFixed(dp) : ""); setSl(prefill.stop.toFixed(dp)); setTpsl(true); setTp(prefill.target ? prefill.target.toFixed(dp) : ""); setLev(Math.min(prefill.leverage, maxLev)); setReduce(false); setAiTag(true); }, [prefill, dp, maxLev]);
+  useEffect(() => { if (!prefill) return; setFocus(prefill.side); setType(prefill.type); setPrice(prefill.price ? prefill.price.toFixed(dp) : ""); setSl(prefill.stop.toFixed(dp)); setTpsl(true); setTp(prefill.target ? prefill.target.toFixed(dp) : ""); setLev(Math.min(prefill.leverage, maxLev)); setReduce(false); setAiTag(prefill.from !== "call"); }, [prefill, dp, maxLev]);
 
   const refFor = (side: Side) => (type === "market" ? (side === "long" ? ticker?.ask1 ?? ticker?.last : ticker?.bid1 ?? ticker?.last) ?? null : num(price));
   const ex = conn?.exchange ?? "bybit";

@@ -33,7 +33,7 @@ try:
         rp.wait_for_function("!document.documentElement.classList.contains('splash')", timeout=5000); check("com 'reduzir movimento' a abertura é curta", time.time() - t0 < 1.6, f"{time.time() - t0:.2f}s")
         # linhas clicáveis
         pg.goto(B + "/"); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000); pg.wait_for_load_state("networkidle")
-        row = pg.locator("[data-testid=ml-row]").first; bb = row.bounding_box(); pg.mouse.click(bb["x"] + bb["width"] * 0.55, bb["y"] + bb["height"] / 2); pg.wait_for_url(re.compile(r"/trade\?s=[A-Z0-9]+USDT"), timeout=10000)
+        row = pg.locator("[data-testid=ml-row]").first; row.scroll_into_view_if_needed(); bb = row.bounding_box(); pg.mouse.click(bb["x"] + bb["width"] * 0.55, bb["y"] + bb["height"] / 2); pg.wait_for_url(re.compile(r"/trade\?s=[A-Z0-9]+USDT"), timeout=10000)
         check("Início: tocar na linha do contrato abre o terminal de futuros", True)
         pg.goto(B + "/mercado/bitcoin"); pg.wait_for_selector("[data-testid=ask-ai]", timeout=20000)
         check("página da moeda continua com 'Analisar … com TRADEON AI'", "com TRADEON AI" in pg.get_by_test_id("ask-ai").inner_text() and "/ia?ask=" in pg.get_by_test_id("ask-ai").get_attribute("href"))
