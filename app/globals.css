@@ -1809,3 +1809,5 @@ html:has(.modal-bg,.tt-ov,.tt-modal,.tt-scrim,.more-sheet){overflow:hidden}
 .tt-pbtn{min-width:0}.tt-pbtn>*{min-width:0}
 @media (max-width:560px){.tt-pbtn .bd{display:none}}
 @media (max-width:380px){.bx-symbtn{grid-template-columns:minmax(0,1fr)}}
+.bcard{grid-template-columns:minmax(0,1fr)}
+@media (max-width:380px){.bal-pnl span+span{padding-left:9px!important}.bal-pnl b{font-size:14px!important}.bal-pnl i{font-size:9px;letter-spacing:.04em}}
