@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { fmtCompact, type Instrument, type Ticker } from "@/lib/futures/market";
@@ -42,7 +43,7 @@ export function MarketList({ compact = false, initialTab = "hot", limit }: { com
       {inst.length > 0 && !rows.length && <div className="tt-empty">{tab === "fav" ? "Sem favoritos ainda. No terminal, toque na ★ de um contrato." : "Nenhum contrato encontrado."}</div>}
       {rows.map((i) => { const t = tk.get(i.symbol); const c = t?.change24hPct ?? null; return (
         <Link key={i.symbol} href={`/trade?s=${i.symbol}`} className="ml-row" data-testid="ml-row">
-          <span className="ml-name"><b>{i.base}</b><span className="mt">USDT</span> <span className="ml-perp">Perp</span><small className="mt">Vol {fmtCompact(t?.turnover24h)}</small></span>
+          <span className="ml-id"><Coin symbol={i.base} /><span className="ml-name"><b>{i.base}</b><span className="mt">USDT</span> <span className="ml-perp">Perp</span><small className="mt">Vol {fmtCompact(t?.turnover24h)}</small></span></span>
           <span className="ml-px mono">{px(t?.last ?? null)}</span>
           <span className={`ml-chg mono ${c === null ? "" : c >= 0 ? "up" : "dn"}`}>{c === null ? "—" : `${c >= 0 ? "+" : ""}${c.toFixed(2)}%`}</span>
         </Link>); })}

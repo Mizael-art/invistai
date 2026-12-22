@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { secureFetch } from "@/features/security/secureFetch";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -53,7 +54,7 @@ export function TradeBots({ initialSymbol, plan, signedIn }: { initialSymbol: st
         <div className="card empty" data-testid="tb-pub-empty"><Icon name="bot" size={28} /><p><b>Nenhum robô público de {TYPE_L[type]} ainda.</b></p><p className="mt">Assinantes VIP e MAX podem publicar os próprios robôs para outros copiarem.</p><button className="btn s" onClick={() => setSheet({ type })}>Criar o primeiro</button></div>
       ) : (<div className="tbz-list">{pub.map((b) => (
         <article key={b.id} className="tbz-card" data-testid="tb-pub">
-          <header><div><b className="mono">{b.symbols.length > 1 ? b.symbols.map((s) => s.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="mt">Perpétuo</span></div><span className="tbz-tag">{TYPE_L[b.type]}</span></header>
+          <header><div className="coin-l">{b.symbols.slice(0, 3).map((c) => <Coin key={c} symbol={c} size={24} />)}<b className="mono">{b.symbols.length > 1 ? b.symbols.map((s) => s.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="mt">Perpétuo</span></div><span className="tbz-tag">{TYPE_L[b.type]}</span></header>
           <div className="tbz-side"><span className={sideOf(b) === "short" ? "dn" : "up"}>{SIDE_L[sideOf(b)]} {b.leverage}x</span>{b.title && <span className="mt"> · {b.title}</span>}</div>
           <div className="tbz-kpi"><div><span className="mt">ROI</span><b className={`mono ${sgn(b.roi ?? 0)}`}>{b.roi == null ? "—" : `${b.roi > 0 ? "+" : ""}${n(b.roi)}%`}</b></div><div><span className="mt">PnL (USDT)</span><b className={`mono ${sgn(b.pnl)}`}>{b.pnl > 0 ? "+" : ""}{n(b.pnl, 4)}</b></div></div>
           <Spark curve={b.curve} base={b.min_investment} />
@@ -94,7 +95,7 @@ function MyBots({ bots, plan, signedIn, reload, onMsg }: { bots: MyBot[] | null;
     {bots.length === 0 ? <div className="card empty" data-testid="tb-mine-empty"><Icon name="bot" size={28} /><p>Você ainda não tem robôs.</p><p className="mt">Crie um ou copie um robô da vitrine.</p></div> : bots.map(({ bot: b, events }) => {
       const pnl = Number(b.realized) + Number(b.unrealized); const roi = (pnl / Number(b.investment)) * 100; const s = b.summary ?? {};
       return (<article key={b.id} className="tbz-card mine" data-testid="tb-mine">
-        <header><div><b className="mono">{b.symbols.length > 1 ? b.symbols.map((x) => x.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="tbz-tag">{TYPE_L[b.type]}</span></div><span className={`tbz-st ${b.status}`} data-testid="tb-status">{STATUS_L[b.status] ?? b.status}</span></header>
+        <header><div className="coin-l">{b.symbols.slice(0, 3).map((c) => <Coin key={c} symbol={c} size={24} />)}<b className="mono">{b.symbols.length > 1 ? b.symbols.map((x) => x.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="tbz-tag">{TYPE_L[b.type]}</span></div><span className={`tbz-st ${b.status}`} data-testid="tb-status">{STATUS_L[b.status] ?? b.status}</span></header>
         <div className="tbz-side"><span className={sideOf(b) === "short" ? "dn" : "up"}>{SIDE_L[sideOf(b)]} {b.leverage}x</span><span className="mt"> · capital {n(Number(b.investment))} USDT{b.public ? " · público" : ""}{b.copies ? ` · ${b.copies} cópia(s)` : ""}</span></div>
         <div className="tbz-kpi three"><div><span className="mt">ROI</span><b className={`mono ${sgn(roi)}`}>{roi > 0 ? "+" : ""}{n(roi)}%</b></div><div><span className="mt">Realizado</span><b className={`mono ${sgn(Number(b.realized))}`}>{n(Number(b.realized), 4)}</b></div><div><span className="mt">Em aberto</span><b className={`mono ${sgn(Number(b.unrealized))}`}>{n(Number(b.unrealized), 4)}</b></div></div>
         <p className="tbz-src mt" data-testid="tb-mine-src">{s.pnl_source === "corretora" ? "Resultado pelas execuções reais na corretora (com taxas)" : "Resultado estimado pelo preço (a corretora não informa as execuções do robô)"}{s.maxdd != null ? ` · pior queda ${n(Number(s.maxdd))}%` : ""}</p>
