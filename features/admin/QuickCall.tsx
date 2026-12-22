@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Coin } from "@/components/ui/Coin";
 import { Chart, type Handle, type Level } from "@/features/terminal/Chart";
 import { MarketPicker } from "@/features/terminal/MarketPicker";
@@ -19,7 +18,7 @@ const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.tri
 /** Nova call pelo gráfico: escolhe a moeda, o app traz preço e velas da Bybit, e o admin marca stop e alvos (toque ou arraste).
  *  Direção, entrada (preço atual) e alavancagem são automáticas e podem ser ajustadas antes de publicar. */
 export function QuickCall({ initial }: { initial: string }) {
-  const router = useRouter(); const [symbol, setSymbol] = useState(initial); const [interval, setIntervalKey] = useState<IntervalKey>("60"); const [picker, setPicker] = useState(false);
+  const [symbol, setSymbol] = useState(initial); const [interval, setIntervalKey] = useState<IntervalKey>("60"); const [picker, setPicker] = useState(false);
   const [inst, setInst] = useState<Instrument[]>([]); const [tks, setTks] = useState<Map<string, Ticker>>(new Map());
   const [txt, setTxt] = useState<Record<string, string>>({}); const [nTp, setNTp] = useState(1); const [slot, setSlot] = useState<Slot>("stop"); const [limit, setLimit] = useState(false);
   const [lev, setLev] = useState(""); const [notes, setNotes] = useState(""); const [analyst, setAnalyst] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
@@ -53,7 +52,8 @@ export function QuickCall({ initial }: { initial: string }) {
     try {
       const r = await fetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call, publish }) }); const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(ERR[j.error] ?? "Não foi possível salvar."); setBusy(false); return; }
-      router.push(`/admin/calls/${j.id}?ok=${publish ? "published" : "draft"}`); router.refresh();
+      // navegação completa: push + refresh do Next às vezes não concluía e a tela ficava parada com a call já publicada
+      window.location.assign(`/admin/calls/${j.id}?ok=${publish ? "published" : "draft"}`);
     } catch { setErr("Sem conexão. Tente novamente."); setBusy(false); }
   }
   const ch = tk?.change24hPct ?? null;

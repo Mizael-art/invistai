@@ -1,11 +1,10 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 const DUR = [["", "Sem prazo"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "1 ano"]] as const;
 /** Troca o plano de uma conta por concessão do admin (cortesia, sem cobrança). "Free" retira a cortesia; assinatura paga continua valendo. */
 export function PlanControl({ id, email, grant, paid }: { id: string; email: string; grant: "pro" | "max" | null; paid: string }) {
-  const router = useRouter(); const [plan, setPlan] = useState<string>(grant ?? "free"); const [days, setDays] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [plan, setPlan] = useState<string>(grant ?? "free"); const [days, setDays] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const changed = plan !== (grant ?? "free") || (plan !== "free" && days !== "");
   async function go() {
     const msg = plan === "free" ? `Retirar o plano concedido de ${email}?${paid !== "free" ? ` A assinatura paga (${paid.toUpperCase()}) continua valendo.` : ""}`
@@ -13,7 +12,7 @@ export function PlanControl({ id, email, grant, paid }: { id: string; email: str
     if (!window.confirm(msg)) return;
     setBusy(true); setErr(null);
     const r = await fetch(`/api/admin/users/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plan === "free" ? { plan } : { plan, days: days ? Number(days) : null }) });
-    setBusy(false); if (r.ok) { setDays(""); router.refresh(); } else setErr("Não foi possível alterar.");
+    setBusy(false); if (r.ok) { setDays(""); window.location.reload(); } else setErr("Não foi possível alterar.");
   }
   return (<div className="adm-plan" data-testid="adm-plan">
     <select aria-label={`Plano de ${email}`} value={plan} onChange={(e) => setPlan(e.target.value)} disabled={busy} data-testid="adm-plan-sel">
