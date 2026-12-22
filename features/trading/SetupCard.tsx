@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { useState } from "react";
 import { SetupChart } from "./SetupChart";
 import type { Opportunity } from "./types";
@@ -14,7 +15,7 @@ export function SetupCard({ op, busy, onRefresh, onTrade }: { op: Opportunity; b
   return (<article className="sc" data-testid="setup-card" aria-labelledby={`sc-${op.id}`}>
     <header className="sc-h">
       <span className="sc-rank" aria-label={`Posição ${op.rank}`}>{op.rank}</span>
-      <div className="sc-t"><h3 id={`sc-${op.id}`}>{op.display} <span className={`dirb ${op.side}`}>{op.side === "long" ? "Long" : "Short"}</span></h3>
+      <div className="sc-t"><h3 id={`sc-${op.id}`}><Coin symbol={op.display} size={28} />{op.display} <span className={`dirb ${op.side}`}>{op.side === "long" ? "Long" : "Short"}</span></h3>
         <span className="src">{op.modeLabel} · {op.market === "futures" ? "Futuros perpétuos" : "Spot"} · {op.setup}</span></div>
       {op.fallback ? <span className="sc-st fb" data-testid="sc-fallback">Melhor disponível · abaixo dos critérios</span> : <span className={`sc-st ${op.status}`}>{op.status === "pronta" ? "Pronta para entrada" : "Aguardando entrada"}</span>}
     </header>

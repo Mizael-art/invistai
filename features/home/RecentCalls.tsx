@@ -1,3 +1,4 @@
+import { Coin } from "@/components/ui/Coin";
 import Link from "next/link";
 import { getPrefs } from "@/lib/i18n/server";
 import { getSupabase } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ export async function RecentCalls() {
   return (<div className="cr" data-testid="calls-recent">{rows.map((c) => (
     <Link key={c.id} href={`/achador?s=${c.id}`} className="sig">
       <span className={`sig-ic ${c.side}`} aria-hidden="true"><i /><i /><i /></span>
-      <span className="sig-t"><b>{c.display.replace("/", "")}</b><span className="cr-m"><span className={`dirb ${c.side}`}>{c.side === "long" ? "Long" : "Short"}</span> {SETUP_NAMES[c.setup] ?? c.setup} · {relTime(c.created_at, lang)}</span></span>
+      <span className="sig-t"><b className="coin-l"><Coin symbol={c.display} size={20} />{c.display.replace("/", "")}</b><span className="cr-m"><span className={`dirb ${c.side}`}>{c.side === "long" ? "Long" : "Short"}</span> {SETUP_NAMES[c.setup] ?? c.setup} · {relTime(c.created_at, lang)}</span></span>
       <span className="sig-r"><span className="pillv num">R:R {Number(c.rr).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}</span><small className="cr-m">{lang === "pt" ? "Entrada" : "Entry"} {px(c.entry)}</small></span>
       <svg className="sig-go" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
     </Link>))}</div>);

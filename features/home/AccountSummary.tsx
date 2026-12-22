@@ -1,3 +1,4 @@
+import { Coin } from "@/components/ui/Coin";
 import Link from "next/link";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
@@ -35,7 +36,7 @@ export async function AccountSummary({ lang }: { lang: Lang }) {
         <div><span>Ordens pendentes</span><b className="num">{s.openOrders.length}</b></div>
       </div>
       {s.positions.length > 0 && <div className="card" style={{ padding: 0 }}><div className="tw"><table className="acct-t"><thead><tr><th>Ativo</th><th>Lado</th><th>Tamanho</th><th>Entrada</th><th>Atual</th><th>Stop / Alvo</th><th>P&L</th></tr></thead>
-        <tbody>{s.positions.slice(0, 5).map((p) => <tr key={p.symbol + p.side}><td><b>{p.symbol}</b>{p.leverage ? <div className="src">{p.leverage}x</div> : null}</td><td><span className={`dirb ${p.side}`}>{p.side === "long" ? "Long" : "Short"}</span></td>
+        <tbody>{s.positions.slice(0, 5).map((p) => <tr key={p.symbol + p.side}><td><b className="coin-l"><Coin symbol={p.symbol} size={22} />{p.symbol}</b>{p.leverage ? <div className="src">{p.leverage}x</div> : null}</td><td><span className={`dirb ${p.side}`}>{p.side === "long" ? "Long" : "Short"}</span></td>
           <td className="num">{p.size}</td><td className="num">{px(p.entry)}</td><td className="num">{px(p.mark)}</td><td className="num">{px(p.sl)} / {px(p.tp)}</td><td>{pnl(p.pnl)}{p.pnlPct !== null && <div className="src">{p.pnlPct > 0 ? "+" : ""}{p.pnlPct.toFixed(2)}%</div>}</td></tr>)}</tbody></table></div></div>}
       {s.errors.length > 0 && <p className="src">Algumas seções não puderam ser lidas agora.</p>}
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}><Link href={`/corretora?c=${c.id}`} className="btn s sm">Conta completa e histórico</Link><Link href="/oportunidades" className="btn sm">Oportunidades da IA</Link></div>

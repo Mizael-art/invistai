@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fmtCompact, type Instrument, type Ticker } from "@/lib/futures/market";
 
@@ -34,8 +35,8 @@ export function MarketPicker({ instruments, tickers, current, onPick, onClose, o
         {list.map((i) => { const t = tickers.get(i.symbol); const ch = t?.change24hPct ?? null; return (
           <div key={i.symbol} className="tt-prow" aria-current={i.symbol === current}>
             <button type="button" className="tt-star" aria-pressed={favs.includes(i.symbol)} aria-label={favs.includes(i.symbol) ? `Remover ${i.symbol} dos favoritos` : `Favoritar ${i.symbol}`} onClick={() => toggle(i.symbol)}>★</button>
-            <button type="button" className="tt-pbtn" onClick={() => onPick(i.symbol)}><span><b>{i.base}</b><span className="mt">USDT</span> <span className="bd">{i.maxLeverage}x</span></span>
-              <span className="mono">{t?.last != null ? t.last.toLocaleString("pt-BR", { maximumFractionDigits: 8 }) : "—"}</span>
+            <button type="button" className="tt-pbtn" onClick={() => onPick(i.symbol)}><span><Coin symbol={i.base} size={26} /><b>{i.base}</b><span className="mt">USDT</span> <span className="bd">{i.maxLeverage}x</span></span>
+              <span className="mono">{t?.last != null ? t.last.toLocaleString("pt-BR", { maximumFractionDigits: t.last >= 1000 ? 2 : t.last >= 1 ? 4 : 8 }) : "—"}</span>
               <span className={`mono ${ch === null ? "" : ch >= 0 ? "up" : "dn"}`}>{ch === null ? "—" : `${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`}</span>
               <span className="mono mt">{fmtCompact(t?.turnover24h)}</span></button>
           </div>); })}

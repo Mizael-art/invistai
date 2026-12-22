@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { fmtCompact, decimals, isInterval, type Instrument, type IntervalKey, type Ticker } from "@/lib/futures/market";
@@ -104,14 +105,14 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href={`/robos?s=${symbol}`}>Robôs</a><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/achador">Calls</a>
       </nav>
       <div className="bx-sym">
-        <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>
+        <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><Coin symbol={symbol} size={30} /><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>
         <span className={`tt-feed ${feedTone}`} role="status" aria-live="polite"><i />{feedLabel}</span>
         {acct && <AccountSwitch info={acct} compact />}
         <div className="bx-view" role="group" aria-label="Visão"><button type="button" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Gráfico" data-testid="view-chart"><Icon name="candles" size={20} /></button><button type="button" aria-pressed={view === "trade"} onClick={() => setView("trade")} aria-label="Operar" data-testid="view-trade"><Icon name="form" size={20} /></button></div>
       </div>
       <header className="tt-top">
         <button type="button" className="tt-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`}>
-          <b>{inst?.base ?? symbol.replace(/USDT$/, "")}<span>USDT</span></b><span className="bd">Perpétuo</span><span aria-hidden>▾</span></button>
+          <Coin symbol={symbol} size={28} /><b>{inst?.base ?? symbol.replace(/USDT$/, "")}<span>USDT</span></b><span className="bd">Perpétuo</span><span aria-hidden>▾</span></button>
         {acct && <AccountSwitch info={acct} compact />}
         <button type="button" className="tt-star" aria-pressed={favs.includes(symbol)} onClick={toggleFav} aria-label={favs.includes(symbol) ? "Remover dos favoritos" : "Favoritar"}>★</button>
         <div className="tt-last"><b className={`mono ${ch === null ? "" : ch >= 0 ? "up" : "dn"}`}>{fp(tk?.last)}</b><span className={`mono ${ch === null ? "" : ch >= 0 ? "up" : "dn"}`}>{ch === null ? "—" : `${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`}</span></div>

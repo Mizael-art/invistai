@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RULE, eta, summary, type FStat } from "@/lib/bot/validate";
 import swing from "@/lib/bot/research-swing.json";
@@ -36,7 +37,7 @@ function PosCard({ p, px, closed }: { p: Pos; px: number | null; closed?: boolea
   const dist = (x: number) => (mark ? `${(((x - mark) / mark) * 100 * (L ? 1 : -1)).toFixed(2)}%` : "");
   return (
     <article className={`bp ${closed ? "closed" : ""}`} data-testid={closed ? "bot-closed" : "bot-pos"}>
-      <header className="bp-h"><span className="bp-sym"><b>{p.symbol}</b><span className={`bp-side ${L ? "l" : "s"}`}>{L ? "Long" : "Short"}</span><span className="bd">{p.account_id === "principal" ? "Validado" : "Lab"} · {NAMES[p.strategy_id] ?? p.strategy_id}</span></span>
+      <header className="bp-h"><span className="bp-sym"><Coin symbol={p.symbol} size={26} /><b>{p.symbol}</b><span className={`bp-side ${L ? "l" : "s"}`}>{L ? "Long" : "Short"}</span><span className="bd">{p.account_id === "principal" ? "Validado" : "Lab"} · {NAMES[p.strategy_id] ?? p.strategy_id}</span></span>
         <span className="mt bp-t">{closed ? `fechada ${p.closed_at ? ago(p.closed_at) : ""}` : `aberta ${ago(p.opened_at)}`}</span></header>
       <div className="bp-pnl"><div><span className="mt">{closed ? "Resultado" : "P&L não realizado"}</span><b className={`mono ${tone}`}>{pnl == null ? "—" : `${pnl >= 0 ? "+" : ""}${f2(pnl)} USDT`}</b></div>
         <div className="bp-pr"><b className={`mono ${tone}`}>{pct == null ? "" : `${pct >= 0 ? "+" : ""}${f2(pct)}%`}</b><span className="mono mt">{r == null ? "" : `${r >= 0 ? "+" : ""}${f2(r)}R`}</span></div></div>

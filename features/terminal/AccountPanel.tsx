@@ -1,4 +1,5 @@
 "use client";
+import { Coin } from "@/components/ui/Coin";
 import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -49,7 +50,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
       {snap && tab === "pos" && (pos.length ? <div className="bxp-list">{pos.map((x) => {
         const lev = x.leverage ?? 1; const value = x.value ?? (x.mark ?? x.entry) * x.size; const margin = x.margin ?? (x.entry * x.size) / lev; const iso = x.marginMode === "isolated"; const pnl = x.pnl ?? 0; const pct = margin ? (pnl / margin) * 100 : 0;
         return (<article key={x.symbol + x.side} className="bxp" data-testid="pos-card">
-          <header><button type="button" className="bxp-sym" onClick={() => onSymbol(x.symbol)}>{x.symbol}</button>
+          <header><button type="button" className="bxp-sym" onClick={() => onSymbol(x.symbol)}><Coin symbol={x.symbol} size={26} />{x.symbol}</button>
             <div className="bxp-pnl"><span className="mt">P&L não realizado (USDT)</span><b className={`mono ${pnl >= 0 ? "up" : "dn"}`} data-testid="pos-pnl">{sgn(pnl)}{f(pnl)}({sgn(pct)}{f(pct)}%)</b></div></header>
           <div className="bxp-side"><span className={x.side === "long" ? "up" : "dn"}>{x.side === "long" ? "Long" : "Short"}</span><i />
             <button type="button" className="bxp-lev" disabled={!canAct} onClick={() => setSheet({ kind: "lev", p: x })} data-testid="pos-lev" aria-label={`Alavancagem ${lev}x — alterar`}>{x.marginMode === "isolated" ? "Isolada" : x.marginMode === "cross" ? "Cruzada" : "Margem"} {lev}x <span aria-hidden>✎</span></button></div>
@@ -71,19 +72,19 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
         </article>); })}</div> : <div className="tt-empty">Nenhuma posição de futuros aberta.</div>)}
       {snap && tab === "ord" && (ord.length ? <div className="bxp-list">{ord.map((o) => (
         <article key={o.id} className="bxp bxo" data-testid="ord-card">
-          <header><button type="button" className="bxp-sym" onClick={() => onSymbol(o.symbol)}>{o.symbol}</button><span className="mt">{new Date(o.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></header>
+          <header><button type="button" className="bxp-sym" onClick={() => onSymbol(o.symbol)}><Coin symbol={o.symbol} size={26} />{o.symbol}</button><span className="mt">{new Date(o.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></header>
           <div className="bxp-side"><span className={o.side === "buy" ? "up" : "dn"}>{o.reduceOnly ? (o.side === "buy" ? "Fechar Short" : "Fechar Long") : o.side === "buy" ? "Abrir Long" : "Abrir Short"}</span><i /> <span>{o.type === "Limit" || o.type === "LIMIT" || o.type === "limit" ? "Limite" : o.type}</span></div>
           <dl className="bxp-grid"><div><dt>Qtd / Executado</dt><dd className="mono">{q(o.qty)} / {q(o.filled)}</dd></div><div><dt>Preço</dt><dd className="mono">{px(o.price)}</dd></div><div className="r"><dt>Somente reduzir</dt><dd>{o.reduceOnly ? "Sim" : "Não"}</dd></div></dl>
           <div className="bxp-btns one"><button type="button" disabled={!canAct} onClick={() => setSheet({ kind: "cancel", symbol: o.symbol, id: o.id })}>Cancelar</button></div>
         </article>))}</div> : <div className="tt-empty">Nenhuma ordem aberta.</div>)}
       {tab === "olog" && conn && <OrderLog symbol={all ? null : symbol ?? null} />}
       {snap && tab === "hist" && (hist.length ? <div className="bxp-list">{hist.slice(0, 50).map((c, i) => (
-        <article key={c.symbol + c.time + i} className="bxp bxo"><header><b>{c.symbol}</b><b className={`mono ${c.pnl >= 0 ? "up" : "dn"}`}>{sgn(c.pnl)}{f(c.pnl)} USDT</b></header>
+        <article key={c.symbol + c.time + i} className="bxp bxo"><header><b className="bxp-sym"><Coin symbol={c.symbol} size={22} />{c.symbol}</b><b className={`mono ${c.pnl >= 0 ? "up" : "dn"}`}>{sgn(c.pnl)}{f(c.pnl)} USDT</b></header>
           <div className="bxp-side"><span className={c.side === "long" ? "up" : "dn"}>Fechou {c.side === "long" ? "Long" : "Short"}</span></div>
           <dl className="bxp-grid"><div><dt>Qtd</dt><dd className="mono">{q(c.qty)}</dd></div><div><dt>Entrada → Saída</dt><dd className="mono">{px(c.entry)} → {px(c.exit)}</dd></div><div className="r"><dt>Quando</dt><dd>{new Date(c.time).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</dd></div></dl></article>))}</div>
         : <div className="tt-empty">Sem P&L fechado no período que a corretora devolve.</div>)}
       {snap && tab === "fills" && (fills.length ? <div className="bxp-list">{fills.slice(0, 50).map((t) => (
-        <article key={t.id} className="bxp bxo"><header><b>{t.symbol}</b><span className="mt">{new Date(t.time).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></header>
+        <article key={t.id} className="bxp bxo"><header><b className="bxp-sym"><Coin symbol={t.symbol} size={22} />{t.symbol}</b><span className="mt">{new Date(t.time).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })}</span></header>
           <dl className="bxp-grid"><div><dt>Lado</dt><dd className={t.side === "buy" ? "up" : "dn"}>{t.side === "buy" ? "Compra" : "Venda"}</dd></div><div><dt>Preço · Qtd</dt><dd className="mono">{px(t.price)} · {q(t.qty)}</dd></div><div className="r"><dt>Taxa</dt><dd className="mono">{t.fee != null ? `${q(t.fee)} ${t.feeAsset ?? ""}` : "—"}</dd></div></dl></article>))}</div>
         : <div className="tt-empty">Sem execuções recentes.</div>)}
       </>}
