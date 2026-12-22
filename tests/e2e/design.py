@@ -32,7 +32,8 @@ try:
             if re.search(r"INVISTA[IÍ]|Invista[ií]\b", pg.content()): old.append(path)
         check("nenhuma tela contém a marca antiga (INVISTAÍ)", not old, ", ".join(old))
         # ===== design system =====
-        pg.context.add_cookies([{"name": "iv_theme", "value": "dark", "url": B}]); pg.goto(B + "/"); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
+        pg.context.add_cookies([{"name": "iv_theme", "value": "dark", "url": B}, {"name": "iv_ui", "value": "classic", "url": B}])   # visual clássico; o neon (padrão) é testado em neon.py
+        pg.goto(B + "/"); pg.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         check("paleta oficial no tema escuro (preto, dourado, texto claro)", [var(pg, v).upper() for v in ["--background", "--surface", "--surface-elevated", "--accent", "--text-primary", "--text-secondary", "--positive", "--negative", "--info"]] == ["#0B0B0D", "#171719", "#1F1F22", "#F5A623", "#F4F1EA", "#A6A098", "#20C997", "#FF6474", "#60A5FA"])
         fam = pg.evaluate("getComputedStyle(document.body).fontFamily"); loaded = pg.evaluate("document.fonts.check('16px \"Inter Variable\"')")
         check("tipografia Inter servida pelo próprio app (sem Google Fonts)", "Inter" in fam and loaded and not ext, f"{fam} {loaded} {ext[:1]}")
@@ -41,7 +42,7 @@ try:
         check("botão principal em pílula dourada (degradê) com texto escuro; secundário neutro", "linear-gradient" in pb[0] and pb[1] == "rgb(20, 16, 5)" and btn.evaluate("e=>getComputedStyle(e).backgroundImage") == "none", str(pb))
         r = pg.evaluate(CONTRAST, [["#F4F1EA", "#0B0B0D"], ["#A6A098", "#171719"], ["#A6A098", "#1F1F22"], ["#0B0B0D", "#F5A623"], ["#F5A623", "#171719"], ["#20C997", "#171719"], ["#FF6474", "#171719"], ["#60A5FA", "#171719"], ["#171719", "#F5F5F3"], ["#66645F", "#FFFFFF"], ["#9A6206", "#FFFFFF"], ["#171719", "#F5A623"], ["#087F5B", "#FFFFFF"], ["#C83E50", "#FFFFFF"], ["#2563A6", "#FFFFFF"]])
         check("contraste AA (≥ 4,5:1) para texto principal, secundário, positivo e negativo nos dois temas", all(x >= 4.5 for x in r), str([round(x, 1) for x in r]))
-        lc = b.new_context(viewport={"width": 1440, "height": 900}); lc.add_cookies([{"name": "iv_theme", "value": "light", "url": B}]); lp = lc.new_page(); lp.goto(B + "/"); lp.wait_for_selector("[data-testid=ml-row]", timeout=20000)
+        lc = b.new_context(viewport={"width": 1440, "height": 900}); lc.add_cookies([{"name": "iv_theme", "value": "light", "url": B}, {"name": "iv_ui", "value": "classic", "url": B}]); lp = lc.new_page(); lp.goto(B + "/"); lp.wait_for_selector("[data-testid=ml-row]", timeout=20000)
         check("tema claro projetado: fundo #F5F5F3, cards brancos, dourado escuro para texto, positivo legível", lp.evaluate("document.documentElement.dataset.theme") == "light" and [var(lp, v).upper() for v in ["--background", "--surface", "--surface-elevated", "--border", "--accent-text", "--accent-soft", "--text-secondary", "--positive", "--negative"]] == ["#F5F5F3", "#FFFFFF", "#F0F0ED", "#E4E2DC", "#9A6206", "#FFF0D2", "#66645F", "#087F5B", "#C83E50"])
         rad = pg.locator("main .card").first.evaluate("e=>getComputedStyle(e).borderRadius"); check("cards com raio de 18px e borda discreta", rad == "18px")
         # ===== gráfico =====

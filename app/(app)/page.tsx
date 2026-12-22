@@ -6,6 +6,7 @@ import { NewsBlock, Fallback, Suspense } from "@/features/home/blocks";
 import { RecentCalls } from "@/features/home/RecentCalls";
 import { HomeAccount } from "@/features/home/HomeAccount";
 import { QuickGrid } from "@/features/home/QuickGrid";
+import { AiBanner } from "@/features/home/AiBanner";
 import { FirstSteps } from "@/features/home/FirstSteps";
 import { MarketList } from "@/features/futures/MarketList";
 
@@ -25,6 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         <Suspense fallback={<div className="sk" style={{ height: 170, borderRadius: 18 }} />}><HomeAccount lang={lang} /></Suspense>
         <QuickGrid extra={admin ? ["/bot", "radar", "Bot simulado"] : undefined} />
       </div>
+      <AiBanner />
       <div className="hb-main">
         <MarketList compact initialTab="hot" limit={10} />
         <div className="hb-side">

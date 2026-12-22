@@ -123,7 +123,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         </dl>
         <span className={`tt-feed ${feedTone}`} role="status" aria-live="polite"><i />{feedLabel}</span>
         {conns.length > 1 && <select className="tt-sel" value={connId} onChange={(e) => setConnId(e.target.value)} aria-label="Conta">{conns.map((c) => <option key={c.id} value={c.id}>{c.label} · {c.env === "testnet" ? "testnet" : "real"}</option>)}</select>}
-        {conn && <span className={`bd ${conn.env === "testnet" ? "" : "live"}`}>{conn.exchange === "binance" ? "Binance" : "Bybit"} · {conn.env === "testnet" ? "testnet" : "conta real"}</span>}
+        {conn?.exchange === "demo" && <span className="bd">Conta demo</span>}{conn && conn.exchange !== "demo" && <span className={`bd ${conn.env === "testnet" ? "" : "live"}`}>{conn.exchange === "binance" ? "Binance" : "Bybit"} · {conn.env === "testnet" ? "testnet" : "conta real"}</span>}
       </header>
       {catErr && <p className="note warn" role="alert">Não foi possível carregar o catálogo de contratos da Bybit agora. O gráfico continua funcionando para {symbol}.</p>}
       {conn?.exchange === "binance" && <p className="note">Os dados de mercado aqui são da Bybit. Sua conta é Binance: preços podem diferir levemente; o servidor valida tudo com os dados da Binance antes de enviar.</p>}

@@ -13,7 +13,7 @@ export function BrokerCard(p: BrokerCardProps) {
   const body = (<>
     <div className="bcard-top">
       <span className="bcard-ex">{name}{p.label ? <small> · {p.label}</small> : null}</span>
-      <span className={`bcard-env ${p.env}`}>{p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>
+      <span className={`bcard-env ${p.exchange === "demo" ? "demo" : p.env}`}>{p.exchange === "demo" ? "DEMO" : p.env === "testnet" ? "TESTNET" : "CONTA REAL"}</span>
     </div>
     <div className="bcard-mid">
       <span className="bcard-chip" aria-hidden="true"><i /><i /><i /></span>

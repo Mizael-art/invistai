@@ -90,7 +90,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
     finally { setBusy(false); }
   }
   const f = (v: number | null | undefined, d = 2) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }));
-  const env = conn?.env === "testnet" ? "testnet" : "conta real";
+  const env = conn?.exchange === "demo" ? "conta demo" : conn?.env === "testnet" ? "testnet" : "conta real";
   const levOpts = useMemo(() => Array.from({ length: maxLev }, (_, i) => i + 1).filter((x) => x <= 10 || x % 5 === 0 || x === maxLev), [maxLev]);
   const k = confirm ? c[confirm] : null;
   const overRisk = !reduce && !!conn && shown?.loss != null && shown.loss > conn.maxRiskUsd * 1.02;
@@ -132,7 +132,7 @@ export function OrderForm({ inst, ticker, conn, available, pickedPrice, onDraft,
         <div className="tt-modal" role="dialog" aria-modal="true" aria-label="Confirmar ordem">
           <div className="tt-mbox">
             <h3>{reduce ? `Reduzir posição ${inst.symbol}` : `Confirmar ${confirm === "long" ? "LONG" : "SHORT"} ${inst.symbol}`}</h3>
-            <p className="mt">Esta ordem vai para a sua <b>{env}</b> na {ex === "binance" ? "Binance" : "Bybit"}. Confira antes de enviar.</p>
+            <p className="mt">Esta ordem vai para a sua <b>{env}</b>{conn?.exchange === "demo" ? " (saldo fictício)" : ` na ${ex === "binance" ? "Binance" : "Bybit"}`}. Confira antes de enviar.</p>
             <dl className="tt-sum">
               <div><dt>Tipo</dt><dd>{reduce ? "Mercado · somente reduzir" : type === "market" ? "Mercado" : type === "conditional" ? `Condicional · dispara em ${price}` : `Limite a ${price}`}</dd></div>
               <div><dt>Quantidade</dt><dd className="mono">{k.q.toFixed(qdp)} {inst.base}</dd></div>
