@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useRouter } from "next/navigation";
 import { Icon } from "@/components/ui/Icon";
 
 /** Troca de conta como nas corretoras: Conta real (Bybit/Binance) ↔ Conta demo (saldo que você escolhe, preços reais).
@@ -12,13 +11,13 @@ const setCookie = (m: "real" | "demo") => { document.cookie = `iv_acct=${m}; pat
 
 export function AccountSwitch({ info, compact = false }: { info: AcctInfo; compact?: boolean }) {
   const [open, setOpen] = useState(false); const [bal, setBal] = useState(String(info.demo.start ?? 10000)); const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null); const [confirmReset, setConfirmReset] = useState(false); const router = useRouter();
-  const go = (m: "real" | "demo") => { setCookie(m); setOpen(false); router.refresh(); };
+  const [msg, setMsg] = useState<string | null>(null); const [confirmReset, setConfirmReset] = useState(false); 
+  const go = (m: "real" | "demo") => { setCookie(m); setOpen(false); window.location.reload(); };
   async function createDemo() {
     const v = Number(bal.replace(/\./g, "").replace(",", ".")); if (!(v >= 10 && v <= 10_000_000)) { setMsg("Saldo entre 10 e 10.000.000 USDT."); return; }
     setBusy(true); setMsg(null); const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ balance: v }) }); setBusy(false);
     if (!r.ok) { const j = await r.json().catch(() => ({})); setMsg(j.message ?? "Não foi possível agora."); return; }
-    setConfirmReset(false); setCookie("demo"); setOpen(false); router.refresh();
+    setConfirmReset(false); setCookie("demo"); setOpen(false); window.location.reload();
   }
   const label = compact ? (info.mode === "demo" ? "Demo" : "Real") : info.mode === "demo" ? "Conta demo" : info.realLabel ?? "Conta real";
   const sheet = (<div className="modal-bg tbs-bg" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
