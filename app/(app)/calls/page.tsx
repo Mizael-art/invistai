@@ -25,7 +25,7 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
   const st = calls ? callStats(calls) : null;
   const qs = (o: Record<string, string>) => { const p = new URLSearchParams({ ...(f.symbol ? { symbol: f.symbol } : {}), ...(f.market ? { market: f.market } : {}), ...(f.period ? { period: f.period } : {}), ...o }); return `/calls?${p}`; };
   return (<>
-    <div className="page-h"><div><h1>Calls VIP</h1><p className="mt" style={{ margin: "6px 0 0" }}>{l["cv.sub"]}</p></div>{admin && <Link href="/admin/calls" className="btn s">{l["cv.manage"]}</Link>}</div>
+    <div className="page-h"><div><h1>Calls VIP</h1><p className="mt" style={{ margin: "6px 0 0" }}>{l["cv.sub"]}</p></div>{admin && <div className="row"><Link href="/admin/calls/nova" className="btn" data-testid="cv-new">+ Nova call</Link><Link href="/admin/calls" className="btn s">{l["cv.manage"]}</Link></div>}</div>
     <nav className="ctabs" aria-label="Calls VIP">{(["ativas", "historico", "resultados"] as const).map((t) => <Link key={t} href={qs({ tab: t })} className={f.tab === t ? "on" : ""} aria-current={f.tab === t ? "page" : undefined}>{l[`cv.tab.${t}`]}</Link>)}</nav>
     <form className="row cv-filters" action="/calls" method="get" role="search">
       <input type="hidden" name="tab" value={f.tab} />

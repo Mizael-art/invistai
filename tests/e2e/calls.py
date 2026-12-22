@@ -18,7 +18,7 @@ def login(pg, email):
 def go(pg, path, sel="main h1"): pg.goto(B + path); pg.wait_for_selector(sel, timeout=20000); pg.wait_for_load_state("networkidle")
 def api(pg, method, path, body=None): return pg.evaluate("([m,p,b])=>fetch(p,{method:m,headers:{'content-type':'application/json'},body:b?JSON.stringify(b):undefined}).then(async r=>[r.status,await r.json().catch(()=>({}))])", [method, path, body])
 def new_call(pg, sym, direction, entry, stop, tps, lev="", market="crypto_futures", analyst="Analista Teste (CNPI 0000)", publish=True):
-    go(pg, "/admin/calls/nova", "[data-testid=f-symbol]")
+    go(pg, "/admin/calls/nova?modo=manual", "[data-testid=f-symbol]")
     pg.fill("[data-testid=f-symbol]", sym); pg.select_option("[data-testid=f-market]", market); pg.click(f"label:has([data-testid=f-dir-{direction}])")
     pg.fill("[data-testid=f-entry]", entry); pg.fill("[data-testid=f-stop]", stop)
     for i, t in enumerate(tps): pg.fill(f"[data-testid=f-tp{i + 1}]", t)
@@ -49,7 +49,7 @@ try:
         go(pa, "/admin"); check("admin: visão geral com indicadores do banco", pa.get_by_test_id("adm-kpis").is_visible() and "Receita recorrente" in pa.inner_text("main"))
         pa.locator("header [aria-haspopup=menu]").first.click(); check("admin: link 'Administração' no menu do usuário", pa.locator("[data-testid=um-admin]").is_visible()); pa.keyboard.press("Escape")
         # formulário: validação ao vivo e pré-visualização
-        go(pa, "/admin/calls/nova", "[data-testid=f-symbol]")
+        go(pa, "/admin/calls/nova?modo=manual", "[data-testid=f-symbol]")
         pa.fill("[data-testid=f-symbol]", "btc/usdt"); pa.fill("[data-testid=f-entry]", "95000"); pa.fill("[data-testid=f-stop]", "96000"); pa.fill("[data-testid=f-tp1]", "96000")
         check("validação ao vivo: stop do lado errado em LONG", "stop deve ficar abaixo da entrada" in pa.inner_text("form"))
         pa.fill("[data-testid=f-stop]", "93000"); pa.fill("[data-testid=f-tp2]", "97000"); pa.fill("[data-testid=f-tp3]", "98000"); pa.fill("[data-testid=f-tp4]", "100000"); pa.fill("[data-testid=f-leverage]", "10")

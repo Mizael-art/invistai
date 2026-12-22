@@ -1811,3 +1811,34 @@ html:has(.modal-bg,.tt-ov,.tt-modal,.tt-scrim,.more-sheet){overflow:hidden}
 @media (max-width:380px){.bx-symbtn{grid-template-columns:minmax(0,1fr)}}
 .bcard{grid-template-columns:minmax(0,1fr)}
 @media (max-width:380px){.bal-pnl span+span{padding-left:9px!important}.bal-pnl b{font-size:14px!important}.bal-pnl i{font-size:9px;letter-spacing:.04em}}
+
+/* ---------- Nova call pelo gráfico (admin) ---------- */
+.tt-cvw{position:relative;min-width:0}
+.tt-hd{position:absolute;left:0;top:-15px;z-index:4;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border-radius:0 9px 9px 0;font-size:11.5px;font-variant-numeric:tabular-nums;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none;visibility:hidden;color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.tt-hd::before{content:"";position:absolute;inset:-7px -12px -7px 0}
+.tt-hd i{font-style:normal;opacity:.8}.tt-hd.sl{background:#C9304A}.tt-hd.tp{background:#0B8F5C}.tt-hd.entry{background:#2F6FD0}
+.qc{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:14px;align-items:start}.qc>*{min-width:0}
+.qc-top{grid-column:1/-1;display:flex;align-items:center;gap:14px 26px;flex-wrap:wrap}
+.qc-sym{display:flex;align-items:center;gap:12px;background:none;border:0;padding:0;color:var(--tx);text-align:left;cursor:pointer}.qc-sym>span{display:grid;gap:2px}.qc-sym b{font-size:20px}.qc-sym b small{color:var(--mt);font-size:14px;font-weight:500}.qc-sym span>small{color:var(--g-tx);font-size:12.5px;font-weight:600}
+.qc-px{display:grid;gap:2px}.qc-px b{font-size:22px;line-height:1.15}.qc-px span{font-size:12.5px}
+.qc-inf{display:flex;gap:8px 22px;margin:0;flex-wrap:wrap}.qc-inf dt{font-size:11.5px;color:var(--mt)}.qc-inf dd{margin:0;font-size:13.5px}
+.qc-chart{display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}.qc-chart .tt-chart{background:none;border:0;padding:0}
+.qc-slots{display:flex;gap:8px;flex-wrap:wrap}.qc-slots .chip{min-height:38px;font-weight:600}
+.qc-slots .chip[aria-pressed=true]{color:#fff!important;border-color:transparent!important}.qc-slots .sl[aria-pressed=true]{background:#C9304A!important}.qc-slots .tp[aria-pressed=true]{background:#0B8F5C!important}.qc-slots .en[aria-pressed=true]{background:#2F6FD0!important}
+.qc-hint{margin:0;font-size:13px;color:var(--mt)}.qc-hint b{color:var(--tx)}
+.qc-form{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.qc-dir{padding:5px 12px;border-radius:9px;font-size:14px;letter-spacing:.04em}.qc-dir.long{background:var(--pos-bg);color:var(--pos)}.qc-dir.short{background:var(--rd-bg);color:var(--rd)}
+.qc-ent{width:auto}
+.qc-rows{display:grid;gap:8px}
+.qc-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:48px;padding:0 12px;border-radius:12px;background:var(--sf2);border-left:3px solid var(--bd2)}
+.qc-row.sl{border-left-color:var(--rd)}.qc-row.tp{border-left-color:var(--pos)}.qc-row.en{border-left-color:var(--pu)}
+.qc-row>span,.qc-row>label{font-size:13px;color:var(--mt);font-weight:600}.qc-row b{font-size:16px}
+.qc .qc-row input{background:none!important;border:0!important;box-shadow:none!important;padding:0;min-height:44px;width:100%;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.qc-row em{font-style:normal;font-size:12.5px;display:inline-flex;align-items:center;gap:6px}.qc-row em button{width:30px;height:30px;border:0;border-radius:50%;background:var(--sf3);color:var(--tx);font-size:16px;cursor:pointer}
+.qc-rr{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}.qc-rr .chip{min-height:34px}
+.qc-sum{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}.qc-sum dt{font-size:12px;color:var(--mt)}.qc-sum dd{margin:0;font-size:14.5px;font-weight:600}
+.qc-more summary{cursor:pointer;font-weight:600;font-size:14px;padding:4px 0 10px}.qc-form>p{margin:0}
+.qc-go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.qc-go .btn{min-height:48px}
+@media (max-width:900px){.qc{grid-template-columns:minmax(0,1fr)}.qc-top{justify-content:space-between;gap:12px}.qc-px{justify-items:end}.qc-inf{width:100%;display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px}.qc-inf dt{font-size:10.5px}.qc-inf dd{font-size:12px}.qc .tt-cv{height:360px}.qc-hint{font-size:12.5px}}
+/* abas do admin: uma linha só, arrastando para o lado (com 5 itens a grade quebrava em duas) */
+@media (max-width:760px){.adm>nav.ctabs{display:flex;gap:4px}.adm>nav.ctabs a{flex:none;padding:8px 14px;overflow:visible}}
