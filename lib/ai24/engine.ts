@@ -1,0 +1,108 @@
+import { history, replay, type History } from "@/lib/trading/chartHistory";
+import { MIN_CANDLES, MIN_RR_CONFIRMED, readChart, type ChartRead, type Setup, type Side } from "@/lib/trading/chartRead";
+import type { Candle, IntervalKey, Ticker } from "@/lib/futures/market";
+
+/** IA 24h — motor puro (sem rede nem banco). A sequência de etapas segue a ideia do projeto MIT "day-trader-skill" (Jake Schincariol):
+ *  escanear → confirmar a entrada → definir saída → simular 10.000 cenários → checar risco → registrar → acompanhar. Implementação própria,
+ *  adaptada para perpétuos de cripto 24h, compra e venda, e com os setups do Método TRADEON. Não envia ordens. */
+export const TFS = ["60", "240"] as const;                      // 15m ficou de fora: foi o pior no teste em velas reais
+export type Tf = (typeof TFS)[number];
+export const TF_MS: Record<Tf, number> = { "60": 3600e3, "240": 14400e3 };
+export const UNIVERSE = 40, MIN_TURNOVER = 20e6, MAX_BARS = 72;
+/** Só abre com a vela de confirmação recém-fechada: entrada atrasada é outro trade. */
+export const FRESH_MS = 20 * 60e3;
+/** Taxa taker + slippage por lado (iguais aos do teste no histórico). */
+export const COST_SIDE = 0.00055 + 0.0003;
+/** Limites do gerente de risco, fixados antes de começar a medir. R = o valor arriscado em um trade. */
+/** Tempos que podem ser aprovados. 1h é registrado só para observação: perdeu no teste em velas reais (docs/IA_24H.md). */
+export const APPROVABLE: readonly Tf[] = ["240"];
+export const LIMITS = { maxOpen: 5, maxSameSide: 3, dailyLossR: 3, minHistory: 8, badHistoryR: -0.2, leanStop: -0.05 };
+
+/** Conta da IA (demo), tratada como dinheiro de verdade: mesmo risco por trade, margem limitada e freio por perda. */
+export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 1, reducedPct: 0.5, leverage: 5, maxMarginPct: 10, slowAt: -5, stopAt: -10 };
+export interface Plan { equity: number; monthPct: number; riskPct: number; mode: "normal" | "meta batida" | "recuperando com calma" | "pausada"; note: string }
+/** Quanto arriscar agora. A meta orienta, mas estar atrás dela NÃO aumenta o risco: é assim que se quebra uma conta. Sem medo = entra em todo trade aprovado. */
+export function planFor(equity: number, monthPnl: number): Plan {
+  const base = equity - monthPnl, m = base > 0 ? (monthPnl / base) * 100 : 0, A = ACCOUNT;
+  if (m <= A.stopAt) return { equity, monthPct: m, riskPct: 0, mode: "pausada", note: `Perda de ${Math.abs(A.stopAt)}% no mês: novas entradas voltam no mês que vem.` };
+  if (m <= A.slowAt) return { equity, monthPct: m, riskPct: A.reducedPct, mode: "recuperando com calma", note: `Mês em ${m.toFixed(1).replace(".", ",").replace("-", "−")}%: risco cortado pela metade até melhorar.` };
+  if (m >= A.goalPct[1]) return { equity, monthPct: m, riskPct: A.reducedPct, mode: "meta batida", note: "Meta do mês batida: segue operando com metade do risco para proteger o lucro." };
+  return { equity, monthPct: m, riskPct: A.riskPct, mode: "normal", note: m >= A.goalPct[0] ? "Dentro da meta do mês." : `Faltam ${(A.goalPct[0] - m).toFixed(1).replace(".", ",")} pontos para o começo da meta. O risco por trade continua o mesmo.` };
+}
+/** Tamanho pelo risco: perde `riskPct` da conta se bater no stop, com margem de no máximo 10% (5x). */
+export function sizeFor(p: Plan, entry: number, stop: number) { const want = (p.equity * p.riskPct) / 100, qty = Math.max(0, Math.min(want / Math.abs(entry - stop), (p.equity * ACCOUNT.maxMarginPct * ACCOUNT.leverage) / 100 / entry)); return { qty, risk: qty * Math.abs(entry - stop), margin: (qty * entry) / ACCOUNT.leverage }; }
+
+/** Moedas mais negociadas, sem stablecoins nem contratos parados. */
+const STABLE = /^(USDC|USDE|FDUSD|TUSD|DAI|USD1|PYUSD|RLUSD|XAUT|PAXG)USDT$/;
+export const universe = (t: Ticker[], n = UNIVERSE) => t.filter((x) => /^[A-Z0-9]{2,20}USDT$/.test(x.symbol) && !STABLE.test(x.symbol) && x.last && (x.turnover24h ?? 0) >= MIN_TURNOVER).sort((a, b) => (b.turnover24h ?? 0) - (a.turnover24h ?? 0)).slice(0, n);
+
+export interface Odds { replays: number; target: number; stop: number; neither: number; avgR: number; edge: number; verdict: string }
+/** Máquina do tempo: reconstrói o futuro 10.000 vezes sorteando velas recentes do próprio ativo. Stop conta antes do alvo. Semente fixa: mesmo dado, mesmo resultado. */
+export function simulate(c: Candle[], o: { side: Side; entry: number; stop: number; target: number }, bars = MAX_BARS, replays = 10_000, seed = 19): Odds {
+  const P: number[] = []; for (let i = 1; i < c.length; i++) { const p = c[i - 1].c; if (p > 0) P.push(c[i].h / p, c[i].l / p, c[i].c / p); }
+  const n = P.length / 3, L = o.side === "long", risk = Math.abs(o.entry - o.stop), rr = Math.abs(o.target - o.entry) / risk; let x = seed >>> 0, tg = 0, st = 0, sum = 0;
+  for (let k = 0; k < replays; k++) {
+    let p = o.entry, done = false;
+    for (let b = 0; b < bars; b++) {
+      x = (Math.imul(x, 1664525) + 1013904223) >>> 0; const i = Math.floor((x / 2 ** 32) * n) * 3, h = p * P[i], l = p * P[i + 1];
+      if (L ? l <= o.stop : h >= o.stop) { st++; sum--; done = true; break; } if (L ? h >= o.target : l <= o.target) { tg++; sum += rr; done = true; break; } p *= P[i + 2];
+    }
+    if (!done) sum += ((p - o.entry) * (L ? 1 : -1)) / risk;
+  }
+  // de todos que bateram em um lado, quanto o alvo ficou acima (ou abaixo) do ponto de empate deste risco/retorno
+  const share = tg + st ? tg / (tg + st) : 0, edge = share - 1 / (1 + rr), a = Math.abs(edge);
+  const verdict = a < 0.05 ? "perto do empate" : `${a >= 0.15 ? "pende forte" : "pende"} para o ${edge > 0 ? "alvo" : "stop"}`;
+  return { replays, target: tg / replays, stop: st / replays, neither: 1 - (tg + st) / replays, avgR: sum / replays, edge, verdict };
+}
+
+export interface OpenLite { symbol: string; side: Side; approved: boolean }
+/** Gerente de risco: aprova ou bloqueia, sempre com o motivo. O trade bloqueado também é registrado e acompanhado, para medir se o filtro ajuda. */
+export function riskCheck(r: ChartRead, odds: Odds, hist: History | null, ctx: { open: OpenLite[]; todayR: number; plan?: Plan }): string[] {
+  const i = r.idea!, no: string[] = [], ap = ctx.open.filter((x) => x.approved);
+  if (!APPROVABLE.includes(r.interval as Tf)) no.push("1h está só em observação: perdeu no teste com velas reais");
+  if (r.confidence === "baixa") no.push(i.counter ? "contra a tendência do tempo maior" : "muitos sinais contra");
+  if (odds.edge < LIMITS.leanStop) no.push(`a simulação ${odds.verdict}`);
+  if (hist && hist.all.n >= LIMITS.minHistory && hist.all.avgR < LIMITS.badHistoryR) no.push(`a regra perdeu neste ativo (${hist.all.avgR.toFixed(2).replace(".", ",").replace("-", "−")}R por trade em ${hist.all.n})`);
+  if (ap.length >= LIMITS.maxOpen) no.push(`já há ${LIMITS.maxOpen} operações aprovadas abertas`);
+  if (ap.filter((x) => x.side === i.side).length >= LIMITS.maxSameSide) no.push(`já há ${LIMITS.maxSameSide} operações aprovadas para o mesmo lado`);
+  if (ctx.plan?.mode === "pausada") no.push(`conta pausada: perda de ${Math.abs(ACCOUNT.stopAt)}% no mês`);
+  if (ctx.todayR <= -LIMITS.dailyLossR) no.push(`perda do dia chegou a ${LIMITS.dailyLossR}R`);
+  return no;
+}
+
+/** Entrada confirmada na última vela fechada? Usa o preço de agora; recusa se ele já andou demais. `c`: última vela é a em formação. */
+export function confirmedEntry(o: { symbol: string; tf: Tf; tick: number; c: Candle[]; htf: Candle[]; btc?: Candle[]; now: number }): { read: ChartRead; entry: number; barT: number } | { read: ChartRead | null; why: "sem dados" | "sem setup" | "esperando" | "atrasado" | "preço fugiu" } {
+  if (o.c.length < MIN_CANDLES + 1) return { read: null, why: "sem dados" };
+  const read = readChart({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c.slice(-300), htf: o.htf.slice(-300), btc: o.btc?.slice(-300), now: o.now }); if (!read) return { read: null, why: "sem dados" };
+  const i = read.idea; if (!i) return { read, why: "sem setup" }; if (!i.confirmed) return { read, why: "esperando" };
+  const barT = o.c[o.c.length - 2].t; if (o.now - (barT + TF_MS[o.tf]) > FRESH_MS) return { read, why: "atrasado" };
+  const d = i.side === "long" ? 1 : -1, entry = read.price; if (d * (entry - i.stop) <= 0 || (d * (i.target - entry)) / Math.abs(entry - i.stop) < MIN_RR_CONFIRMED) return { read, why: "preço fugiu" };
+  return { read, entry, barT };
+}
+
+export interface Track { side: Side; entry: number; stop: number; target: number; openedAt: number; lastCheck: number; maxUntil: number }
+export interface TrackResult { status: "open" | "target" | "stop" | "expired"; exit: number | null; r: number | null; at: number | null; best: number; worst: number }
+/** Resultado em R já com taxas e slippage dos dois lados. */
+export const netR = (t: Pick<Track, "side" | "entry" | "stop">, exit: number) => { const risk = Math.abs(t.entry - t.stop), d = t.side === "long" ? 1 : -1; return (d * (exit - t.entry) - COST_SIDE * (t.entry + exit)) / risk; };
+/** Acompanha com velas de 5m desde a última checagem. Stop antes do alvo na mesma vela; a vela que já estava aberta na entrada só conta pelo fechamento. */
+export function track(t: Track, m5: Candle[], now: number): TrackResult {
+  const L = t.side === "long", risk = Math.abs(t.entry - t.stop); let best = 0, worst = 0; const R = (p: number) => ((p - t.entry) * (L ? 1 : -1)) / risk;
+  for (const x of m5) {
+    if (x.t + 300e3 <= t.lastCheck || x.t < t.openedAt - 300e3) continue; const mid = x.t < t.openedAt, h = mid ? Math.max(t.entry, x.c) : x.h, l = mid ? Math.min(t.entry, x.c) : x.l; const at = Math.min(now, x.t + 300e3);
+    best = Math.max(best, R(L ? h : l)); worst = Math.min(worst, R(L ? l : h));
+    if (L ? l <= t.stop : h >= t.stop) { const px = mid ? t.stop : L ? Math.min(t.stop, x.o) : Math.max(t.stop, x.o); return { status: "stop", exit: px, r: netR(t, px), at, best, worst: Math.min(worst, -1) }; }
+    if (L ? h >= t.target : l <= t.target) return { status: "target", exit: t.target, r: netR(t, t.target), at, best, worst };
+  }
+  if (now >= t.maxUntil) { const px = m5.length ? m5[m5.length - 1].c : t.entry; return { status: "expired", exit: px, r: netR(t, px), at: now, best, worst }; }
+  return { status: "open", exit: null, r: null, at: null, best, worst };
+}
+
+export interface Overview { up: number; down: number; total: number; btc: string | null; btc24: number | null; eth24: number | null; funding: number | null; mood: "alta" | "baixa" | "misto"; hot: string[]; cold: string[] }
+/** Retrato do mercado em geral, só com números da corretora. */
+export function overview(list: Ticker[], btcTrend: "up" | "down" | "range" | null): Overview {
+  const ch = list.filter((t) => t.change24hPct !== null), up = ch.filter((t) => t.change24hPct! > 0).length, down = ch.filter((t) => t.change24hPct! < 0).length, f = list.filter((t) => t.fundingRate !== null), g = (s: string) => list.find((t) => t.symbol === s)?.change24hPct ?? null;
+  const srt = [...ch].sort((a, b) => b.change24hPct! - a.change24hPct!), sh = ch.length ? up / ch.length : 0.5;
+  return { up, down, total: ch.length, btc: btcTrend && { up: "alta", down: "baixa", range: "lateral" }[btcTrend], btc24: g("BTCUSDT"), eth24: g("ETHUSDT"), funding: f.length ? f.reduce((s, t) => s + t.fundingRate!, 0) / f.length : null,
+    mood: sh >= 0.65 ? "alta" : sh <= 0.35 ? "baixa" : "misto", hot: srt.slice(0, 3).map((t) => t.symbol), cold: srt.slice(-3).reverse().map((t) => t.symbol) };
+}
+export const pastTest = (o: { symbol: string; tf: Tf; tick: number; c: Candle[]; htf: Candle[]; setup: Setup; side: Side; budgetMs?: number }) => history(replay({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c, htf: o.htf, budgetMs: o.budgetMs }), o.setup, o.side);

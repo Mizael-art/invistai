@@ -39,7 +39,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
         <button type="button" className="tt-tool" onClick={onAi}><b>IA TRADEON</b><span>Analisa este contrato e preenche o formulário com entrada, stop e alvo.</span></button>
         <a className="tt-tool" href="/robos"><b>Robôs de trade</b><span>Grid, DCA e Combo rodando 24h na sua conta.</span></a>
         <a className="tt-tool" href="/oportunidades"><b>Oportunidades IA</b><span>A IA procura o melhor trade entre todos os contratos.</span></a>
-        <a className="tt-tool" href="/achador"><b>Achador de calls</b><span>Sinais confirmados 24h, com stop e alvos.</span></a>
+        <a className="tt-tool" href="/ia-24h"><b>IA 24h</b><span>Analisa o mercado sozinha e registra cada operação.</span></a>
         {admin && <a className="tt-tool" href="/bot"><b>Bot simulado</b><span>Estratégias validadas operando em simulação 24h.</span></a>}
       </div>}
       {tab !== "tools" && <>

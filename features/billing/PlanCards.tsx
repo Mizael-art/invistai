@@ -20,7 +20,7 @@ const T = {
     rows: [
       ["Mercado, gráficos e notícias", true, true, true], ["Conta demo com robôs e ordens", true, true, true], ["Aprender e Desempenho público da IA", true, true, true],
       ["Alertas de preço e notificações", true, true, true], ["Verificação em 2 etapas", true, true, true], ["TRADEON AI", "3 mensagens", "Ilimitada", "Ilimitada"],
-      ["Oportunidades e Achador da IA", false, true, true], ["Calls VIP e carteiras VIP", false, true, true], ["TRADEON Radar (app do PC)", false, true, true],
+      ["Oportunidades e IA 24h", false, true, true], ["Calls VIP e carteiras VIP", false, true, true], ["TRADEON Radar (app do PC)", false, true, true],
       ["Publicar robôs na vitrine", false, true, true], ["Conectar corretora (Bybit/Binance)", false, false, true], ["Ordens na conta real (TP/SL, trailing, condicional)", false, false, true],
       ["Robôs Grid, DCA e Combo na conta real", false, false, true], ["Copiar robôs na conta real", false, false, true],
     ] as [string, Cell, Cell, Cell][],
