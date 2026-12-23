@@ -24,4 +24,13 @@ describe("validação à frente", () => {
     const v = ops.state.find((s) => s.key === "meta:validation")!.value as Record<string, { status: string }>;
     expect(v.swing_ema_4h.status).toBe("promoted"); expect(ops.events.some((e) => e.kind === "promote")).toBe(true);
   });
+  it("40 trades no mesmo movimento não decidem nada; o mesmo resultado espalhado em dias decide", () => {
+    const same = (r: number, st: "lab" | "principal") => Array.from({ length: 40 }).reduce<ReturnType<typeof empty>>((s) => addTrade(s, r, "2026-12-22T21:00:00.000Z"), empty(st)); expect(decide(same(-1, "principal"))).toBeNull(); expect(decide(same(2, "lab"))).toBeNull(); expect(summary(same(-1, "principal")).hi90).toBe(Infinity);
+  });
+  it("trades do mesmo dia andando juntos alargam o intervalo", () => {
+    const mk = (per: number) => Array.from({ length: 120 }).reduce<ReturnType<typeof empty>>((s, _, i) => addTrade(s, Math.floor(i / per) % 3 ? 0.9 : -1, new Date(Date.UTC(2026, 0, 1) + Math.floor(i / per) * 864e5).toISOString()), empty("lab")); const a = summary(mk(1)), b = summary(mk(5)); expect(b.expR).toBeCloseTo(a.expR); expect(b.hi90 - b.lo90).toBeGreaterThan(1.8 * (a.hi90 - a.lo90)); expect(b.days).toBe(24);
+  });
+  it("registro antigo (sem dias) conta como um dia e segue somando", () => {
+    const old = { n: 18, sumR: -19.6, sumR2: 21.7, gw: 0, gl: 19.6, wins: 0, first: "2026-12-22T09:25:00.000Z", status: "lab" as const }; expect(summary(old).days).toBe(1); const n = addTrade(old, 1, "2026-12-23T10:00:00.000Z"); expect(summary(n)).toMatchObject({ n: 19, days: 2 }); expect(Number.isFinite(summary(n).lo90)).toBe(true); expect(JSON.parse(JSON.stringify(n))).toEqual(n);
+  });
 });
