@@ -6,9 +6,10 @@ import type { Lang } from "@/lib/format";
 import { Markdown } from "./Markdown";
 import { Blocks } from "./Blocks";
 import { UpgradeModal } from "./UpgradeModal";
+import { ModelPicker, useAiModel } from "./ModelPicker";
 
 type L = Record<string, string>;
-export interface Msg { id: string; role: "user" | "assistant"; content: string; blocks: Block[]; saved: boolean; created_at: string; pending?: boolean }
+export interface Msg { id: string; role: "user" | "assistant"; content: string; blocks: Block[]; saved: boolean; created_at: string; pending?: boolean; by?: string; switched?: boolean }
 export interface Conv { id: string; title: string; updated_at: string }
 export interface Quota { plan: string; used: number; limit: number | null; remaining: number | null }
 const SUGGEST = ["ai.s1", "ai.s2", "ai.s3", "ai.s4"];
@@ -22,6 +23,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [lock, setLock] = useState(false); const [menu, setMenu] = useState(false);
   const end = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null);
+  const ai = useAiModel();
   const exhausted = quota?.limit !== null && quota?.limit !== undefined && (quota.remaining ?? 0) <= 0;
   useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs.length, busy]);
   // Vindo do botão "Analisar com TRADEON AI": envia a pergunta uma vez (ou só preenche, se a IA não estiver conectada).
@@ -47,7 +49,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
     const tmp: Msg = { id: `tmp-${Date.now()}`, role: "user", content: msg, blocks: [], saved: false, created_at: new Date().toISOString(), pending: true };
     setMsgs((m) => [...m, tmp]);
     try {
-      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: msg, ...(convId ? { conversationId: convId } : {}) }) });
+      const r = await fetch("/api/ai/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: msg, ...(convId ? { conversationId: convId } : {}), ...(ai.pick ? { model: ai.pick } : {}) }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         setMsgs((m) => [...m.map((x) => (x.id === tmp.id ? { ...x, id: j.userMessage.id, pending: false } : x)), j.message]);
@@ -96,7 +98,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
           : <article key={m.id} className="ai-msg a" data-testid="ai-answer">
               <div className="ai-av" aria-hidden="true">✦</div>
               <div className="ai-body"><Markdown text={m.content} /><Blocks blocks={m.blocks} l={l} lang={lang} />
-                <div className="row ai-acts"><button type="button" className={`chip sm ${m.saved ? "on" : ""}`} aria-pressed={m.saved} onClick={() => toggleSave(m)} data-testid="ai-save">{m.saved ? `★ ${l["ai.savedOne"]}` : `☆ ${l["ai.save"]}`}</button></div>
+                <div className="row ai-acts"><button type="button" className={`chip sm ${m.saved ? "on" : ""}`} aria-pressed={m.saved} onClick={() => toggleSave(m)} data-testid="ai-save">{m.saved ? `★ ${l["ai.savedOne"]}` : `☆ ${l["ai.save"]}`}</button>{m.by && <span className="src" data-testid="ai-by">{m.by}{m.switched ? (lang === "en" ? " · your pick was unavailable" : " · a escolhida estava sem limite") : ""}</span>}</div>
               </div></article>)}
         {busy && <div className="ai-msg a" data-testid="ai-busy"><div className="ai-av" aria-hidden="true">✦</div><div className="ai-body"><p className="mt ai-dots">{l["ai.thinking"]}</p></div></div>}
         <div ref={end} />
@@ -107,6 +109,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
           ? <div className="ai-quota" data-testid="ai-quota"><div className="row sp"><span>{l["ai.freeQuota"].replace("{used}", String(Math.min(quota.used, quota.limit))).replace("{limit}", String(quota.limit))}</span>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>
               <div className="ai-bar"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div></div>
           : <p className="src ai-quota" data-testid="ai-quota">{l["ai.unlimited"].replace("{plan}", quota.plan.toUpperCase())}</p>)}
+        <ModelPicker m={ai} en={lang === "en"} />
         <form className="ai-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
           <label htmlFor="ai-in" className="sr">{l["ai.placeholder"]}</label>
           <textarea id="ai-in" ref={ta} rows={1} maxLength={2000} value={text} placeholder={l["ai.placeholder"]}

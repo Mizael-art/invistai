@@ -8,7 +8,8 @@ import { getEntitlements } from "@/services/subscription";
 import { getCall, isAdmin } from "@/services/calls";
 import { can } from "@/lib/plans";
 import { rr, targets } from "@/lib/calls";
-import { CallCard, lv, sgn } from "@/features/calls/CallCard";
+import { VipCallCard } from "@/features/calls/VipCallCard";
+import { lv, sgn } from "@/features/calls/CallCard";
 import { Paywall } from "@/features/calls/Paywall";
 
 export const metadata: Metadata = { title: "Call VIP — TRADEON" };
@@ -26,7 +27,7 @@ export default async function CallDetail({ params }: { params: Promise<{ id: str
     <div className="page-h"><div><Link href="/calls" className="src">← Calls VIP</Link><h1 style={{ marginTop: 6 }}>{c.direction.toUpperCase()} · {c.symbol}</h1></div>{admin && <Link href={`/admin/calls/${c.id}`} className="btn s">{l["cv.manage"]}</Link>}</div>
     <div className="cv-detail">
       <div style={{ display: "grid", gap: 16 }}>
-        <CallCard c={c} l={l} lang={lang} />
+        <VipCallCard c={c} l={l} lang={lang} />
         <section className="card"><h2 className="cv-h">{l["cv.d.levels"]}</h2><div className="tw"><table data-testid="cv-levels"><thead><tr><th>{l["cv.d.level"]}</th><th>{l["cv.d.price"]}</th><th>R/R</th><th>{l["cv.d.status"]}</th></tr></thead>
           <tbody>{targets(c).map((t, i) => <tr key={i}><td>TP{i + 1}</td><td className="num">{lv(t, lang)}</td><td className="num">{Number.isFinite(ratios[i]) ? ratios[i].toFixed(2) : "—"}</td><td>{c.targets_hit > i ? <span className="bd">{l["cv.d.hit"]}</span> : "—"}</td></tr>)}
             <tr><td>Stop</td><td className="num">{lv(c.stop, lang)}</td><td>—</td><td>{c.stop_hit ? <span className="bd r">{l["cv.d.hit"]}</span> : "—"}</td></tr></tbody></table></div>

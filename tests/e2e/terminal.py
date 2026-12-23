@@ -157,11 +157,10 @@ try:
         check("somente reduzir envia venda reduceOnly (nunca abre posição nova)", rr.get("reduceOnly") is True and rr["side"] == "Sell", json.dumps(rr))
         rc.uncheck()
         # IA TRADEON no terminal
-        p3.get_by_test_id("sub-ai").click(); p3.get_by_role("button", name="Swing").click(); p3.get_by_test_id("ai-run").click()
+        p3.get_by_test_id("sub-ai").click(); p3.get_by_test_id("ai-run").click()
         p3.wait_for_selector("[data-testid=ai-card], [data-testid=ai-wait], [data-testid=ai-panel] .note", timeout=90000)
         if p3.get_by_test_id("ai-wait").count():
             check("IA sem setup bom: recomenda aguardar", "aguardar" in p3.inner_text("[data-testid=ai-wait]"))
-            p3.get_by_role("button", name=re.compile("melhor trade disponível")).click(); p3.wait_for_selector("[data-testid=ai-card], [data-testid=ai-panel] .note", timeout=90000)
         if p3.get_by_test_id("ai-card").count():
             stop_ai = p3.get_by_test_id("ai-card").locator("dd.dn").first.inner_text().strip(); p3.get_by_test_id("ai-use").click(); p3.wait_for_function("document.querySelector('.tt-c .tt-form').innerText.includes('preenchido pela IA')", timeout=5000); slv = frm.get_by_label("Stop loss").input_value()
             check("IA preenche o formulário (stop e alvo) e marca 'preenchido pela IA'", slv != "" and "preenchido pela IA" in frm.inner_text(), slv)

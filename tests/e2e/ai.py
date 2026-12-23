@@ -143,7 +143,7 @@ try:
         mctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True); mp = mctx.new_page(); mp.on("pageerror", lambda e: errs.append(str(e)[:60] + " (mobile)"))
         login(mp, uA); open_ai(mp, f"?c={conv['id']}")
         check("mobile: sem rolagem horizontal com cartões", mp.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"))
-        check("mobile: barra inferior com TRADEON AI ativa", "TRADEON AI" in mp.locator("#bn").inner_text() and "TRADEON AI" in mp.locator("#bn .on").inner_text())
+        check("mobile: barra inferior com TRADEON AI ativa", "IA" in mp.locator("#bn .on").inner_text().upper())
         mp.click(".ai-menu-btn"); check("mobile: histórico abre pelo botão", mp.locator(".ai-side.open").is_visible())
         mctx.close()
         check_js(errs)

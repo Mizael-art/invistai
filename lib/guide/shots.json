@@ -108,13 +108,13 @@
    {
     "n": 1,
     "x": 6.41,
-    "y": 11.5,
+    "y": 11.53,
     "label": "Listas: favoritos, em alta, maiores altas…"
    },
    {
     "n": 2,
     "x": 6.41,
-    "y": 20.18,
+    "y": 20.21,
     "label": "Toque para abrir o contrato no Operar"
    }
   ]
@@ -131,20 +131,20 @@
    },
    {
     "n": 2,
-    "x": 39.34,
-    "y": 15.37,
+    "x": 41.46,
+    "y": 15.02,
     "label": "Conta em uso"
    },
    {
     "n": 3,
     "x": 82.56,
-    "y": 14.9,
+    "y": 14.54,
     "label": "Ir para o formulário de ordem"
    },
    {
     "n": 4,
     "x": 60.19,
-    "y": 20.97,
+    "y": 20.26,
     "label": "IA TRADEON analisa este gráfico"
    },
    {
@@ -162,49 +162,49 @@
    {
     "n": 1,
     "x": 31.68,
-    "y": 20.97,
+    "y": 20.26,
     "label": "Alavancagem"
    },
    {
     "n": 2,
     "x": 7.95,
-    "y": 30.75,
+    "y": 30.04,
     "label": "Mercado ou Limite"
    },
    {
     "n": 3,
     "x": 7.44,
-    "y": 38.21,
+    "y": 37.5,
     "label": "Quantidade"
    },
    {
     "n": 4,
     "x": 6.67,
-    "y": 44.14,
+    "y": 43.42,
     "label": "Quanto do saldo usar (%)"
    },
    {
     "n": 5,
     "x": 4.1,
-    "y": 71.12,
+    "y": 70.41,
     "label": "Alvo e stop (opcional)"
    },
    {
     "n": 6,
     "x": 4.1,
-    "y": 79.03,
+    "y": 78.32,
     "label": "Comprar (Long)"
    },
    {
     "n": 7,
     "x": 4.1,
-    "y": 86.14,
+    "y": 85.43,
     "label": "Vender (Short)"
    },
    {
     "n": 8,
     "x": 60.29,
-    "y": 33.16,
+    "y": 32.45,
     "label": "Livro de ofertas (preços de venda e compra)"
    }
   ]
@@ -294,20 +294,38 @@
    {
     "n": 1,
     "x": 60.19,
-    "y": 20.97,
+    "y": 20.26,
     "label": "Aba IA TRADEON"
    },
    {
     "n": 2,
-    "x": 67.16,
-    "y": 52.38,
-    "label": "Pedir a análise"
+    "x": 4.1,
+    "y": 25.24,
+    "label": "Tempo das velas"
    },
    {
     "n": 3,
-    "x": 4.62,
-    "y": 47.16,
-    "label": "Estilo: day trade ou swing"
+    "x": 4.1,
+    "y": 90.25,
+    "label": "Pedir a análise"
+   },
+   {
+    "n": 4,
+    "x": 14.87,
+    "y": 96.42,
+    "label": "Perguntar sobre o gráfico"
+   }
+  ]
+ },
+ "ia-resultado": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 7.95,
+    "y": 98,
+    "label": "Resposta da IA: trade com entrada, stop e alvo — ou 'aguardar'"
    }
   ]
  },
@@ -427,66 +445,66 @@
  },
  "corretora-conectar": {
   "w": 390,
-  "h": 995,
+  "h": 974,
   "pins": [
    {
     "n": 1,
     "x": 10.0,
-    "y": 24.36,
+    "y": 24.89,
     "label": "Escolha a corretora"
    },
    {
     "n": 2,
-    "x": 48.45,
-    "y": 28.88,
+    "x": 51.03,
+    "y": 29.51,
     "label": "Ler e operar"
    },
    {
     "n": 3,
     "x": 8.97,
-    "y": 61.85,
+    "y": 61.03,
     "label": "Chave da API (API Key)"
    },
    {
     "n": 4,
     "x": 52.05,
-    "y": 61.85,
+    "y": 61.03,
     "label": "Segredo (API Secret)"
    },
    {
     "n": 5,
     "x": 8.97,
-    "y": 76.07,
+    "y": 75.55,
     "label": "Conectar"
    }
   ]
  },
  "seguranca-2fa": {
   "w": 390,
-  "h": 1385.796875,
+  "h": 1283.796875,
   "pins": [
    {
     "n": 1,
-    "x": 17.18,
-    "y": 37.43,
+    "x": 14.1,
+    "y": 32.93,
     "label": "Leia este QR no app autenticador"
    },
    {
     "n": 2,
-    "x": 17.18,
-    "y": 51.29,
+    "x": 14.1,
+    "y": 47.89,
     "label": "Ou digite esta chave"
    },
    {
     "n": 3,
-    "x": 17.18,
-    "y": 60.67,
+    "x": 14.1,
+    "y": 58.01,
     "label": "Código de 6 números do app"
    },
    {
     "n": 4,
-    "x": 17.18,
-    "y": 65.0,
+    "x": 14.1,
+    "y": 62.69,
     "label": "Ligar"
    }
   ]

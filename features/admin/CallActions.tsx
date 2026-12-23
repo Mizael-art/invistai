@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { targets, type VipCall } from "@/lib/calls";
 
 const ERR: Record<string, string> = { admin_required: "Sua conta não é administradora.", not_active: "A call não está ativa.", not_draft: "Só rascunhos podem ser publicados.", target_out_of_order: "Registre os alvos em ordem.",
   no_targets_hit: "Nenhum alvo foi registrado ainda.", exit_required: "Informe o preço de saída.", call_finished: "Call já encerrada/cancelada.", invalid: "Dados inválidos." };
 /** Ações de ciclo de vida da call. Cada ação é registrada no histórico da call e na auditoria administrativa (no banco). */
 export function CallActions({ c }: { c: VipCall }) {
-  const router = useRouter(); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [reason, setReason] = useState<"stop" | "targets" | "manual">(c.targets_hit ? "targets" : "stop"); const [exit, setExit] = useState(""); const [fees, setFees] = useState(""); const [note, setNote] = useState("");
   async function act(body: Record<string, unknown>, confirmMsg?: string) {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
@@ -15,7 +14,7 @@ export function CallActions({ c }: { c: VipCall }) {
     const r = await fetch(`/api/admin/calls/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (!r.ok) { setErr(ERR[j.error] ?? "Não foi possível concluir a ação."); return; }
-    setNote(""); setExit(""); router.refresh();
+    setNote(""); setExit(""); window.location.reload();
   }
   const n = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
   const next = c.targets_hit + 1; const tps = targets(c);

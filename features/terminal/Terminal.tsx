@@ -8,11 +8,12 @@ import type { ConnLite } from "@/features/trading/types";
 import { Chart, type Level } from "./Chart";
 import { OrderBook, OrderBookSide } from "./OrderBook";
 import { OrderForm, type Prefill } from "./OrderForm";
-import { AiPanel } from "./AiPanel";
+import { AskBar, ChartAiPanel, LiveStep, useChartAi } from "./ChartAi";
 import { AccountSwitch, type AcctInfo } from "@/features/broker/AccountSwitch";
 import { Icon } from "@/components/ui/Icon";
 import { AccountPanel } from "./AccountPanel";
 import { MarketPicker, readFavs } from "./MarketPicker";
+import { readTradePrefill } from "@/lib/callView";
 import { useStream, type Feed } from "./useStream";
 
 const FEED: Record<Feed, [string, string]> = { connecting: ["Conectando", "am"], live: ["Ao vivo", "up"], stale: ["Atrasado — reconectando", "am"], polling: ["Atualização a cada ~2s", "am"], down: ["Sem conexão com a Bybit", "dn"] };
@@ -31,7 +32,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
   const [draft, setDraft] = useState<Level[]>([]); const [drawn, setDrawn] = useState<number[]>([]); const [drawMode, setDrawMode] = useState(false); const [picked, setPicked] = useState<number | null>(null);
   const [view, setView] = useState<"trade" | "chart">(() => (sp.get("v") === "chart" ? "chart" : "trade"));
   const [sub, setSub] = useState<"chart" | "overview" | "data" | "ai">("chart");
-  const [prefill, setPrefill] = useState<Prefill | null>(null); const [side0, setSide0] = useState<"long" | "short" | null>(null); const [notice, setNotice] = useState(true);
+  const [prefill, setPrefill] = useState<Prefill | null>(() => readTradePrefill((k) => sp.get(k))); const [fromCall, setFromCall] = useState(() => !!readTradePrefill((k) => sp.get(k))); const [side0, setSide0] = useState<"long" | "short" | null>(null); const [notice, setNotice] = useState(true);
   const stream = useStream(symbol, interval);
   const inst = instruments.find((i) => i.symbol === symbol) ?? null; const tick = inst?.tickSize ?? 0.01;
   const tk = stream.ticker ?? tickers.get(symbol) ?? null;
@@ -61,7 +62,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
     return l;
   }, [draft, drawn, snap, symbol]);
   const onDraw = useCallback((p: number) => { if (Number.isNaN(p)) { setDrawMode((v) => !v); return; } setDrawn((d) => [...d, p]); setDrawMode(false); }, []);
-  const pick = (s: string) => { setSymbol(s); setPicker(false); };
+  const pick = (s: string) => { if (fromCall) { setPrefill(null); setFromCall(false); } setSymbol(s); setPicker(false); };
   const toggleFav = () => { const n = favs.includes(symbol) ? favs.filter((x) => x !== symbol) : [...favs, symbol]; setFavs(n); try { localStorage.setItem("tt:favs", JSON.stringify(n)); } catch { /* */ } };
 
   const ch = tk?.change24hPct ?? null; const dp = decimals(tick); const fp = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
@@ -71,6 +72,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
   const useAi = (p: Prefill) => { setPrefill({ ...p, key: `${p.key}:${Date.now()}` }); setView("trade"); };
   const goTrade = (sd: "long" | "short") => { setSide0(sd); setView("trade"); };
   const name = inst?.base ?? symbol.replace(/USDT$/, "");
+  const ai = useChartAi(symbol, interval, openAi);
   const chartArea = (
     <div className="tt-a">
       <div className="bx-subtabs" role="tablist" aria-label="Seções do contrato">
@@ -84,9 +86,13 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
           <small className="mt">Marcação <span className="mono">{fp(tk?.mark)}</span></small></div>
         <dl><div><dt>Máx. 24h</dt><dd className="mono">{fp(tk?.high24h)}</dd></div><div><dt>Mín. 24h</dt><dd className="mono">{fp(tk?.low24h)}</dd></div><div><dt>Volume 24h</dt><dd className="mono">{fmtCompact(tk?.turnover24h)}</dd></div></dl>
       </div>
-      {notice && sub !== "ai" && <div className="bx-notice"><Icon name="sparkle" size={16} /><button type="button" onClick={openAi} data-testid="bx-notice">IA TRADEON: toque para analisar {symbol} agora — entrada, stop e alvo em segundos.</button><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setNotice(false)}>✕</button></div>}
-      {sub === "chart" && <><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} />
-        {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</>}
+      {notice && sub !== "ai" && <div className="bx-notice"><Icon name="sparkle" size={16} /><button type="button" onClick={openAi} data-testid="bx-notice">IA TRADEON: toque para analisar {symbol} agora. Ela marca o gráfico e desenha a ideia de trade.</button><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setNotice(false)}>✕</button></div>}
+      {(sub === "chart" || sub === "ai") && <div className="aic" data-ai={sub === "ai"}>
+        <div className="aic-chart" ref={ai.chartRef}><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} overlay={ai.overlay} onClearOverlay={ai.clear} /><LiveStep ai={ai} />
+        {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</div>
+        {sub === "ai" && <ChartAiPanel ai={ai} symbol={symbol} base={name} price={tk?.last ?? null} onUse={useAi} />}
+        <AskBar ai={ai} />
+      </div>}
       {sub === "overview" && <dl className="bx-ov" data-testid="bx-overview">
         <div><dt>Contrato</dt><dd>{symbol} · Perpétuo USDT</dd></div><div><dt>Alavancagem máxima</dt><dd className="mono">{inst?.maxLeverage ?? "—"}x</dd></div>
         <div><dt>Tamanho do tick</dt><dd className="mono">{inst?.tickSize ?? "—"}</dd></div><div><dt>Quantidade mínima</dt><dd className="mono">{inst ? `${inst.minQty} ${inst.base}` : "—"}</dd></div>
@@ -97,12 +103,11 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         <div><dt>Contratos em aberto</dt><dd className="mono">{fmtCompact(tk?.openInterestValue)} USDT</dd></div><div><dt>Volume 24h</dt><dd className="mono">{fmtCompact(tk?.turnover24h)} USDT</dd></div>
         <div><dt>Funding atual</dt><dd className={`mono ${(tk?.fundingRate ?? 0) >= 0 ? "up" : "dn"}`}>{tk?.fundingRate != null ? `${(tk.fundingRate * 100).toFixed(4)}%` : "—"}</dd></div><div><dt>Próximo funding em</dt><dd className="mono">{cd}</dd></div>
         <div><dt>Melhor compra / venda</dt><dd className="mono">{fp(tk?.bid1)} / {fp(tk?.ask1)}</dd></div><div><dt>Stream</dt><dd>{feedLabel}</dd></div></dl>}
-      {sub === "ai" && <AiPanel symbol={symbol} base={name} onUse={useAi} />}
     </div>);
   return (
-    <div className="tt" data-view={view}>
+    <div className="tt" data-view={view} data-ai={sub === "ai"}>
       <nav className="bx-top" aria-label="Produtos">
-        <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href={`/robos?s=${symbol}`}>Robôs</a><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/achador">Calls</a>
+        <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href={`/robos?s=${symbol}`}>Robôs</a><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/calls">Calls VIP</a>
       </nav>
       <div className="bx-sym">
         <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><Coin symbol={symbol} size={30} /><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>
@@ -132,7 +137,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         {chartArea}
         <div className="tt-b"><div className="tt-bfull"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
           <div className="tt-bside"><OrderBookSide book={stream.book} ticker={tk} tick={tick} base={name} countdown={cd} onPrice={(p) => setPicked(p)} onChart={() => setView("chart")} /></div></div>
-        <div className="tt-c"><OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
+        <div className="tt-c">{fromCall && <p className="call-note" role="status" data-testid="from-call"><span><b>Preenchido com a call.</b> Informe a quantidade e confira antes de enviar.</span><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setFromCall(false)}>✕</button></p>}<OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
         <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} onAi={openAi} admin={admin} symbol={symbol} /></div>
       </div>
       <div className="bx-bar" data-testid="bx-bar"><button type="button" className="bx-bl" onClick={() => goTrade("long")}><span>Long</span><b className="mono">{fp(tk?.ask1 ?? tk?.last)}</b></button>

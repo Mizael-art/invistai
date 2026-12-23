@@ -1,6 +1,5 @@
 "use client";
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { CALL_MARKETS, CallInput, type VipCall } from "@/lib/calls";
 
 const MK: Record<string, string> = { crypto_spot: "Cripto (spot)", crypto_futures: "Cripto (futuros)", forex: "Forex", stocks_br: "Ações BR", stocks_intl: "Ações internacionais" };
@@ -14,7 +13,7 @@ const init = (c?: VipCall): F => ({ market: c?.market ?? "crypto_futures", symbo
 
 /** Formulário de call com validação ao vivo (mesmas regras do banco) e pré-visualização no formato de publicação. */
 export function CallForm({ call }: { call?: VipCall }) {
-  const router = useRouter(); const [f, setF] = useState<F>(init(call)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [f, setF] = useState<F>(init(call)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const editing = !!call; const active = call?.status === "active";
   const parsed = useMemo(() => CallInput.safeParse({ ...f, edit_note: editing ? f.edit_note : undefined }), [f, editing]);
   const issues = parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), MSG[i.message] ?? "Valor inválido."]));
@@ -25,9 +24,9 @@ export function CallForm({ call }: { call?: VipCall }) {
     setBusy(true); setErr(null);
     const r = editing ? await fetch(`/api/admin/calls/${call!.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) })
       : await fetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: parsed.data, publish }) });
-    const j = await r.json().catch(() => ({})); setBusy(false);
-    if (!r.ok) { setErr(ERR[j.error] ?? (j.error === "invalid_call" ? "Corrija os campos destacados." : "Não foi possível salvar.")); return; }
-    router.push(`/admin/calls/${editing ? call!.id : j.id}?ok=${editing ? "saved" : publish ? "published" : "draft"}`); router.refresh();
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { setBusy(false); setErr(ERR[j.error] ?? (j.error === "invalid_call" ? "Corrija os campos destacados." : "Não foi possível salvar.")); return; }
+    window.location.assign(`/admin/calls/${editing ? call!.id : j.id}?ok=${editing ? "saved" : publish ? "published" : "draft"}`);   // o botão segue desligado até a tela trocar: não publica duas vezes
   }
   const field = (k: string, label: string, opt = false) => (<label className="af"><span>{label}{opt && <small className="mt"> (opcional)</small>}</span>
     <input inputMode="decimal" value={f[k]} onChange={set(k)} aria-invalid={!!issues[k] && touched(k)} data-testid={`f-${k}`} />{issues[k] && touched(k) && <small className="af-err">{issues[k]}</small>}</label>);

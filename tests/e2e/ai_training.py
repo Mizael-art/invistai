@@ -53,7 +53,7 @@ try:
         check("modelo recebeu as instruções da equipe, o exemplo e o trecho da base (com título para citar)", "Sempre mencione a gestão de risco" in sysmsg and "Pergunta: O que é stop?" in sysmsg and "[metodo tradeon]" in sysmsg and "acumulação, markup" in sysmsg)
         check("ferramenta de busca na base disponível ao modelo", "search_knowledge_base" in llm()["calls"][-1]["tools"])
         rpc = json.loads(mk("/__ai"))["rpc"]; logs = [r for r in rpc if r["fn"] == "ai_log_request"]
-        check("IA principal em limite → reserva respondeu (e o erro da principal ficou registrado)", any(l["p_error"] == "primary_rate_limited" for l in logs) and logs[-1]["p_status"] == "ok" and logs[-1]["p_model"] == "test-model")
+        check("IA principal em limite → reserva respondeu (e o erro da principal ficou registrado)", any(l["p_error"] == "chain_rate_limited" for l in logs) and logs[-1]["p_status"] == "ok" and logs[-1]["p_model"] == "test-model")
         check("resposta entregue normalmente ao usuário", pu.locator("[data-testid=ai-answer]").count() == 1)
         # desativar documento tira da busca
         pa.reload(); pa.wait_for_selector("[data-testid=kb-docs]"); pa.get_by_role("button", name="Desativar").first.click(); pa.wait_for_timeout(700)

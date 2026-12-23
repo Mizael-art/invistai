@@ -23,7 +23,7 @@ try:
         bad, wig = [], []
         for w in (390, 360):
             pg.set_viewport_size({"width": w, "height": 844})
-            for path in ["/", "/mercado", "/trade", "/notificacoes", "/robos", "/corretora", "/perfil", "/aprender/ferramentas", "/oportunidades", "/noticias", "/mercado/bitcoin"]:
+            for path in ["/", "/mercado", "/trade", "/notificacoes", "/robos", "/corretora", "/perfil", "/aprender/ferramentas", "/oportunidades", "/noticias", "/mercado/bitcoin", "/aprender", "/aprender/guia/demo", "/aprender/guia/instalar", "/aprender/guia/operar", "/vip", "/calls", "/assinatura", "/suporte", "/termos"]:
                 pg.goto(B + path); pg.wait_for_timeout(1500)
                 o = pg.evaluate(OUT); bad += [f"{w}{path}: {o}"] if o or pg.evaluate("document.documentElement.scrollWidth>innerWidth+1") else []
                 g = pg.evaluate(WIG, ROLL); wig += [f"{w}{path}: {g}"] if g else []
