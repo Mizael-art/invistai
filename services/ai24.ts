@@ -45,7 +45,7 @@ export async function runAi24(now = Date.now()): Promise<Ai24Report> {
     for (const p of db.open) if (!busy.has(p.symbol)) { busy.add(p.symbol); still.push({ symbol: p.symbol, side: p.side, approved: p.approved }); }
     const plan = planFor(ACCOUNT.start + pnl, month);
     // 2) mercado em geral
-    const uni = universe(tk); rep.scanned = uni.length; const inU = new Set(uni.map((u) => u.symbol)); for (const m of [watch, coins]) for (const k of Object.keys(m)) if (!inU.has(k.split(":")[0])) delete (m as Record<string, unknown>)[k];
+    const other = new Set(ins.filter((i) => i.tradfi).map((i) => i.symbol)), uni = universe(tk.filter((t) => !other.has(t.symbol))); // só cripto: ações, índices, metais e energia ficam fora rep.scanned = uni.length; const inU = new Set(uni.map((u) => u.symbol)); for (const m of [watch, coins]) for (const k of Object.keys(m)) if (!inU.has(k.split(":")[0])) delete (m as Record<string, unknown>)[k];
     const btc: Partial<Record<Tf, Candle[]>> = {}; const tick = new Map(ins.map((i) => [i.symbol, i.tickSize]));
     // 3) moeda por moeda: só relê quando uma vela nova fechou (a leitura usa velas fechadas; entre um fechamento e outro ela não muda)
     const barOf = (tf: Tf) => Math.floor(now / TF_MS[tf]) * TF_MS[tf] - TF_MS[tf]; const jobs = TFS.flatMap((tf) => uni.filter((u) => (evald[`${u.symbol}:${tf}`] ?? 0) < barOf(tf)).map((u) => ({ u, tf }))).sort((a, b) => Number(b.tf) - Number(a.tf));
