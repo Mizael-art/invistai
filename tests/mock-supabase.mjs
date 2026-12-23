@@ -410,7 +410,7 @@ http.createServer(async (req, res) => {
     if (u.pathname.endsWith("load")) return send(200, { open: A.t.filter((x) => x.status === "open"), uncommented: A.t.filter((x) => !x.comment).slice(0, 4), today_r: 0, pnl: sum, pnl_month: sum, state: A.state });
     if (u.pathname.endsWith("comment")) { const x = A.t.find((y) => y.id === b.p_id); if (x) { x.comment = b.p_text; x.comment_by = b.p_by; } return send(200, null); }
     const o = b.ops ?? {}, added = []; for (const x of o.update ?? []) { const t = A.t.find((y) => y.id === x.id && y.status === "open"); if (t) { Object.assign(t, x); if (x.r != null && t.approved) t.pnl = x.r * t.risk_usd; } }
-    for (const x of o.open ?? []) if (!A.t.some((y) => y.symbol === x.symbol && y.status === "open")) { const t = { id: crypto.randomUUID(), status: "open", best_r: 0, worst_r: 0, comment: null, comment_by: null, exit: null, r: null, pnl: null, closed_at: null, last_price: x.entry, last_check: x.opened_at, ...x }; A.t.unshift(t); added.push(t); }
+    for (const x of o.open ?? []) if (!A.t.some((y) => y.symbol === x.symbol && y.tf === x.tf && y.status === "open")) { const t = { id: crypto.randomUUID(), status: "open", best_r: 0, worst_r: 0, comment: null, comment_by: null, exit: null, r: null, pnl: null, closed_at: null, last_price: x.entry, last_check: x.opened_at, ...x }; A.t.unshift(t); added.push(t); }
     for (const x of o.state ?? []) A.state[x.key] = x.value; if (o.run) A.runs.unshift({ id: A.runs.length + 1, ran_at: new Date().toISOString(), opened: added.length, error: null, ...o.run }); return send(200, added);
   }
   if (/^\/rest\/v1\/ai24_/.test(u.pathname)) {

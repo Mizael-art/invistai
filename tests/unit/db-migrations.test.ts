@@ -702,8 +702,8 @@ describe("IA 24h (Postgres real)", () => {
   const apply = async (ops: unknown, s = S) => (await db.query<{ r: { id: string; symbol: string }[] }>("select public.ai24_apply($1,$2::jsonb) r", [s, JSON.stringify(ops)])).rows[0].r;
   const load = async () => (await db.query<{ r: { open: unknown[]; pnl: number; pnl_month: number; today_r: number; state: Record<string, unknown> } }>("select public.ai24_load($1) r", [S])).rows[0].r;
   beforeAll(async () => { for (const [id, e] of [[PRO, "ai24p@t.com"], [FREE, "ai24f@t.com"]]) await db.query("insert into auth.users (id, email, encrypted_password) values ($1,$2,'h')", [id, e]); await db.query("insert into public.plan_grants (user_id, plan_id) values ($1,'pro') on conflict (user_id) do update set plan_id = 'pro'", [PRO]).catch(async () => { throw new Error("plan_grants"); }); });
-  it("segredo errado não grava; uma operação aberta por moeda; não duplica", async () => {
-    expect(await fails(apply({ open: [op()] }, "t".repeat(40)))).toBe(true); expect(await apply({ open: [op()], run: { scanned: 40, read: 40 } })).toHaveLength(1); expect(await apply({ open: [op(), op({ tf: "60", bar_t: "2026-12-22T03:00:00Z" })] })).toHaveLength(0);
+  it("segredo errado não grava; uma operação aberta por moeda e tempo; não duplica", async () => {
+    expect(await fails(apply({ open: [op()] }, "t".repeat(40)))).toBe(true); expect(await apply({ open: [op()], run: { scanned: 40, read: 40 } })).toHaveLength(1); expect(await apply({ open: [op(), op({ bar_t: "2026-12-22T04:00:00Z" })] })).toHaveLength(0);
     expect(await fails(apply({ open: [op({ symbol: "XRPUSDT", stop: 101 })] }))).toBe(true); expect((await load()).open).toHaveLength(1);
   });
   it("bloqueada pelo risco é registrada sem tamanho e sem aviso; aprovada avisa só assinante", async () => {
