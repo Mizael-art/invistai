@@ -54,9 +54,7 @@ export function AlertsCard({ initial, vapidKey }: { initial: Prefs; vapidKey: st
     </div>
     {needInstall && <p className="src" data-testid="fd-ios-hint">No iPhone: toque em Compartilhar → “Adicionar à Tela de Início”, abra a TRADEON pelo ícone e ative aqui.</p>}
     {!env.supported && !env.ios && <p className="src">Este navegador não suporta notificações.</p>}
-    <label className="af fd-q"><span>Qualidade mínima para avisar</span>
-      <select value={p.min_quality} disabled={busy} onChange={(e) => save({ ...p, min_quality: Number(e.target.value) })} data-testid="fd-minq">
-        {[55, 60, 70, 80, 90].map((q) => <option key={q} value={q}>{q}{q === 60 ? " (padrão)" : ""}</option>)}</select></label>
+    <p className="src">Só avisa quando uma operação entra na conta da IA ou termina.</p>
     {msg && <p className="note" role="status" data-testid="fd-msg">{msg}</p>}
   </section>);
 }

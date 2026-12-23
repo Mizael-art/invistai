@@ -32,7 +32,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <div className="hb-main">
         <MarketList compact initialTab="hot" limit={10} />
         <div className="hb-side">
-          <section className="card"><div className="row sp"><h2>{tr("home.calls")}</h2><Link href="/achador" className="lnk">{tr("home.callsAll")} →</Link></div><Suspense fallback={Fallback.List}><RecentCalls /></Suspense></section>
+          <section className="card"><div className="row sp"><h2>{tr("home.calls")}</h2><Link href="/ia-24h" className="lnk">{tr("home.callsAll")} →</Link></div><Suspense fallback={Fallback.List}><RecentCalls /></Suspense></section>
           <section className="card"><div className="row sp"><h2>{pt ? "Notícias" : "News"}</h2><Link href="/noticias" className="lnk">{tr("home.seeAll")} →</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></section>
         </div>
       </div>

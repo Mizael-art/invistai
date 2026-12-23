@@ -149,7 +149,7 @@ http.createServer(async (req, res) => {
     st.calls.push({ provider: anth ? "anthropic" : "openai", model: body.model, system: anth ? body.system : msgs[0]?.content, nMessages: msgs.length, tools: (body.tools || []).map((t) => t.name || t.function?.name), q, results: results.length });
     if (/falhe/i.test(q)) return send(500, { error: { message: "boom" } });
     let call = null;
-    if (!results.length) {
+    if (!results.length && (body.tools || []).length) {
       const m = q.match(/\b(BTC|ETH|SOL|XRP|DOGE|XYZ)\b/i);
       if (/melhores|scan/i.test(q)) call = { name: "scan_opportunities", args: { direction: "alta", limit: 3 } };
       else if (/compare/i.test(q)) call = { name: "compare_assets", args: { symbols: ["BTC", "ETH"] } };

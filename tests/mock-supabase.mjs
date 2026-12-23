@@ -403,6 +403,21 @@ http.createServer(async (req, res) => {
     if (fn === "tb_mine") return send(200, [...T.bots.values()].filter((x) => x.user_id === sub).reverse().map((x) => { const { state, user_id: _u, ...rest } = x; return { bot: { ...rest, summary: state?.summary ?? null }, events: T.events.filter((e) => e.bot_id === x.id).slice(0, 30) }; }));
     return send(404, { message: "unknown" });
   }
+  // IA 24h (espelho em memória das funções 33)
+  if (/^\/rest\/v1\/rpc\/ai24_/.test(u.pathname) || u.pathname === "/__ai24") {
+    const A = (globalThis.__ai24 ||= { t: [], runs: [], state: {} }); if (u.pathname === "/__ai24") { if (u.searchParams.get("reset")) { A.t.length = 0; A.runs.length = 0; A.state = {}; } return send(200, A); }
+    const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501" }); const ap = A.t.filter((x) => x.approved && x.pnl != null), sum = ap.reduce((q, x) => q + x.pnl, 0);
+    if (u.pathname.endsWith("load")) return send(200, { open: A.t.filter((x) => x.status === "open"), uncommented: A.t.filter((x) => !x.comment).slice(0, 4), today_r: 0, pnl: sum, pnl_month: sum, state: A.state });
+    if (u.pathname.endsWith("comment")) { const x = A.t.find((y) => y.id === b.p_id); if (x) { x.comment = b.p_text; x.comment_by = b.p_by; } return send(200, null); }
+    const o = b.ops ?? {}, added = []; for (const x of o.update ?? []) { const t = A.t.find((y) => y.id === x.id && y.status === "open"); if (t) { Object.assign(t, x); if (x.r != null && t.approved) t.pnl = x.r * t.risk_usd; } }
+    for (const x of o.open ?? []) if (!A.t.some((y) => y.symbol === x.symbol && y.status === "open")) { const t = { id: crypto.randomUUID(), status: "open", best_r: 0, worst_r: 0, comment: null, comment_by: null, exit: null, r: null, pnl: null, closed_at: null, last_price: x.entry, last_check: x.opened_at, ...x }; A.t.unshift(t); added.push(t); }
+    for (const x of o.state ?? []) A.state[x.key] = x.value; if (o.run) A.runs.unshift({ id: A.runs.length + 1, ran_at: new Date().toISOString(), opened: added.length, error: null, ...o.run }); return send(200, added);
+  }
+  if (/^\/rest\/v1\/ai24_/.test(u.pathname)) {
+    const A = (globalThis.__ai24 ||= { t: [], runs: [], state: {} }), sub = subOf(req); if (!sub) return send(401, { code: "42501" }); if (!canFinder(sub)) return send(200, []);
+    if (u.pathname.endsWith("runs")) return send(200, A.runs); if (u.pathname.endsWith("state")) return send(200, Object.entries(A.state).map(([key, value]) => ({ key, value })));
+    const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
+  }
   // bot simulado (espelho em memória das funções 24)
   if (u.pathname === "/rest/v1/rpc/bot_load" || u.pathname === "/rest/v1/rpc/bot_apply") {
     const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });

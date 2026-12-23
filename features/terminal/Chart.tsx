@@ -25,6 +25,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
   const cs = useRef<ISeriesApi<"Candlestick"> | null>(null); const vs = useRef<ISeriesApi<"Histogram"> | null>(null); const es = useRef<ISeriesApi<"Line">[]>([]);
   const data = useRef<Candle[]>([]); const lines = useRef<IPriceLine[]>([]); const loadingOld = useRef(false); const noMore = useRef(false);
   const [state, setState] = useState<"loading" | "ok" | "error">("loading"); const [showEma, setShowEma] = useState(true); const [showVol, setShowVol] = useState(true);
+  const [free, setFree] = useState(false); const auto = () => { chart.current?.priceScale("right").applyOptions({ autoScale: true }); setFree(false); };
   const [ohlc, setOhlc] = useState<Candle | null>(null);
   const cb = useRef({ onPickPrice, drawMode, onDraw }); cb.current = { onPickPrice, drawMode, onDraw };
 
@@ -48,7 +49,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     if (emaWas.current === null) { emaWas.current = showEma; setShowEma(false); }
     const at = (t: number) => { let a = 0, b = d.length - 1; const arr = data.current; b = arr.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (arr[m].t <= t) a = m; else b = m - 1; } return a; };
     // enquadra as marcações e deixa espaço à direita para o caminho projetado
-    const L = at(o.read.asOf), W = box.current?.clientWidth ?? 400, bars = Math.max(40, Math.min(110, Math.round(W / 7) - AHEAD)); cs.current?.applyOptions({}); c.timeScale().setVisibleLogicalRange({ from: L - bars, to: L + AHEAD });
+    const L = at(o.read.asOf), W = box.current?.clientWidth ?? 400, bars = Math.max(40, Math.min(110, Math.round(W / 7) - AHEAD)); auto(); cs.current?.applyOptions({}); c.timeScale().setVisibleLogicalRange({ from: L - bars, to: L + AHEAD });
     let id = 0, sig = "", over = false, prev = 0; const ctx = cv.getContext("2d")!;
     const loop = (now: number) => {
       id = requestAnimationFrame(loop); const s = cs.current, ts = c.timeScale(); if (!s) return; if (prev && !document.hidden) o.clock.t += Math.min(100, now - prev); prev = now; const t = o.clock.t, end = t > LIVE.over; const w = (box.current?.clientWidth ?? 0) - c.priceScale("right").width(), h = (box.current?.clientHeight ?? 0) - ts.height(); if (w <= 0 || h <= 0) return;
@@ -72,7 +73,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
       crosshair: { mode: CrosshairMode.Normal }, rightPriceScale: { borderColor: css("--border", "#2A292C") }, timeScale: { borderColor: css("--border", "#2A292C"), timeVisible: true, secondsVisible: false, rightOffset: 6 },
       localization: { locale: "pt-BR" },
       // no celular, arrastar para cima/baixo rola a página (não o gráfico); arrasto horizontal e pinça seguem no gráfico
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: false } } });
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false }, handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } } });
     cs.current = c.addSeries(CandlestickSeries, { upColor: css("--positive", "#20C997"), downColor: css("--negative", "#FF6474"), borderVisible: false, wickUpColor: css("--positive", "#20C997"), wickDownColor: css("--negative", "#FF6474") });
     // a escala sempre mostra também os níveis marcados
     cs.current.applyOptions({ autoscaleInfoProvider: (orig: () => { priceRange: { minValue: number; maxValue: number } | null } | null) => { const o = orig(); const p = [...(frozen.current ?? hs.current.map((h) => h.price)), ...ovPrices()]; if (!o?.priceRange || !p.length) return o; return { ...o, priceRange: { minValue: Math.min(o.priceRange.minValue, ...p), maxValue: Math.max(o.priceRange.maxValue, ...p) } }; } });
@@ -82,7 +83,12 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     c.subscribeCrosshairMove((p) => { const d = p.time ? data.current.find((x) => sec(x.t) === p.time) : null; setOhlc(d ?? data.current.at(-1) ?? null); });
     c.subscribeClick((p) => { if (p.point && cs.current) { const price = cs.current.coordinateToPrice(p.point.y); if (price === null) return; if (cb.current.drawMode) cb.current.onDraw?.(price); else cb.current.onPickPrice?.(price); } });
     chart.current = c;
-    return () => { c.remove(); chart.current = null; };
+    // como na corretora: arrastar a régua de preço achata/estica, e arrastar o gráfico (mouse) move em qualquer direção. Clique duplo na régua ou "Auto" volta ao normal.
+    const el = box.current, ps = c.priceScale("right"); let y0: number | null = null, was = true;
+    const isAuto = () => ps.options().autoScale; const down = (e: PointerEvent) => { if (e.pointerType !== "mouse" || e.button !== 0) { y0 = null; return; } const r = el.getBoundingClientRect(); was = isAuto(); y0 = e.clientY; if (e.clientX - r.left < r.width - ps.width() && e.clientY - r.top < r.height - c.timeScale().height()) ps.applyOptions({ autoScale: false }); };
+    const up = (e: PointerEvent) => { if (y0 !== null && was && Math.abs(e.clientY - y0) < 8) ps.applyOptions({ autoScale: true }); y0 = null; setTimeout(() => setFree(!isAuto()), 0); };
+    el.addEventListener("pointerdown", down, true); window.addEventListener("pointerup", up); const dbl = () => setTimeout(() => setFree(!isAuto()), 0); el.addEventListener("dblclick", dbl); el.addEventListener("touchend", dbl);
+    return () => { el.removeEventListener("pointerdown", down, true); window.removeEventListener("pointerup", up); el.removeEventListener("dblclick", dbl); el.removeEventListener("touchend", dbl); c.remove(); chart.current = null; };
   }, []);
 
   const paint = () => {
@@ -95,7 +101,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
 
   // carrega histórico ao trocar de contrato/tempo
   useEffect(() => {
-    let off = false; setState("loading"); data.current = []; noMore.current = false;
+    let off = false; auto(); setState("loading"); data.current = []; noMore.current = false;
     const dp = decimals(tick); cs.current?.applyOptions({ priceFormat: { type: "price", precision: dp, minMove: tick || 0.01 } });
     fetch(`/api/futures/kline?symbol=${symbol}&interval=${interval}&limit=500`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: { candles: Candle[] }) => {
       if (off) return; data.current = j.candles; paint(); chart.current?.timeScale().scrollToRealTime(); setOhlc(j.candles.at(-1) ?? null); setState(j.candles.length ? "ok" : "error");
@@ -151,6 +157,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
         {overlay && <canvas ref={cvs} className="aic-ov" data-testid="ai-draw" data-tag={overlay.tag} data-on={hasOv} data-done={hasOv && drawn} aria-hidden="true" />}
         {hasOv && !drawn && <button type="button" className="aic-ovx" onClick={() => { ov.current!.clock.t = 1e9; }} data-testid="ai-skip">Pular animação</button>}
         {hasOv && drawn && onClearOverlay && <button type="button" className="aic-ovx" onClick={onClearOverlay} data-testid="ai-clear">Limpar desenhos da IA <span aria-hidden>✕</span></button>}
+        {free && <button type="button" className="tt-auto" onClick={auto} data-testid="chart-auto" title="Voltar a escala de preço ao automático">Auto</button>}
         {handles?.map((h) => <span key={h.id} ref={(el) => { if (el) els.current.set(h.id, el); else els.current.delete(h.id); }} className={`tt-hd ${h.tone}`} data-testid={`hd-${h.id}`} aria-hidden="true"
           onPointerDown={(e) => { e.preventDefault(); frozen.current = hs.current.map((x) => x.price); drag.current = h.id; e.currentTarget.setPointerCapture(e.pointerId); }}
           onPointerMove={moveTo} onPointerUp={() => { drag.current = null; frozen.current = null; }} onPointerCancel={() => { drag.current = null; frozen.current = null; }}><b>{h.label}</b><i>↕</i></span>)}</div>

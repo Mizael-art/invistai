@@ -29,7 +29,7 @@ beforeAll(async () => {
 describe("migrações em Postgres real", () => {
   it("todas aplicam em ordem e as tabelas têm RLS ligada", async () => {
     const r = await db.query<{ relname: string; relrowsecurity: boolean }>(`select relname, relrowsecurity from pg_class where relnamespace='public'::regnamespace and relkind='r' order by 1`);
-    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "action_log", "admin_audit_logs", "ai_calls", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "broker_watch", "call_signals", "demo_accounts", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "price_alerts", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "trade_bot_events", "trade_bots", "user_2fa", "user_preferences", "vip_call_events", "vip_calls"]);
+    expect(r.rows.map((x) => x.relname)).toEqual(["academy_achievements", "academy_certificates", "academy_lab_attempts", "academy_lab_challenges", "academy_lab_keys", "academy_lesson_drafts", "academy_lesson_progress", "academy_lessons", "academy_meta", "academy_modules", "academy_questions", "academy_quiz_attempts", "academy_resources", "academy_user_progress", "action_log", "admin_audit_logs", "ai24_runs", "ai24_state", "ai24_trades", "ai_calls", "ai_conversations", "ai_examples", "ai_knowledge", "ai_knowledge_chunks", "ai_messages", "ai_requests", "ai_settings", "ai_usage", "app_admins", "app_downloads", "app_releases", "bot_accounts", "bot_equity", "bot_events", "bot_positions", "bot_state", "broker_connections", "broker_orders", "broker_watch", "call_signals", "demo_accounts", "favorites", "finder_alerts", "finder_runs", "notifications", "payment_webhook_events", "plan_grants", "price_alerts", "profiles", "push_subscriptions", "subscription_events", "subscription_payments", "subscription_plans", "subscriptions", "trade_bot_events", "trade_bots", "user_2fa", "user_preferences", "vip_call_events", "vip_calls"]);
     expect(r.rows.every((x) => x.relrowsecurity)).toBe(true);
   });
   it("cadastro cria perfil (nome; telefone só em E.164) e notificação de boas-vindas", async () => {
@@ -693,5 +693,31 @@ describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket priva
     expect((await as(U, () => db.query("select kind from public.action_log"))).rows).toHaveLength(1);
     expect(await fails(as(null, () => db.query("select public.log_action($1, $2, 'order', true, 'real', 'BTCUSDT', 'x', 'iPhone')", ["e".repeat(40), U])))).toBe(true);
     await as(U, () => db.query("select public.tfa_mark($1, 101, false)", [S])); expect((await as(U, () => db.query<{ s: boolean }>("select public.tfa_status() s"))).rows[0].s).toBe(false);
+  });
+});
+
+describe("IA 24h (Postgres real)", () => {
+  const S = "s".repeat(40), PRO = "e1e1e1e1-e1e1-4e1e-8e1e-e1e1e1e1e1e1", FREE = "e2e2e2e2-e2e2-4e2e-8e2e-e2e2e2e2e2e2";
+  const op = (o: Record<string, unknown> = {}) => ({ symbol: "SOLUSDT", tf: "240", side: "long", setup: "continuacao", entry: 100, stop: 97, target: 107, rr: 2.33, approved: true, blocks: [], confidence: "alta", analysis: { favor: ["x"] }, bar_t: "2026-12-22T00:00:00Z", opened_at: new Date().toISOString(), max_until: "2027-01-03T00:00:00Z", qty: 3.333, risk_usd: 10, margin_usd: 66.7, ...o });
+  const apply = async (ops: unknown, s = S) => (await db.query<{ r: { id: string; symbol: string }[] }>("select public.ai24_apply($1,$2::jsonb) r", [s, JSON.stringify(ops)])).rows[0].r;
+  const load = async () => (await db.query<{ r: { open: unknown[]; pnl: number; pnl_month: number; today_r: number; state: Record<string, unknown> } }>("select public.ai24_load($1) r", [S])).rows[0].r;
+  beforeAll(async () => { for (const [id, e] of [[PRO, "ai24p@t.com"], [FREE, "ai24f@t.com"]]) await db.query("insert into auth.users (id, email, encrypted_password) values ($1,$2,'h')", [id, e]); await db.query("insert into public.plan_grants (user_id, plan_id) values ($1,'pro') on conflict (user_id) do update set plan_id = 'pro'", [PRO]).catch(async () => { throw new Error("plan_grants"); }); });
+  it("segredo errado não grava; uma operação aberta por moeda; não duplica", async () => {
+    expect(await fails(apply({ open: [op()] }, "t".repeat(40)))).toBe(true); expect(await apply({ open: [op()], run: { scanned: 40, read: 40 } })).toHaveLength(1); expect(await apply({ open: [op(), op({ tf: "60", bar_t: "2026-12-22T03:00:00Z" })] })).toHaveLength(0);
+    expect(await fails(apply({ open: [op({ symbol: "XRPUSDT", stop: 101 })] }))).toBe(true); expect((await load()).open).toHaveLength(1);
+  });
+  it("bloqueada pelo risco é registrada sem tamanho e sem aviso; aprovada avisa só assinante", async () => {
+    expect(await apply({ open: [op({ symbol: "ETHUSDT", approved: false, blocks: ["1h em observação"], qty: 0, risk_usd: 0 })] })).toHaveLength(1);
+    const n = await db.query<{ user_id: string; title: string }>("select user_id, title from public.notifications where kind = 'ai24_open'"); expect(n.rows.some((x) => x.user_id === PRO)).toBe(true); expect(n.rows.some((x) => x.user_id === FREE)).toBe(false); expect(n.rows.every((x) => x.title.includes("SOLUSDT"))).toBe(true);
+  });
+  it("fecha com resultado em USDT só na aprovada; fechada não muda mais", async () => {
+    const ids = (await db.query<{ id: string; symbol: string }>("select id, symbol from public.ai24_trades")).rows, now = new Date().toISOString(); await apply({ update: ids.map((x) => ({ id: x.id, status: "target", exit: 107, r: 2.2, closed_at: now, best_r: 2.33, worst_r: -0.4 })) });
+    const r = await db.query<{ symbol: string; pnl: number | null }>("select symbol, pnl::float from public.ai24_trades order by symbol"); expect(r.rows).toEqual([{ symbol: "ETHUSDT", pnl: null }, { symbol: "SOLUSDT", pnl: 22 }]);
+    await apply({ update: [{ id: ids[0].id, status: "stop", exit: 97, r: -1, closed_at: now }] }); const l = await load(); expect(l.open).toHaveLength(0); expect(Number(l.pnl)).toBe(22); expect(Number(l.pnl_month)).toBe(22); expect(Number(l.today_r)).toBe(2.2);
+    expect((await db.query<{ message: string }>("select message from public.notifications where kind = 'ai24_close' limit 1")).rows[0].message).toContain("+22,00 USDT (+2,20R)");
+  });
+  it("assinante lê; FREE e anônimo não; ninguém escreve direto", async () => {
+    await as(PRO, async () => { expect((await db.query("select id from public.ai24_trades")).rows).toHaveLength(2); expect((await db.query("select id from public.ai24_runs")).rows.length).toBeGreaterThan(0); expect(await fails(db.query("update public.ai24_trades set r = 9"))).toBe(true); expect(await fails(db.query("select public._ai24_notify('a','b','c',gen_random_uuid())"))).toBe(true); });
+    await as(FREE, async () => { expect((await db.query("select id from public.ai24_trades")).rows).toHaveLength(0); }); await as(null, async () => { expect(await fails(db.query("select id from public.ai24_trades"))).toBe(true); });
   });
 });
