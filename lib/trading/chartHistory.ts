@@ -1,30 +1,28 @@
-import { HTF, MIN_RR_CONFIRMED, readChart, type Setup, type Side } from "./chartRead";
+import { DAY_MS, group, prep, RULE, sgn, stopAt, TF_MIN, trigger, WEEK_MS } from "./rule";
+import { HTF, type Setup, type Side } from "./chartRead";
 import type { Candle, IntervalKey } from "@/lib/futures/market";
 
-/** Teste no histórico: percorre as velas passadas deste mesmo contrato e tempo e aplica, vela a vela, a MESMA regra que gera a ideia de agora.
- *  Sem olhar o futuro: em cada ponto só entram velas já conhecidas. Um trade por vez; stop conta antes do alvo quando os dois cabem na mesma vela. */
+/** Teste no histórico: percorre as velas passadas deste mesmo contrato e tempo e aplica, vela a vela, a MESMA regra que gera a ideia de agora (lib/trading/rule.ts).
+ *  Sem olhar o futuro: do tempo maior só contam velas já fechadas. Um trade por vez, entrada no fechamento, stop móvel, taxas e slippage descontados. */
 export interface HistStat { n: number; wins: number; sumR: number; avgR: number }
 export interface History { bars: number; from: number; all: HistStat; same: HistStat | null; setup: Setup | null; side: Side | null }
-interface Tr { setup: Setup; side: Side; r: number; win: boolean; at: number }
-/** Taxa taker (0,055%) + slippage (0,03%), na entrada e na saída. */
-const COST = 2 * (0.00055 + 0.0003), WIN = 300, FILL = 40;
+export interface Tr { setup: Setup; side: Side; r: number; win: boolean; at: number; end: number }
+/** Taxa taker (0,055%) + slippage (0,03%) por lado. */
+const COST = 0.00055 + 0.0003;
+/** Última vela do tempo maior já fechada quando cada vela menor fecha. */
+function link(lo: Candle[], hi: Candle[], a: number, b: number): number[] { const o: number[] = []; let j = -1; for (const x of lo) { while (j + 1 < hi.length && hi[j + 1].t + b <= x.t + a) j++; o.push(j); } return o; }
 
-export function replay(o: { symbol: string; interval: IntervalKey; tick: number; candles: Candle[]; htf: Candle[]; budgetMs?: number }): { trades: Tr[]; bars: number; from: number } {
-  const c = o.candles, trades: Tr[] = [], t0 = Date.now(), noHtf = HTF[o.interval] === o.interval; let h = 0, k = Math.min(WIN, Math.floor(c.length / 2)); const first = k;
-  for (; k < c.length - 2; k++) {
-    if (o.budgetMs && Date.now() - t0 > o.budgetMs) break;
-    while (h < o.htf.length && o.htf[h].t <= c[k].t) h++;
-    const r = readChart({ symbol: o.symbol, interval: o.interval, tick: o.tick, candles: c.slice(Math.max(0, k + 1 - WIN), k + 1), htf: noHtf ? undefined : o.htf.slice(Math.max(0, h - WIN), h) }), i = r?.idea; if (!i) continue;
-    const d = i.side === "long" ? 1 : -1; let j = k + 1, E = i.confirmed ? c[k].c : 0, touched = false, res: number | null = null;
-    // espera o toque na zona e o fechamento a favor, como o plano manda; stop ou alvo antes disso cancela
-    for (; !E && j < c.length && j - k <= FILL; j++) { const x = c[j]; if (d > 0 ? x.l <= i.stop || x.h >= i.target : x.h >= i.stop || x.l <= i.target) break; if (d > 0 ? x.l <= i.zone.top : x.h >= i.zone.bottom) touched = true; if (touched && d * (x.c - x.o) > 0 && (d > 0 ? x.c > i.zone.top : x.c < i.zone.bottom)) E = x.c; }
-    if (!E) { if (j >= c.length) break; k = Math.max(k, j - 1); continue; }
-    const risk = Math.abs(E - i.stop), rr = Math.abs(i.target - E) / risk; if (rr < MIN_RR_CONFIRMED) { k = j - 1; continue; }
-    for (; j < c.length; j++) { const x = c[j]; if (d > 0 ? x.l <= i.stop : x.h >= i.stop) { res = -1; break; } if (d > 0 ? x.h >= i.target : x.l <= i.target) { res = rr; break; } }
-    if (res !== null) trades.push({ setup: i.setup, side: i.side, r: res - (COST * E) / risk, win: res > 0, at: c[k].t });
-    if (j >= c.length) break; k = j;                             // a próxima ideia só depois de esta terminar
+export function replay(o: { symbol: string; interval: IntervalKey; tick: number; candles: Candle[]; htf: Candle[]; daily?: Candle[] }): { trades: Tr[]; bars: number; from: number } {
+  const c = o.candles, trades: Tr[] = [], ms = TF_MIN[o.interval] * 60e3; if (c.length <= RULE.warm + 5) return { trades, bars: 0, from: c[0]?.t ?? 0 };
+  const end = c[c.length - 1].t + ms, wk = o.interval === "D", hi = wk ? group(c, WEEK_MS, end) : o.htf, hms = wk ? WEEK_MS : TF_MIN[HTF[o.interval]] * 60e3, day = TF_MIN[o.interval] >= 240 ? [] : o.daily ?? (HTF[o.interval] === "240" ? group(hi, DAY_MS, end) : []);
+  const P = prep(c), H = prep(hi), D = prep(day), mh = link(c, hi, ms, hms), md = link(c, day, ms, DAY_MS); let k: number = RULE.warm; const first = k;
+  for (; k < c.length - 1; k++) {
+    const dir = mh[k] >= 19 ? H.states[mh[k]].dir : null; if (!dir) continue; if (md[k] >= 29 && D.states[md[k]].dir && D.states[md[k]].dir !== dir) continue;
+    const setup = trigger(P, k, dir); if (!setup) continue; const d = sgn(dir), e = c[k].c; let s = stopAt(P, k, d, e), best = e, j = k + 1, out: number | null = null; const risk = Math.abs(e - s); if (risk / e > 0.2) continue;
+    for (; j < c.length; j++) { const x = c[j]; if (d > 0 ? x.l <= s : x.h >= s) { out = d > 0 ? Math.min(s, x.o) : Math.max(s, x.o); break; } best = d > 0 ? Math.max(best, x.h) : Math.min(best, x.l); const n = best - d * RULE.trail * P.atr[j]; s = d > 0 ? Math.max(s, n) : Math.min(s, n); }
+    if (out === null) break; const r = (d * (out - e) - COST * (e + out)) / risk; trades.push({ setup, side: d > 0 ? "long" : "short", r, win: r > 0, at: c[k].t, end: c[j].t }); k = j - 1;
   }
-  return { trades, bars: Math.max(0, Math.min(k, c.length) - first), from: c[first]?.t ?? 0 };
+  return { trades, bars: c.length - first, from: c[first].t };
 }
 const stat = (t: Tr[]): HistStat => { const sumR = t.reduce((s, x) => s + x.r, 0); return { n: t.length, wins: t.filter((x) => x.win).length, sumR, avgR: t.length ? sumR / t.length : 0 }; };
 export function history(r: ReturnType<typeof replay>, setup: Setup | null, side: Side | null): History {
@@ -34,6 +32,6 @@ export function history(r: ReturnType<typeof replay>, setup: Setup | null, side:
 /** Leitura do teste em uma frase, sem enfeitar: diz quando a amostra é pequena e quando a regra perdeu neste ativo. */
 export function historyText(h: History, tf: string): { text: string; tone: "bad" | "neutral" | "good" } {
   const s = h.all, R = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2).replace(".", ",")}R`; if (!s.n) return { text: `Nas últimas ${h.bars.toLocaleString("pt-BR")} velas de ${tf}, esta regra não gerou nenhum trade completo aqui. Não há histórico para medir.`, tone: "neutral" };
-  const same = h.same && h.same.n && h.same.n < s.n ? ` Só deste setup nesta direção: ${h.same.wins} de ${h.same.n}.` : "", tone = s.avgR < -0.05 ? "bad" : s.avgR > 0.05 && s.n >= 20 ? "good" : "neutral";
-  return { tone, text: `Nas últimas ${h.bars.toLocaleString("pt-BR")} velas de ${tf}, esta mesma regra fez ${s.n} trades aqui: ${s.wins} no alvo e ${s.n - s.wins} no stop, média de ${R(s.avgR)} por trade já com taxas.${same}${s.n < 20 ? " " : ""}${s.n < 20 ? "São poucos trades para concluir algo." : ""}${tone === "bad" ? " O saldo é **negativo**: trate esta ideia com cautela." : s.n < 20 ? "" : tone === "good" ? " O saldo é positivo, o que não garante o próximo." : " O resultado fica perto do zero a zero."}` };
+  const same = h.same && h.same.n && h.same.n < s.n ? ` Só deste setup nesta direção: ${h.same.wins} de ${h.same.n} no lucro.` : "", tone = s.avgR < -0.05 ? "bad" : s.avgR > 0.05 && s.n >= 20 ? "good" : "neutral";
+  return { tone, text: `Nas últimas ${h.bars.toLocaleString("pt-BR")} velas de ${tf}, esta mesma regra fez ${s.n} ${s.n > 1 ? "trades" : "trade"} aqui, com stop móvel: ${s.wins} no lucro e ${s.n - s.wins} no prejuízo, média de ${R(s.avgR)} por trade já com taxas.${same}${s.n < 20 ? " " : ""}${s.n < 20 ? "São poucos trades para concluir algo." : ""}${tone === "bad" ? " O saldo é **negativo**: trate esta ideia com cautela." : s.n < 20 ? "" : tone === "good" ? " O saldo é positivo, o que não garante o próximo." : " O resultado fica perto do zero a zero."}` };
 }

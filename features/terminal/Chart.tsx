@@ -14,7 +14,9 @@ const sec = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 
 /** Nível que o usuário arrasta pela etiqueta à esquerda do gráfico. */
 export interface Handle { id: string; price: number; label: string; tone: "sl" | "tp" | "entry" }
-/** Gráfico de velas reais (Bybit) com volume, EMA 7/14/28, linhas de posição/stop/alvo/liquidação e linhas horizontais desenhadas pelo usuário.
+/** Médias do gráfico: curtas (timing) e longas (tendência, as do Método TRADEON). */
+const EMAS = [["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28], ["#F472B6", 50], ["#E5E7EB", 200]] as const;
+/** Gráfico de velas reais (Bybit) com volume, EMA 7/14/28 e 50/200, linhas de posição/stop/alvo/liquidação e linhas horizontais desenhadas pelo usuário.
  *  Rolando para a esquerda carrega o histórico anterior. */
 export function Chart({ symbol, interval, onInterval, tick, last, levels, onPickPrice, drawMode = false, onDraw, handles, onHandle, overlay = null, onClearOverlay }: {
   symbol: string; interval: IntervalKey; onInterval: (i: IntervalKey) => void; tick: number; last: Candle | null; levels: Level[];
@@ -24,7 +26,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
   const box = useRef<HTMLDivElement>(null); const chart = useRef<IChartApi | null>(null);
   const cs = useRef<ISeriesApi<"Candlestick"> | null>(null); const vs = useRef<ISeriesApi<"Histogram"> | null>(null); const es = useRef<ISeriesApi<"Line">[]>([]);
   const data = useRef<Candle[]>([]); const lines = useRef<IPriceLine[]>([]); const loadingOld = useRef(false); const noMore = useRef(false);
-  const [state, setState] = useState<"loading" | "ok" | "error">("loading"); const [showEma, setShowEma] = useState(true); const [showVol, setShowVol] = useState(true);
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading"); const [showEma, setShowEma] = useState(true); const [showLong, setShowLong] = useState(true); const emaOn = (k: number) => (k < 3 ? showEma : showLong); const [showVol, setShowVol] = useState(true);
   const [free, setFree] = useState(false); const auto = () => { chart.current?.priceScale("right").applyOptions({ autoScale: true }); setFree(false); };
   const [ohlc, setOhlc] = useState<Candle | null>(null);
   const cb = useRef({ onPickPrice, drawMode, onDraw }); cb.current = { onPickPrice, drawMode, onDraw };
@@ -79,7 +81,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     cs.current.applyOptions({ autoscaleInfoProvider: (orig: () => { priceRange: { minValue: number; maxValue: number } | null } | null) => { const o = orig(); const p = [...(frozen.current ?? hs.current.map((h) => h.price)), ...ovPrices()]; if (!o?.priceRange || !p.length) return o; return { ...o, priceRange: { minValue: Math.min(o.priceRange.minValue, ...p), maxValue: Math.max(o.priceRange.maxValue, ...p) } }; } });
     vs.current = c.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "vol", lastValueVisible: false, priceLineVisible: false });
     c.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    es.current = [["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([color]) => c.addSeries(LineSeries, { color: color as string, lineWidth: 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }));
+    es.current = EMAS.map(([color, n]) => c.addSeries(LineSeries, { color, lineWidth: n >= 50 ? 2 : 1, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }));
     c.subscribeCrosshairMove((p) => { const d = p.time ? data.current.find((x) => sec(x.t) === p.time) : null; setOhlc(d ?? data.current.at(-1) ?? null); });
     c.subscribeClick((p) => { if (p.point && cs.current) { const price = cs.current.coordinateToPrice(p.point.y); if (price === null) return; if (cb.current.drawMode) cb.current.onDraw?.(price); else cb.current.onPickPrice?.(price); } });
     chart.current = c;
@@ -96,7 +98,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     cs.current.setData(d.map((x) => ({ time: sec(x.t), open: x.o, high: x.h, low: x.l, close: x.c })));
     vs.current.setData(showVol ? d.map((x) => ({ time: sec(x.t), value: x.v, color: x.c >= x.o ? "rgba(32,201,151,.35)" : "rgba(255,100,116,.35)" })) : []);
     const closes = d.map((x) => x.c);
-    [7, 14, 28].forEach((len, i) => { const e = ema(closes, len); es.current[i]?.setData(showEma ? d.flatMap((x, j) => (e[j] === null ? [] : [{ time: sec(x.t), value: e[j] as number }])) : []); });
+    EMAS.forEach(([, len], i) => { const e = ema(closes, len); es.current[i]?.setData(emaOn(i) ? d.flatMap((x, j) => (e[j] === null ? [] : [{ time: sec(x.t), value: e[j] as number }])) : []); });
   };
 
   // carrega histórico ao trocar de contrato/tempo
@@ -120,7 +122,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbol, interval, tick]);
 
-  useEffect(() => { paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [showEma, showVol]);
+  useEffect(() => { paint(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [showEma, showLong, showVol]);
 
   // vela ao vivo
   useEffect(() => {
@@ -128,8 +130,9 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     if (last.t < tail.t) return; if (last.t === tail.t) d[d.length - 1] = last; else d.push(last);
     cs.current.update({ time: sec(last.t), open: last.o, high: last.h, low: last.l, close: last.c });
     if (showVol) vs.current?.update({ time: sec(last.t), value: last.v, color: last.c >= last.o ? "rgba(32,201,151,.35)" : "rgba(255,100,116,.35)" });
-    if (showEma) { const closes = d.map((x) => x.c); [7, 14, 28].forEach((len, i) => { const v = ema(closes, len).at(-1); if (v != null) es.current[i]?.update({ time: sec(last.t), value: v }); }); }
-  }, [last, showEma, showVol]);
+    if (showEma || showLong) { const closes = d.map((x) => x.c); EMAS.forEach(([, len], i) => { if (!emaOn(i)) return; const v = ema(closes, len).at(-1); if (v != null) es.current[i]?.update({ time: sec(last.t), value: v }); }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last, showEma, showLong, showVol]);
 
   // linhas de nível
   useEffect(() => {
@@ -144,15 +147,15 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
         <div className="seg" role="group" aria-label="Tempo gráfico">{INTERVALS.map((i) => <button key={i.key} type="button" aria-pressed={interval === i.key} onClick={() => onInterval(i.key)}>{i.label}</button>)}</div>
         <div className="tt-ctools">
           <button type="button" className="chip" aria-pressed={showEma} onClick={() => setShowEma((v) => !v)}>EMA 7/14/28</button>
+          <button type="button" className="chip" aria-pressed={showLong} onClick={() => setShowLong((v) => !v)} title="Médias de tendência do Método TRADEON">EMA 50/200</button>
           <button type="button" className="chip" aria-pressed={showVol} onClick={() => setShowVol((v) => !v)}>Volume</button>
           {onDraw && <button type="button" className="chip" aria-pressed={drawMode} onClick={() => cb.current.onDraw?.(NaN)} title="Clique no gráfico para marcar uma linha horizontal">Linha</button>}
         </div>
       </div>
       {ohlc && <div className="tt-ohlc mono" aria-live="off">A <b>{f(ohlc.o)}</b> M <b>{f(ohlc.h)}</b> m <b>{f(ohlc.l)}</b> F <b className={ohlc.c >= ohlc.o ? "up" : "dn"}>{f(ohlc.c)}</b>
 </div>}
-      {showEma && ohlc && (() => { const d = data.current; const j = d.findIndex((x) => x.t === ohlc.t); const cl = d.slice(0, j + 1).map((x) => x.c);
-        const v = [7, 14, 28].map((n) => (cl.length >= n ? ema(cl, n).at(-1) ?? null : null));
-        return <div className="tt-ema mono" aria-label="Médias móveis exponenciais">{[["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([col, n], k) => <span key={n} style={{ color: col as string }}>EMA{n}: {v[k] == null ? "—" : f(v[k] as number)}</span>)}</div>; })()}
+      {(showEma || showLong) && ohlc && (() => { const d = data.current; const j = d.findIndex((x) => x.t === ohlc.t); const cl = d.slice(0, j + 1).map((x) => x.c);
+        return <div className="tt-ema mono" aria-label="Médias móveis exponenciais">{EMAS.map(([col, n], k) => { if (!emaOn(k)) return null; const v = cl.length >= n ? ema(cl, n).at(-1) ?? null : null; return <span key={n} style={{ color: n === 200 ? "var(--tx)" : col }}>EMA{n}: {v === null ? "—" : f(v)}</span>; })}</div>; })()}
       <div className="tt-cvw"><div ref={box} className="tt-cv" data-state={state} />
         {overlay && <canvas ref={cvs} className="aic-ov" data-testid="ai-draw" data-tag={overlay.tag} data-on={hasOv} data-done={hasOv && drawn} aria-hidden="true" />}
         {hasOv && !drawn && <button type="button" className="aic-ovx" onClick={() => { ov.current!.clock.t = 1e9; }} data-testid="ai-skip">Pular animação</button>}

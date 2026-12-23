@@ -1,5 +1,6 @@
-import { history, replay, type History } from "@/lib/trading/chartHistory";
-import { MIN_CANDLES, MIN_RR_CONFIRMED, readChart, type ChartRead, type Setup, type Side } from "@/lib/trading/chartRead";
+import { history, replay } from "@/lib/trading/chartHistory";
+import { MIN_CANDLES, readChart, type ChartRead, type Setup, type Side } from "@/lib/trading/chartRead";
+import { prep, trailStop } from "@/lib/trading/rule";
 import type { Candle, IntervalKey, Ticker } from "@/lib/futures/market";
 
 /** IA 24h — motor puro (sem rede nem banco). A sequência de etapas segue a ideia do projeto MIT "day-trader-skill" (Jake Schincariol):
@@ -8,15 +9,15 @@ import type { Candle, IntervalKey, Ticker } from "@/lib/futures/market";
 export const TFS = ["60", "240"] as const;                      // 15m ficou de fora: foi o pior no teste em velas reais
 export type Tf = (typeof TFS)[number];
 export const TF_MS: Record<Tf, number> = { "60": 3600e3, "240": 14400e3 };
-export const UNIVERSE = 40, MIN_TURNOVER = 20e6, MAX_BARS = 72;
+export const UNIVERSE = 40, MIN_TURNOVER = 20e6, MAX_BARS = 300, SIM_BARS = 72;
 /** Só abre com a vela de confirmação recém-fechada: entrada atrasada é outro trade. */
 export const FRESH_MS = 20 * 60e3;
 /** Taxa taker + slippage por lado (iguais aos do teste no histórico). */
 export const COST_SIDE = 0.00055 + 0.0003;
 /** Limites do gerente de risco, fixados antes de começar a medir. R = o valor arriscado em um trade. */
-/** Tempos que podem ser aprovados. 1h é registrado só para observação: perdeu no teste em velas reais (docs/IA_24H.md). */
+/** Tempos que podem ser aprovados. 1h é registrado só para observação: ficou perto do zero no teste (docs/METODO_PESQUISA.md). */
 export const APPROVABLE: readonly Tf[] = ["240"];
-export const LIMITS = { maxOpen: 5, maxSameSide: 3, dailyLossR: 3, minHistory: 8, badHistoryR: -0.2, leanStop: -0.05 };
+export const LIMITS = { maxOpen: 5, maxSameSide: 3, dailyLossR: 3 };
 
 /** Conta da IA (demo), tratada como dinheiro de verdade: mesmo risco por trade, margem limitada e freio por perda. */
 export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 1, reducedPct: 0.5, leverage: 5, maxMarginPct: 10, slowAt: -5, stopAt: -10 };
@@ -38,7 +39,7 @@ export const universe = (t: Ticker[], n = UNIVERSE) => t.filter((x) => /^[A-Z0-9
 
 export interface Odds { replays: number; target: number; stop: number; neither: number; avgR: number; edge: number; verdict: string }
 /** Máquina do tempo: reconstrói o futuro 10.000 vezes sorteando velas recentes do próprio ativo. Stop conta antes do alvo. Semente fixa: mesmo dado, mesmo resultado. */
-export function simulate(c: Candle[], o: { side: Side; entry: number; stop: number; target: number }, bars = MAX_BARS, replays = 10_000, seed = 19): Odds {
+export function simulate(c: Candle[], o: { side: Side; entry: number; stop: number; target: number }, bars = SIM_BARS, replays = 10_000, seed = 19): Odds {
   const P: number[] = []; for (let i = 1; i < c.length; i++) { const p = c[i - 1].c; if (p > 0) P.push(c[i].h / p, c[i].l / p, c[i].c / p); }
   const n = P.length / 3, L = o.side === "long", risk = Math.abs(o.entry - o.stop), rr = Math.abs(o.target - o.entry) / risk; let x = seed >>> 0, tg = 0, st = 0, sum = 0;
   for (let k = 0; k < replays; k++) {
@@ -56,13 +57,10 @@ export function simulate(c: Candle[], o: { side: Side; entry: number; stop: numb
 }
 
 export interface OpenLite { symbol: string; side: Side; approved: boolean }
-/** Gerente de risco: aprova ou bloqueia, sempre com o motivo. O trade bloqueado também é registrado e acompanhado, para medir se o filtro ajuda. */
-export function riskCheck(r: ChartRead, odds: Odds, hist: History | null, ctx: { open: OpenLite[]; todayR: number; plan?: Plan }): string[] {
+/** Gerente de risco: aprova ou bloqueia, sempre com o motivo. A simulação e o histórico da moeda ficam só como informação: no teste, bloquear por eles não separou trade bom de ruim. O trade bloqueado também é registrado e acompanhado, para medir se o filtro ajuda. */
+export function riskCheck(r: ChartRead, ctx: { open: OpenLite[]; todayR: number; plan?: Plan }): string[] {
   const i = r.idea!, no: string[] = [], ap = ctx.open.filter((x) => x.approved);
-  if (!APPROVABLE.includes(r.interval as Tf)) no.push("1h está só em observação: perdeu no teste com velas reais");
-  if (r.confidence === "baixa") no.push(i.counter ? "contra a tendência do tempo maior" : "muitos sinais contra");
-  if (odds.edge < LIMITS.leanStop) no.push(`a simulação ${odds.verdict}`);
-  if (hist && hist.all.n >= LIMITS.minHistory && hist.all.avgR < LIMITS.badHistoryR) no.push(`a regra perdeu neste ativo (${hist.all.avgR.toFixed(2).replace(".", ",").replace("-", "−")}R por trade em ${hist.all.n})`);
+  if (!APPROVABLE.includes(r.interval as Tf)) no.push("1h está só em observação: ficou perto do zero no teste com velas reais");
   if (ap.length >= LIMITS.maxOpen) no.push(`já há ${LIMITS.maxOpen} operações aprovadas abertas`);
   if (ap.filter((x) => x.side === i.side).length >= LIMITS.maxSameSide) no.push(`já há ${LIMITS.maxSameSide} operações aprovadas para o mesmo lado`);
   if (ctx.plan?.mode === "pausada") no.push(`conta pausada: perda de ${Math.abs(ACCOUNT.stopAt)}% no mês`);
@@ -73,28 +71,34 @@ export function riskCheck(r: ChartRead, odds: Odds, hist: History | null, ctx: {
 /** Entrada confirmada na última vela fechada? Usa o preço de agora; recusa se ele já andou demais. `c`: última vela é a em formação. */
 export function confirmedEntry(o: { symbol: string; tf: Tf; tick: number; c: Candle[]; htf: Candle[]; btc?: Candle[]; now: number }): { read: ChartRead; entry: number; barT: number } | { read: ChartRead | null; why: "sem dados" | "sem setup" | "esperando" | "atrasado" | "preço fugiu" } {
   if (o.c.length < MIN_CANDLES + 1) return { read: null, why: "sem dados" };
-  const read = readChart({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c.slice(-300), htf: o.htf.slice(-300), btc: o.btc?.slice(-300), now: o.now }); if (!read) return { read: null, why: "sem dados" };
+  const read = readChart({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c.slice(-600), htf: o.htf.slice(-600), btc: o.btc?.slice(-600), now: o.now }); if (!read) return { read: null, why: "sem dados" };
   const i = read.idea; if (!i) return { read, why: "sem setup" }; if (!i.confirmed) return { read, why: "esperando" };
-  const barT = o.c[o.c.length - 2].t; if (o.now - (barT + TF_MS[o.tf]) > FRESH_MS) return { read, why: "atrasado" };
-  const d = i.side === "long" ? 1 : -1, entry = read.price; if (d * (entry - i.stop) <= 0 || (d * (i.target - entry)) / Math.abs(entry - i.stop) < MIN_RR_CONFIRMED) return { read, why: "preço fugiu" };
+  const barT = o.c[o.c.length - 2].t; if (i.age > 0 || o.now - (barT + TF_MS[o.tf]) > FRESH_MS) return { read, why: "atrasado" };
+  const d = i.side === "long" ? 1 : -1, entry = read.price; if (d * (entry - i.stop) <= 0) return { read, why: "preço fugiu" };
   return { read, entry, barT };
 }
 
-export interface Track { side: Side; entry: number; stop: number; target: number; openedAt: number; lastCheck: number; maxUntil: number }
+/** `target` null = sem teto: sai pelo stop móvel (regra atual). Registros antigos têm alvo fixo. */
+export interface Track { side: Side; entry: number; stop: number; target: number | null; risk?: number; openedAt: number; lastCheck: number; maxUntil: number }
 export interface TrackResult { status: "open" | "target" | "stop" | "expired"; exit: number | null; r: number | null; at: number | null; best: number; worst: number }
 /** Resultado em R já com taxas e slippage dos dois lados. */
-export const netR = (t: Pick<Track, "side" | "entry" | "stop">, exit: number) => { const risk = Math.abs(t.entry - t.stop), d = t.side === "long" ? 1 : -1; return (d * (exit - t.entry) - COST_SIDE * (t.entry + exit)) / risk; };
+export const netR = (t: Pick<Track, "side" | "entry" | "stop" | "risk">, exit: number) => { const risk = t.risk ?? Math.abs(t.entry - t.stop), d = t.side === "long" ? 1 : -1; return (d * (exit - t.entry) - COST_SIDE * (t.entry + exit)) / risk; };
 /** Acompanha com velas de 5m desde a última checagem. Stop antes do alvo na mesma vela; a vela que já estava aberta na entrada só conta pelo fechamento. */
 export function track(t: Track, m5: Candle[], now: number): TrackResult {
-  const L = t.side === "long", risk = Math.abs(t.entry - t.stop); let best = 0, worst = 0; const R = (p: number) => ((p - t.entry) * (L ? 1 : -1)) / risk;
+  const L = t.side === "long", risk = t.risk ?? Math.abs(t.entry - t.stop); let best = 0, worst = 0; const R = (p: number) => ((p - t.entry) * (L ? 1 : -1)) / risk;
   for (const x of m5) {
     if (x.t + 300e3 <= t.lastCheck || x.t < t.openedAt - 300e3) continue; const mid = x.t < t.openedAt, h = mid ? Math.max(t.entry, x.c) : x.h, l = mid ? Math.min(t.entry, x.c) : x.l; const at = Math.min(now, x.t + 300e3);
     best = Math.max(best, R(L ? h : l)); worst = Math.min(worst, R(L ? l : h));
-    if (L ? l <= t.stop : h >= t.stop) { const px = mid ? t.stop : L ? Math.min(t.stop, x.o) : Math.max(t.stop, x.o); return { status: "stop", exit: px, r: netR(t, px), at, best, worst: Math.min(worst, -1) }; }
-    if (L ? h >= t.target : l <= t.target) return { status: "target", exit: t.target, r: netR(t, t.target), at, best, worst };
+    if (L ? l <= t.stop : h >= t.stop) { const px = mid ? t.stop : L ? Math.min(t.stop, x.o) : Math.max(t.stop, x.o); return { status: "stop", exit: px, r: netR(t, px), at, best, worst: Math.min(worst, R(px)) }; }
+    if (t.target !== null && (L ? h >= t.target : l <= t.target)) return { status: "target", exit: t.target, r: netR(t, t.target), at, best, worst };
   }
   if (now >= t.maxUntil) { const px = m5.length ? m5[m5.length - 1].c : t.entry; return { status: "expired", exit: px, r: netR(t, px), at: now, best, worst }; }
   return { status: "open", exit: null, r: null, at: null, best, worst };
+}
+
+/** Stop móvel de uma operação aberta, recalculado das velas do próprio tempo gráfico (fechadas depois da entrada). `barT` = vela que confirmou. */
+export function movingStop(o: { side: Side; stop: number; barT: number; c: Candle[] }): number {
+  const c = o.c.slice(0, -1), i = c.findIndex((x) => x.t >= o.barT); if (i < 0 || c[i].t !== o.barT || c.length < 20) return o.stop; return trailStop(prep(c), i, o.side === "long" ? 1 : -1, o.stop);
 }
 
 export interface Overview { up: number; down: number; total: number; btc: string | null; btc24: number | null; eth24: number | null; funding: number | null; mood: "alta" | "baixa" | "misto"; hot: string[]; cold: string[] }
@@ -105,4 +109,4 @@ export function overview(list: Ticker[], btcTrend: "up" | "down" | "range" | nul
   return { up, down, total: ch.length, btc: btcTrend && { up: "alta", down: "baixa", range: "lateral" }[btcTrend], btc24: g("BTCUSDT"), eth24: g("ETHUSDT"), funding: f.length ? f.reduce((s, t) => s + t.fundingRate!, 0) / f.length : null,
     mood: sh >= 0.65 ? "alta" : sh <= 0.35 ? "baixa" : "misto", hot: srt.slice(0, 3).map((t) => t.symbol), cold: srt.slice(-3).reverse().map((t) => t.symbol) };
 }
-export const pastTest = (o: { symbol: string; tf: Tf; tick: number; c: Candle[]; htf: Candle[]; setup: Setup; side: Side; budgetMs?: number }) => history(replay({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c, htf: o.htf, budgetMs: o.budgetMs }), o.setup, o.side);
+export const pastTest = (o: { symbol: string; tf: Tf; tick: number; c: Candle[]; htf: Candle[]; setup: Setup; side: Side }) => history(replay({ symbol: o.symbol, interval: o.tf as IntervalKey, tick: o.tick, candles: o.c, htf: o.htf }), o.setup, o.side);
