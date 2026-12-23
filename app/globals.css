@@ -1893,7 +1893,8 @@ details.card>:is(form,div):not([class*=ac-]){padding:0 20px 18px}
 
 /* ---------- IA que analisa e desenha no gráfico ---------- */
 .aic-ov{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
-.aic-ovx{position:absolute;left:8px;bottom:34px;z-index:4;border:1px solid var(--bd2);background:color-mix(in srgb,var(--sf) 88%,transparent);color:var(--tx);border-radius:99px;font:600 12px/1 inherit;font-family:inherit;padding:0 12px;min-height:32px;cursor:pointer}
+.aic-ovx{position:absolute;left:4px;bottom:0;z-index:4;border:1px solid var(--bd2);background:color-mix(in srgb,var(--sf) 88%,transparent);color:var(--tx);border-radius:99px;font:600 12px/1 inherit;font-family:inherit;padding:0 11px;min-height:27px;cursor:pointer}
+.aic-read .bd.dn{background:var(--rd-bg);color:var(--rd);border-color:transparent}
 .aic-chart{position:relative}.aic-live{position:absolute;left:10px;top:94px;z-index:5;display:inline-flex;align-items:center;gap:7px;margin:0;padding:6px 11px;border-radius:99px;font-size:12px;background:color-mix(in srgb,var(--sf) 90%,transparent);border:1px solid color-mix(in srgb,var(--g) 40%,var(--bd));color:var(--tx);pointer-events:none}.aic-live i{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 9px var(--g)}
 .aic-read .ai-score{white-space:nowrap}
 .aic{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.aic>*{min-width:0}

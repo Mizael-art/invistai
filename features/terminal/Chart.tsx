@@ -7,8 +7,8 @@ import { decimals, ema, INTERVALS, type Candle, type IntervalKey } from "@/lib/f
 
 export interface Level { price: number; kind: "entry" | "sl" | "tp" | "liq" | "draft-sl" | "draft-tp" | "draft-entry" | "draw"; label: string }
 const COL: Record<Level["kind"], string> = { entry: "#60A5FA", sl: "#FF6474", tp: "#20C997", liq: "#FFC266", "draft-sl": "#FF6474", "draft-tp": "#20C997", "draft-entry": "#F5A623", draw: "#A6A098" };
-/** Leitura da IA desenhada sobre as velas; `start` é o relógio da animação (performance.now), 0 = já pronta. */
-export interface Overlay { read: ChartRead; start: number }
+/** Leitura da IA desenhada sobre as velas; `clock.t` (ms) só anda enquanto o gráfico está desenhando na tela, então nada é pulado em aparelho lento ou aba fechada. */
+export interface Overlay { read: ChartRead; clock: { t: number } }
 const css = (v: string, f: string) => (typeof window === "undefined" ? f : getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f);
 const sec = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 
@@ -49,9 +49,9 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     const at = (t: number) => { let a = 0, b = d.length - 1; const arr = data.current; b = arr.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (arr[m].t <= t) a = m; else b = m - 1; } return a; };
     // enquadra as marcações e deixa espaço à direita para o caminho projetado
     const L = at(o.read.asOf), W = box.current?.clientWidth ?? 400, bars = Math.max(40, Math.min(110, Math.round(W / 7) - AHEAD)); cs.current?.applyOptions({}); c.timeScale().setVisibleLogicalRange({ from: L - bars, to: L + AHEAD });
-    let id = 0, sig = "", over = false; const ctx = cv.getContext("2d")!;
-    const loop = () => {
-      id = requestAnimationFrame(loop); const s = cs.current, ts = c.timeScale(); if (!s) return; const t = performance.now() - o.start, end = t > LIVE.over; const w = (box.current?.clientWidth ?? 0) - c.priceScale("right").width(), h = (box.current?.clientHeight ?? 0) - ts.height(); if (w <= 0 || h <= 0) return;
+    let id = 0, sig = "", over = false, prev = 0; const ctx = cv.getContext("2d")!;
+    const loop = (now: number) => {
+      id = requestAnimationFrame(loop); const s = cs.current, ts = c.timeScale(); if (!s) return; if (prev && !document.hidden) o.clock.t += Math.min(100, now - prev); prev = now; const t = o.clock.t, end = t > LIVE.over; const w = (box.current?.clientWidth ?? 0) - c.priceScale("right").width(), h = (box.current?.clientHeight ?? 0) - ts.height(); if (w <= 0 || h <= 0) return;
       const k = [w, h, ts.logicalToCoordinate(0 as never), ts.logicalToCoordinate(100 as never), s.priceToCoordinate(o.read.price), s.priceToCoordinate(o.read.range.high * 1.01), data.current.length, end ? "end" : t].join(); if (k === sig) return; sig = k;
       const dpr = Math.min(3, window.devicePixelRatio || 1); if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = `${w}px`; cv.style.height = `${h}px`; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -149,6 +149,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
         return <div className="tt-ema mono" aria-label="Médias móveis exponenciais">{[["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([col, n], k) => <span key={n} style={{ color: col as string }}>EMA{n}: {v[k] == null ? "—" : f(v[k] as number)}</span>)}</div>; })()}
       <div className="tt-cvw"><div ref={box} className="tt-cv" data-state={state} />
         {overlay && <canvas ref={cvs} className="aic-ov" data-testid="ai-draw" data-on={hasOv} data-done={hasOv && drawn} aria-hidden="true" />}
+        {hasOv && !drawn && <button type="button" className="aic-ovx" onClick={() => { ov.current!.clock.t = 1e9; }} data-testid="ai-skip">Pular animação</button>}
         {hasOv && drawn && onClearOverlay && <button type="button" className="aic-ovx" onClick={onClearOverlay} data-testid="ai-clear">Limpar desenhos da IA <span aria-hidden>✕</span></button>}
         {handles?.map((h) => <span key={h.id} ref={(el) => { if (el) els.current.set(h.id, el); else els.current.delete(h.id); }} className={`tt-hd ${h.tone}`} data-testid={`hd-${h.id}`} aria-hidden="true"
           onPointerDown={(e) => { e.preventDefault(); frozen.current = hs.current.map((x) => x.price); drag.current = h.id; e.currentTarget.setPointerCapture(e.pointerId); }}
