@@ -14,7 +14,7 @@ describe("cadeia de modelos da IA", () => {
   });
   it("chaves grátis extras entram no fim; sem chave não aparecem; nada secreto no seletor", () => {
     const c = llmChain({ ...E, OPENROUTER_API_KEY: "k3", CEREBRAS_API_KEY: "k4" } as never); expect(c.at(-1)).toMatchObject({ model: "openrouter/free", apiKey: "k3", baseUrl: "https://openrouter.ai/api/v1" }); expect(c).toHaveLength(5);
-    const pub = JSON.stringify(publicModels(c)); expect(pub).not.toMatch(/k1|k2|k3|https/); expect(pub).toContain("GPT-OSS 120B"); expect(modelLabel("gemini-flash-lite-latest")).toBe("Gemini Flash Lite");
+    const pub = JSON.stringify(publicModels(c)); expect(pub).not.toMatch(/k1|k2|k3|https/); expect(pub).toContain("GPT-OSS 120B"); expect(pub).toContain("OpenAI · modelo aberto"); expect(modelLabel("gemini-flash-lite-latest")).toBe("Gemini Flash Lite");
   });
   it("troca sozinha quando acaba o limite, lembra disso e respeita a escolha", async () => {
     resetCooldown(); const chain = llmChain(E), seen: string[] = [], run = (bad: string[], code: string) => async (e: { model: string }) => { seen.push(e.model); if (bad.includes(e.model)) throw new LlmError(code); return e.model; }; const go = (r: never, pick?: string) => withChain({ chain, pick, deadline: Date.now() + 60_000, run: r });

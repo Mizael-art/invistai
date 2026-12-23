@@ -20,21 +20,21 @@ describe("leitura do gráfico", () => {
     const b = mk([...base, [5, 12, 5, 11]]), sb = swings(b as never, 3, 3); expect(findLiquidity(b, sb, 0.01)).toEqual([]); expect(findBreaks(b, sb).breaks).toMatchObject([{ kind: "BOS", dir: "bull", price: 10, t0: b[3].t, t1: b[7].t }]);
   });
   it("em 400 mercados: ideia sempre coerente, no tick, e todo desenho existe nas velas", () => {
-    const by: Record<string, number> = {}; let ideas = 0, waits = 0, shorts = 0;
+    const by: Record<string, number> = {}; let confirmed = 0, ideas = 0, waits = 0, shorts = 0;
     for (let s = 1; s <= 400; s++) {
       const c = walk(s), r = readChart({ symbol: "XUSDT", interval: "15", tick: 0.01, candles: c, htf: walk(s + 1000) })!; const hs = new Set(c.slice(0, -1).flatMap((x) => [x.h, x.l])), ts = new Set(c.map((x) => x.t));
       for (const b of r.breaks) { expect(hs.has(b.price)).toBe(true); expect(ts.has(b.t0) && ts.has(b.t1) && b.t1 > b.t0).toBe(true); }
       for (const l of r.liquidity) { if (l.side === "buy" ? l.price <= r.range.high : l.price >= r.range.low) expect(hs.has(l.price)).toBe(true); if (!l.sweptAt) expect(l.side === "buy" ? l.price > r.price : l.price < r.price).toBe(true); }
       for (const f of r.fvgs) { expect(hs.has(f.top) && hs.has(f.bottom) && f.top > f.bottom).toBe(true); }
       const i = r.idea, lb = r.breaks.at(-1); if (!i) { waits++; expect(r.wait).toBeTruthy(); continue; } ideas++; const d = i.side === "long" ? 1 : -1; if (d < 0) shorts++;
-      expect(d * (i.target - i.entry)).toBeGreaterThan(0); expect(d * (i.entry - i.stop)).toBeGreaterThan(0); expect(i.rr).toBeGreaterThanOrEqual(1.95); by[i.setup] = (by[i.setup] ?? 0) + 1;
+      expect(d * (i.target - i.entry)).toBeGreaterThan(0); expect(d * (i.entry - i.stop)).toBeGreaterThan(0); expect(i.rr).toBeGreaterThanOrEqual(i.confirmed ? 1.45 : 1.95); expect(i.type).toBe(i.confirmed ? "market" : "limit"); by[i.setup] = (by[i.setup] ?? 0) + 1;
       // Método TRADEON: continuação só com BOS e tempo maior a favor; CHOCH isolado não vira trade; direção é a da estrutura
       expect(lb!.dir).toBe(d > 0 ? "bull" : "bear"); if (i.setup === "continuacao") { expect(lb!.kind).toBe("BOS"); expect(r.htfTrend).toBe(d > 0 ? "up" : "down"); expect(i.counter).toBe(false); } if (lb!.kind === "CHOCH" && i.setup !== "lateral") expect(r.liquidity.some((l) => l.sweptAt) && i.setup === "reversao").toBe(true); if (i.counter) expect(r.confidence).toBe("baixa");
       expect(i.targetPct).toBeGreaterThan(0); expect(i.stopPct).toBeLessThan(0);
-      expect(d * (r.price - i.stop)).toBeGreaterThan(0); expect(i.leverage).toBeGreaterThanOrEqual(1); expect(i.leverage).toBeLessThanOrEqual(10); if (i.type === "limit") expect(d * (r.price - i.entry)).toBeGreaterThanOrEqual(0);
+      expect(d * (r.price - i.stop)).toBeGreaterThan(0); expect(i.leverage).toBeGreaterThanOrEqual(1); expect(i.leverage).toBeLessThanOrEqual(10); expect(i.entry >= i.zone.bottom || d < 0 || i.confirmed).toBe(true); if (i.confirmed) confirmed++;
       expect(Math.abs(i.entry * 100 - Math.round(i.entry * 100))).toBeLessThan(1e-6); expect(r.sections.map((x) => x.text).join(" ")).not.toMatch(/NaN|undefined|null/);
     }
-    expect(ideas).toBeGreaterThan(20); expect(waits).toBeGreaterThan(20); expect(shorts).toBeGreaterThan(5); console.log(JSON.stringify({ ideas, waits, shorts, by }));
+    expect(ideas).toBeGreaterThan(20); expect(waits).toBeGreaterThan(20); expect(confirmed).toBeGreaterThan(3); expect(shorts).toBeGreaterThan(5); console.log(JSON.stringify({ ideas, waits, shorts, by }));
   });
   it("a vela em formação não cria estrutura, só o preço", () => { const c = walk(3), a = readChart({ symbol: "XUSDT", interval: "15", tick: 0.01, candles: c })!, m = c.map((x) => ({ ...x })); m[300].h *= 1.2; const b = readChart({ symbol: "XUSDT", interval: "15", tick: 0.01, candles: m })!; expect(b.breaks).toEqual(a.breaks); expect(b.fvgs).toEqual(a.fvgs); });
   it("poucas velas → sem leitura; preço muito pequeno funciona", () => { expect(readChart({ symbol: "XUSDT", interval: "15", tick: 0.01, candles: walk(1, 40) })).toBeNull(); expect(readChart({ symbol: "PEPEUSDT", interval: "15", tick: 1e-7, candles: walk(5, 301, 1.23e-2) })!.price).toBeGreaterThan(0); });

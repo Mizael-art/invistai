@@ -10,6 +10,8 @@ export type Setup = "continuacao" | "reversao" | "lateral";
 export const SETUP_LABEL: Record<Setup, string> = { continuacao: "Continuação após BOS", reversao: "Reversão por varrida + CHOCH", lateral: "Rompimento de lateral com reteste" };
 /** Risco x retorno mínimo do método. */
 export const MIN_RR = 2;
+/** Depois da vela de confirmação a entrada fica um pouco mais longe do stop: aceita-se até este mínimo. */
+export const MIN_RR_CONFIRMED = 1.5;
 export type Regime = "alta" | "baixa" | "lateral" | "transição";
 export interface Brk { kind: "BOS" | "CHOCH"; dir: "bull" | "bear"; price: number; t0: number; t1: number }
 export interface Liq { side: "buy" | "sell"; price: number; t0: number; touches: number; sweptAt: number | null }
@@ -17,6 +19,8 @@ export interface Fvg { dir: "bull" | "bear"; top: number; bottom: number; t0: nu
 export interface Idea {
   side: Side; type: "limit" | "market"; entry: number; stop: number; target: number; rr: number; targetPct: number; stopPct: number;
   zone: { top: number; bottom: number; from: "fvg" | "level" }; partial: number | null; leverage: number; setup: Setup; counter: boolean;
+  /** A última vela fechada já reagiu na zona? Sem isso o plano é esperar: entrar antes da confirmação perdeu bem mais no teste com velas reais. */
+  confirmed: boolean;
 }
 export interface Section { title: string; text: string }
 export interface ChartRead {
@@ -93,7 +97,7 @@ export function readChart(o: { symbol: string; interval: IntervalKey; tick: numb
   const e20 = lastFinite(ema(cl, 20)), e50 = lastFinite(ema(cl, 50)), rs = lastFinite(rsi(cl)), vr = volumeRatio(all.map((x) => x.v));
   const trend = state === "up" && e20 > e50 ? "up" : state === "down" && e20 < e50 ? "down" : "range";
   const htf = HTF[o.interval], hasHtf = htf !== o.interval && !!o.htf && o.htf.length > MIN_CANDLES, htfTrend = hasHtf ? trendOf(o.htf!.slice(0, -1)) : null;
-  const win = c.slice(-80), rh = Math.max(...win.map((x) => x.h)), rl = Math.min(...win.map((x) => x.l)), rp = rh > rl ? ((price - rl) / (rh - rl)) * 100 : 50;
+  const win = c.slice(-80), rh = Math.max(...win.map((x) => x.h)), rl = Math.min(...win.map((x) => x.l)), rp = rh > rl ? Math.min(100, Math.max(0, ((price - rl) / (rh - rl)) * 100)) : 50;
   const zone = rp > 60 ? "premium" : rp < 40 ? "desconto" : "equilíbrio";
 
   const tol = Math.max(0.15 * A, price * 0.0003), liqAll = findLiquidity(c, sw, tol);
@@ -136,20 +140,23 @@ export function readChart(o: { symbol: string; interval: IntervalKey; tick: numb
     const hc = hasHtf ? o.htf!.slice(0, -1) : [], far = hasHtf ? findLiquidity(hc, swings(hc as never, 3, R), tol).filter((l) => !l.sweptAt && (l.side === "buy" ? l.price > Math.max(price, rh) : l.price < Math.min(price, rl))) : [];
     const tgt = [...(side === "long" ? above : below), ...far.filter((l) => l.side === (side === "long" ? "buy" : "sell"))].sort((x, y) => d * (x.price - y.price)); let bestRR = 0; const found: { i: Idea; goal: Liq }[] = [];
     for (const z of zones) {
-      const mid = (z.top + z.bottom) / 2, inside = side === "long" ? price <= mid : price >= mid;
+      const mid = (z.top + z.bottom) / 2;
       if (side === "long" ? price < z.bottom : price > z.top) continue;
-      const entry = roundTick(inside ? price : mid, tick); if (Math.abs(price - entry) > 3.5 * A) continue;
+      if (Math.abs(price - mid) > 3.5 * A) continue;
+      // confirmação: o preço tocou a zona nas últimas velas e a última fechada saiu dela a favor
+      const lc = c[n - 1], out = side === "long" ? lc.c > z.top && lc.c > lc.o : lc.c < z.bottom && lc.c < lc.o, touched = c.slice(-4).some((x) => x.t > lastBrk!.t1 && (side === "long" ? x.l <= z.top : x.h >= z.bottom)), confirmed = out && touched && (side === "long" ? price > z.top : price < z.bottom);
+      const entry = roundTick(confirmed ? price : side === "long" ? z.top : z.bottom, tick), min = confirmed ? MIN_RR_CONFIRMED : MIN_RR;
       // stop estrutural: além da zona e do último topo/fundo que sustenta a tese
       let edge = side === "long" ? z.bottom : z.top;
       const guard = sw.filter((s) => s.kind === (side === "long" ? "low" : "high") && (side === "long" ? s.price < edge && s.price > edge - 3 * A : s.price > edge && s.price < edge + 3 * A)).pop();
       if (guard) edge = guard.price;
-      let stop = edge - d * 0.2 * A; if (Math.abs(entry - stop) < 0.6 * A) stop = entry - d * 0.6 * A; stop = roundTick(stop, tick);
+      let stop = edge - d * 0.5 * A; if (Math.abs(entry - stop) < 1.2 * A) stop = entry - d * 1.2 * A; stop = roundTick(stop, tick);
       const risk = Math.abs(entry - stop); if (!(risk > 0) || stop <= 0 || risk / entry > 0.25) continue;
       let goal: Liq | null = null, partial: number | null = null;
-      for (const l of tgt) { const r = (d * (l.price - entry)) / risk; if (r <= 0) continue; bestRR = Math.max(bestRR, r); if (r >= MIN_RR) { goal = l; break; } if (r >= 1 && partial === null) partial = l.price; }
+      for (const l of tgt) { const r = (d * (l.price - entry)) / risk; if (r <= 0) continue; bestRR = Math.max(bestRR, r); if (r >= min) { goal = l; break; } if (r >= 1 && partial === null) partial = l.price; }
       if (!goal) continue; const target = roundTick(goal.price, tick); if (target <= 0) continue;
       const stopPct = (d * (stop - entry) * 100) / entry;
-      found.push({ goal, i: { side, setup, counter, type: inside ? "market" : "limit", entry, stop, target, rr: Math.round((Math.abs(target - entry) / risk) * 100) / 100, targetPct: (d * (target - entry) * 100) / entry, stopPct, zone: z,
+      found.push({ goal, i: { side, setup, counter, confirmed, type: confirmed ? "market" : "limit", entry, stop, target, rr: Math.round((Math.abs(target - entry) / risk) * 100) / 100, targetPct: (d * (target - entry) * 100) / entry, stopPct, zone: z,
         partial: partial === null ? null : roundTick(partial, tick), leverage: Math.max(1, Math.min(10, Math.floor(15 / Math.max(1.2, Math.abs(stopPct))))) } });
     }
     const pick = found.sort((x, y) => Math.abs(x.i.entry - price) - Math.abs(y.i.entry - price))[0]; idea = pick?.i ?? null;
@@ -188,9 +195,10 @@ export function readChart(o: { symbol: string; interval: IntervalKey; tick: numb
   S.push({ title: "Confirmações", text: `${favor.length ? `Reforçam: ${favor.join("; ")}. ` : ""}Preço em ${rp.toFixed(0)}% da faixa recente (${fmt(rl)} a ${fmt(rh)}), região de **${zone}**.${Number.isFinite(rs) ? ` RSI em ${rs.toFixed(0)}.` : ""} Oscilação média por vela: ${fmt(A)}.` });
   if (u || w) S.push({ title: "Cenários", text: `${u ? `- **Alta:** fechamento de ${tf} acima de ${fmt(u.price)}${w ? `; perde a validade abaixo de ${fmt(w.price)}` : ""}.` : ""}\n${w ? `- **Baixa:** fechamento de ${tf} abaixo de ${fmt(w.price)}${u ? `; perde a validade acima de ${fmt(u.price)}` : ""}.` : ""}`.trim() });
   if (idea) {
-    S.push({ title: "Plano", text: `**${SETUP_LABEL[idea.setup]}.** ${idea.type === "limit" ? `Esperar o preço voltar à zona de ${fmt(idea.zone.bottom)} a ${fmt(idea.zone.top)} e entrar em ${fmt(idea.entry)}.` : `O preço já está na zona de ${fmt(idea.zone.bottom)} a ${fmt(idea.zone.top)}; a entrada é perto de ${fmt(idea.entry)}.`} Stop em ${fmt(idea.stop)} (${pct(idea.stopPct)}), alvo na liquidez de ${fmt(idea.target)} (${pct(idea.targetPct)}). Risco/retorno de ${idea.rr.toFixed(2).replace(".", ",")}. Risco sugerido: 0,5% a 1% do capital.` });
-    S.push({ title: "Contra a tese", text: `${against.length ? `${against.join("; ")}.` : "Nenhum sinal contrário relevante nesta leitura, o que não elimina o risco."} A ideia deixa de valer se uma vela de ${tf} fechar ${idea.side === "long" ? "abaixo" : "acima"} de ${fmt(idea.stop)}${idea.type === "limit" ? ` ou se o preço chegar a ${fmt(idea.target)} sem passar pela entrada` : ""}.` });
-    S.push({ title: "Decisão", text: `**${idea.side === "long" ? "Comprar" : "Vender"} na confirmação:** espere uma vela reagir ${idea.side === "long" ? "para cima" : "para baixo"} na zona antes de entrar.` });
+    const trig = idea.side === "long" ? idea.zone.top : idea.zone.bottom, dirw = idea.side === "long" ? "acima" : "abaixo";
+    S.push({ title: "Plano", text: `**${SETUP_LABEL[idea.setup]}.** ${idea.confirmed ? `A última vela de ${tf} tocou a zona de ${fmt(idea.zone.bottom)} a ${fmt(idea.zone.top)} e fechou ${dirw} dela: a entrada está confirmada, perto de ${fmt(idea.entry)}.` : `Esperar o preço tocar a zona de ${fmt(idea.zone.bottom)} a ${fmt(idea.zone.top)} e uma vela de ${tf} fechar ${dirw} de ${fmt(trig)}. Só então entrar.`} Stop em ${fmt(idea.stop)} (${pct(idea.stopPct)}), alvo na liquidez de ${fmt(idea.target)} (${pct(idea.targetPct)}). Risco/retorno de ${idea.rr.toFixed(2).replace(".", ",")}. Risco sugerido: 0,5% a 1% do capital.` });
+    S.push({ title: "Contra a tese", text: `${against.length ? `${against.join("; ")}.` : "Nenhum sinal contrário relevante nesta leitura, o que não elimina o risco."} A ideia deixa de valer se uma vela de ${tf} fechar ${idea.side === "long" ? "abaixo" : "acima"} de ${fmt(idea.stop)}${!idea.confirmed ? ` ou se o preço chegar a ${fmt(idea.target)} sem passar pela entrada` : ""}.` });
+    S.push({ title: "Decisão", text: idea.confirmed ? `**${idea.side === "long" ? "Comprar" : "Vender"}:** a confirmação já apareceu.` : `**${idea.side === "long" ? "Comprar" : "Vender"} na confirmação:** ainda não aconteceu. Por enquanto, esperar.` });
   } else S.push({ title: "Decisão", text: `**Aguardar.** ${wait}` });
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   return { symbol: o.symbol, interval: o.interval, htf, tick, asOf: all[all.length - 1].t, createdAt: o.now ?? Date.now(), candles: n, price, trend, htfTrend, atr: A, rsi: Number.isFinite(rs) ? rs : null, volRatio: Number.isFinite(vr) ? vr : null,
@@ -204,16 +212,18 @@ export function ideaState(i: Idea, price: number | null | undefined): "ok" | "st
 }
 
 /** Roteiro da animação: cada fase começa num instante (ms). A tela de passos e o desenho seguem o mesmo relógio. */
-export interface Phase { id: "read" | "structure" | "liquidity" | "fvg" | "idea" | "done"; at: number; label: string; done: string }
+export interface Phase { id: "read" | "structure" | "liquidity" | "fvg" | "idea" | "history" | "done"; at: number; label: string; done: string }
 /** Relógio do desenho ao vivo (ms). */
 export const LIVE = { read: 0, structure: 1500, liquidity: 3700, fvg: 5700, box: 7400, path: 8900, end: 10_900, over: 11_700 } as const;
-export function phases(r: ChartRead): Phase[] {
+export function phases(r: ChartRead, h?: { bars: number; all: { n: number } } | null): Phase[] {
   const p: Phase[] = [{ id: "read", at: 0, label: "Lendo as velas", done: `Leu ${r.candles} velas de ${TF_LABEL[r.interval]}${r.htfTrend ? ` e o ${TF_LABEL[r.htf]}` : ""}` }];
   p.push({ id: "structure", at: LIVE.structure, label: "Marcando a estrutura", done: r.breaks.length ? `Marcou ${r.breaks.length} ${r.breaks.length > 1 ? "rompimentos" : "rompimento"} de estrutura` : "Não encontrou rompimento recente" });
   p.push({ id: "liquidity", at: LIVE.liquidity, label: "Procurando liquidez", done: `Marcou ${r.liquidity.length} ${r.liquidity.length === 1 ? "nível" : "níveis"} de liquidez` });
   p.push({ id: "fvg", at: LIVE.fvg, label: "Procurando desequilíbrios", done: r.fvgs.length ? `Marcou ${r.fvgs.length} FVG` : "Nenhum FVG aberto perto do preço" });
   p.push({ id: "idea", at: LIVE.box, label: "Montando a ideia de trade", done: r.idea ? `Desenhou um ${r.idea.side.toUpperCase()} de ${r.idea.rr.toFixed(2).replace(".", ",")} para 1` : "Sem trade bom agora: aguardar" });
-  p.push({ id: "done", at: r.idea ? LIVE.end : LIVE.box + 900, label: "", done: "" });
+  const at = r.idea ? LIVE.end : LIVE.box + 900;
+  if (h) p.push({ id: "history", at, label: "Testando a regra no histórico", done: `Testou a regra em ${h.bars.toLocaleString("pt-BR")} velas: ${h.all.n} trades` });
+  p.push({ id: "done", at: at + (h ? 1600 : 0), label: "", done: "" });
   return p;
 }
 
@@ -222,7 +232,7 @@ export function keepKnownNumbers(text: string, r: ChartRead): string {
   const known = [r.price, r.atr, r.range.high, r.range.low, ...r.breaks.map((b) => b.price), ...r.liquidity.map((l) => l.price), ...r.fvgs.flatMap((f) => [f.top, f.bottom]), ...(r.idea ? [r.idea.entry, r.idea.stop, r.idea.target, r.idea.zone.top, r.idea.zone.bottom, ...(r.idea.partial === null ? [] : [r.idea.partial])] : [])];
   const lo = r.price * 0.5, hi = r.price * 2;
   const val = (s: string) => (/,\d+$/.test(s) ? Number(s.replace(/\./g, "").replace(",", ".")) : /^\d{1,3}(\.\d{3})+$/.test(s) && r.price >= 1000 ? Number(s.replace(/\./g, "")) : Number(s.replace(/,/g, "")));
-  const ok = (sent: string) => (sent.replace(/\d[\d.,]*\d?\s*(%|x\b)/g, "").match(/\d+(?:[.,]\d+)*/g) ?? []).every((m) => { const v = val(m); return !(v >= lo && v <= hi) || (r.price < 100 && Number.isInteger(v)) || known.some((k) => Math.abs(k - v) <= Math.max(k * 0.0005, r.tick)); });
+  const ok = (sent: string) => (sent.replace(/\d[\d.,]*\s*(%|x\b|R\b|para 1|velas|trades|vezes)/g, "").replace(/(R:R|retorno)[^\d]{0,8}\d[\d.,]*/gi, "").match(/\d+(?:[.,]\d+)*/g) ?? []).every((m) => { const v = val(m); return !(v >= lo && v <= hi) || (r.price < 100 && Number.isInteger(v)) || known.some((k) => Math.abs(k - v) <= Math.max(k * 0.0005, r.tick)); });
   return text.split("\n").map((l) => l.split(/(?<=[.!?;])\s+(?=[^\d])/).filter(ok).join(" ")).filter((l, i, a) => l.trim() !== "" || (a[i - 1] ?? "").trim() !== "").join("\n").replace(/^\s*[-*•]\s*$/gm, "").trim();
 }
 

@@ -23,7 +23,9 @@ export function modelLabel(model: string): string {
   if (model === "openrouter/free") return "OpenRouter (grátis)";
   return model.replace(/^.*\//, "").replace(/:free$/, "").replace(/-latest$/, "").split("-").map((w) => (/^(gpt|oss|glm)$/i.test(w) ? w.toUpperCase() : /^\d+b$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ").replace(/^GPT OSS/, "GPT-OSS");
 }
-export const publicModels = (chain = llmChain()) => chain.map((x) => ({ id: modelId(x), label: modelLabel(x.model) })).filter((m, i, a) => a.findIndex((y) => y.id === m.id) === i);
+/** Quem faz o modelo, com o nome verdadeiro: a pessoa escolhe sabendo o que está usando. */
+export const modelMaker = (m: string) => (/gpt-oss/i.test(m) ? "OpenAI · modelo aberto" : /gpt|^o\d/i.test(m) ? "OpenAI" : /gemini|gemma/i.test(m) ? "Google" : /claude/i.test(m) ? "Anthropic" : /qwen/i.test(m) ? "Alibaba" : /llama/i.test(m) ? "Meta" : "Modelo grátis");
+export const publicModels = (chain = llmChain()) => chain.map((x) => ({ id: modelId(x), label: modelLabel(x.model), by: modelMaker(x.model) })).filter((m, i, a) => a.findIndex((y) => y.id === m.id) === i);
 
 /** Falhas em que outra IA pode resolver: além de limite/queda, cota do dia ou crédito acabou (402/403), modelo retirado (404), pedido grande demais (413). */
 export const tryNext = (code: string) => retriable(code) || ["auth", "empty", "invalid_response", "http_400", "http_402", "http_404", "http_413"].includes(code);
