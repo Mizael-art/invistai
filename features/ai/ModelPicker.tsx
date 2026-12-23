@@ -5,7 +5,7 @@ import { Icon } from "@/components/ui/Icon";
 const KEY = "iv:ai-model";
 interface M { id: string; label: string; by: string }
 /** Ainda não ligadas: aparecem na lista como "Em breve" e não podem ser escolhidas. */
-const SOON: M[] = [{ id: "soon:fable", label: "Claude Fable 5.2", by: "Anthropic" }, { id: "soon:opus", label: "Claude Opus 5.6", by: "Anthropic" }, { id: "soon:sonnet", label: "Claude Sonnet 5.6", by: "Anthropic" }];
+const SOON: M[] = [{ id: "soon:gpt", label: "ChatGPT · GPT-6.3 Astra", by: "OpenAI" }, { id: "soon:opus", label: "Claude Opus 5.6", by: "Anthropic" }, { id: "soon:gemini", label: "Gemini 4 Carbon", by: "Google" }, { id: "soon:fable", label: "Claude Fable 5.2", by: "Anthropic" }, { id: "soon:sonnet", label: "Claude Sonnet 5.6", by: "Anthropic" }];
 /** IA escolhida pela pessoa (guardada no aparelho). Vazio = TRADEON: usa a melhor IA livre e troca sozinha quando uma acaba. */
 export function useAiModel() {
   const [models, setModels] = useState<M[]>([]); const [pick, setPick] = useState("");
@@ -23,6 +23,6 @@ export function ModelPicker({ m, en = false }: { m: ReturnType<typeof useAiModel
     <span className="aip-d" aria-hidden="true" /><span className="aip-n"><b>{x.label}</b><small>{x.by}</small></span>{x.id === "" ? <em>{en ? "Recommended" : "Recomendada"}</em> : soon ? <em className="soon">{en ? "Soon" : "Em breve"}</em> : null}</button>;
   return <div className="aip" ref={box} onKeyDown={move}>
     <button ref={btn} type="button" className="aip-b" aria-haspopup="menu" aria-expanded={open} onClick={() => { const b = btn.current!.getBoundingClientRect(), up = b.top - 84, dn = window.innerHeight - b.bottom - (window.innerWidth < 900 ? 96 : 16); const down = up < 330 && dn > up; setFit({ down, h: Math.max(200, Math.min(430, down ? dn : up)) }); setOpen((v) => !v); }} aria-label={`${en ? "AI" : "IA"}: ${cur.label}`} data-testid="ai-model"><Icon name="sparkle" size={14} /><b>{cur.label}</b><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
-    {open && <div className={`aip-m${fit.down ? " down" : ""}`} style={{ maxHeight: fit.h }} role="menu" aria-label={en ? "Choose the AI" : "Escolher a IA"}>{row(main)}<p>{en ? "Pick one" : "Escolher uma"}</p>{m.models.map((x) => row(x))}<p>{en ? "Coming soon" : "Em breve"}</p>{SOON.map((x) => row(x, true))}</div>}
+    {open && <div className={`aip-m${fit.down ? " down" : ""}`} style={{ maxHeight: fit.h }} role="menu" aria-label={en ? "Choose the AI" : "Escolher a IA"}>{row(main)}<p>{en ? "Coming to TRADEON" : "Chegando ao TRADEON"}</p>{SOON.map((x) => row(x, true))}<p>{en ? "Available now" : "Disponíveis agora"}</p>{m.models.map((x) => row(x))}</div>}
   </div>;
 }
