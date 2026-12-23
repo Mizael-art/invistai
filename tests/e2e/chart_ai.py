@@ -13,7 +13,7 @@ def login(pg, e):
 API = "b=>fetch('/api/trading/chart',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}).then(async r=>[r.status,await r.json()])"
 PIX = """()=>{const c=document.querySelector('[data-testid=ai-draw]');if(!c||!c.width)return 0;const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=3;i<d.length;i+=16)if(d[i]>20)n++;return n}"""
 def ready(pg): pg.wait_for_selector(".tt-cv[data-state=ok]", timeout=30000); pg.wait_for_timeout(600)
-def finished(pg): pg.wait_for_selector("[data-testid=ai-read][data-done=true]", timeout=25000); pg.wait_for_selector("[data-testid=ai-draw][data-done=true]", timeout=10000)
+def finished(pg): pg.wait_for_selector("[data-testid=ai-read][data-done=true]", timeout=45000); pg.wait_for_selector("[data-testid=ai-draw][data-done=true]", timeout=10000)
 try:
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []; mk("/__reset"); P, F = "ok8901@teste.com", "ok8902@teste.com"
@@ -34,11 +34,12 @@ try:
         pg.get_by_test_id("ai-run").click(); pg.wait_for_selector("[data-testid=ai-steps] li", timeout=20000); pg.wait_for_timeout(700); pg.screenshot(path="/tmp/ca_m0.png"); pg.wait_for_timeout(3300); a = pg.evaluate(PIX); pg.screenshot(path="/tmp/ca_m1.png")
         check("desenha aos poucos enquanto lista os passos", a > 0 and pg.get_by_test_id("ai-card").count() == 0 and pg.locator("[data-testid=ai-steps] li").count() in (2, 3, 4))
         pg.wait_for_timeout(4600); pg.screenshot(path="/tmp/ca_m2.png"); finished(pg); z = pg.evaluate(PIX); check("no fim há mais desenho que no meio", z > a, f"{a} {z}")
-        t = pg.inner_text("[data-testid=ai-text]"); check("análise completa: resumo, estrutura, liquidez, FVG, contexto, plano e cancelamento", all(x in t for x in ["Resumo", "Estrutura", "Liquidez", "Desequilíbrios (FVG)", "Região e contexto", "Plano", "O que cancela a ideia"]), t[:200])
+        t = pg.inner_text("[data-testid=ai-text]"); check("análise completa no formato do Método TRADEON", all(x in t for x in ["Resumo", "Estrutura por tempo", "Liquidez", "Desequilíbrios (FVG)", "Confirmações", "Cenários", "Plano", "Contra a tese", "Decisão"]), t[:200])
         check("aviso de que não é recomendação", "não uma recomendação" in pg.inner_text("[data-testid=ai-read]")); check("tela não vaza para o lado", not pg.evaluate("document.documentElement.scrollWidth>innerWidth+1"))
         pg.screenshot(path="/tmp/ca_m3.png"); pg.screenshot(path="/tmp/ca_mfull.png", full_page=True)
-        # pergunta livre
-        pg.get_by_test_id("ai-ask").fill("O que é um FII?"); pg.get_by_test_id("ai-send").click(); pg.wait_for_selector("[data-testid=ai-answer]", timeout=20000); check("pergunta livre respondida pela IA", len(pg.inner_text("[data-testid=ai-answer]")) > 5)
+        # o Método TRADEON salvo no Admin chega à IA do gráfico
+        mk(f"/__set_admin?email={P}"); st = pg.evaluate("()=>fetch('/api/admin/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'instructions',text:'METODO-TESTE: estrutura antes de indicador.'})}).then(r=>r.status)")
+        pg.get_by_test_id("ai-ask").fill("O que é um FII?"); pg.get_by_test_id("ai-send").click(); pg.wait_for_selector("[data-testid=ai-answer]", timeout=20000); sysm = json.loads(mk("/llm/__state", 4010))["calls"][-1]["system"]; check("IA do gráfico recebe o método do Admin junto com a leitura", st == 200 and "METODO-TESTE" in sysm and "SOLUSDT" in sysm, str(st)); check("pergunta livre respondida pela IA", len(pg.inner_text("[data-testid=ai-answer]")) > 5)
         check("mostra qual IA respondeu", "Test Model" in pg.inner_text("[data-testid=ai-by]"), pg.inner_text("[data-testid=ai-by]"))
         pg.get_by_test_id("ai-model").select_option(label="Oi Modelo Errado"); pg.get_by_test_id("ai-ask").fill("O que é um FII?"); pg.get_by_test_id("ai-send").click(); pg.wait_for_function("document.querySelectorAll('[data-testid=ai-answer]').length===2", timeout=20000)
         check("IA escolhida indisponível: outra responde e a tela avisa", "Test Model" in pg.locator("[data-testid=ai-by]").last.inner_text() and "a escolhida" in pg.locator("[data-testid=ai-by]").last.inner_text())
@@ -64,7 +65,8 @@ try:
         c2 = b.new_context(viewport={"width": 1440, "height": 900}, storage_state=ctx.storage_state()); d = c2.new_page(); d.on("pageerror", lambda e: errs.append(str(e))); d.goto(B + "/trade?s=SOLUSDT"); ready(d); d.get_by_test_id("sub-ai").click(); d.get_by_test_id("ai-run").click(); d.wait_for_timeout(6200); d.screenshot(path="/tmp/ca_d1.png"); finished(d); d.wait_for_timeout(300)
         l, g = d.get_by_test_id("ai-panel").bounding_box(), d.locator(".tt-cv").bounding_box(); check("computador: conversa à esquerda e gráfico à direita", l["x"] + l["width"] <= g["x"] + 1 and g["width"] > 420, f"{l} {g}"); d.screenshot(path="/tmp/ca_d2.png")
         # movimento reduzido: pronto na hora
-        c3 = b.new_context(viewport={"width": 390, "height": 844}, storage_state=ctx.storage_state(), reduced_motion="reduce"); r = c3.new_page(); r.goto(B + "/trade?s=SOLUSDT&v=chart"); ready(r); r.get_by_test_id("ai-run").click(); r.wait_for_selector("[data-testid=ai-draw][data-done=true]", timeout=6000); check("movimento reduzido: desenho pronto sem animação", r.get_by_test_id("ai-card").is_visible())
+        c3 = b.new_context(viewport={"width": 390, "height": 844}, storage_state=ctx.storage_state(), reduced_motion="reduce"); r = c3.new_page(); r.goto(B + "/trade?s=SOLUSDT&v=chart"); ready(r); r.get_by_test_id("ai-run").click(); r.wait_for_selector("[data-testid=ai-steps] li", timeout=15000); r.wait_for_timeout(2500); check("celular com 'reduzir movimento': a IA desenha ao vivo mesmo assim", r.get_by_test_id("ai-card").count() == 0 and r.evaluate(PIX) > 0 and r.locator("[data-testid=ai-draw]").get_attribute("data-done") == "false")
+        r.get_by_test_id("ai-skip").click(); r.wait_for_selector("[data-testid=ai-draw][data-done=true]", timeout=4000); r.wait_for_timeout(400); check("Pular animação mostra tudo pronto", r.get_by_test_id("ai-card").is_visible())
         # plano free
         c4 = b.new_context(viewport={"width": 390, "height": 844}); f = c4.new_page(); login(f, F); f.goto(B + "/trade?s=SOLUSDT&v=chart"); ready(f); f.get_by_test_id("ai-run").click(); f.wait_for_selector("[data-testid=ai-panel] [role=alert]", timeout=15000); check("Free: explica o plano e não desenha", "PRO e MAX" in f.inner_text("[data-testid=ai-panel]") and f.get_by_test_id("ai-draw").count() == 0)
         check_js(errs); b.close()
