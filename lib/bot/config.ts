@@ -14,7 +14,7 @@ export const ACCOUNTS: AccountCfg[] = [
     description: "Só o que passou fora da amostra. Hoje: rompimento de canal 4h (Donchian 30 + ADX, stop móvel 3 ATR), aprovado em 12 e de novo em 30 criptos. Estratégias do laboratório entram aqui sozinhas quando provam resultado à frente.",
     strategies: [{ id: "swing_donchian_4h", params: { n: 30, k: 3, f: 200 } }] },
   { id: "lab_swing", name: "Laboratório swing (em validação)", validated: false, startEquity: 1000, limits: LAB,
-    description: "Candidatas que ficaram perto da aprovação no backtest de 30 criptos, rodando em paralelo para juntar trades reais. Com 40 trades e resultado bom (fator de lucro ≥ 1,2, expectativa ≥ 0,08R e margem estatística positiva) a estratégia é promovida para a conta principal.",
+    description: "Candidatas que ficaram perto da aprovação no backtest de 30 criptos, rodando em paralelo para juntar trades reais. Com 40 trades em pelo menos 20 dias e resultado bom (fator de lucro ≥ 1,2, expectativa ≥ 0,08R e margem estatística positiva) a estratégia é promovida para a conta principal.",
     strategies: [{ id: "swing_ema_4h", params: { f: 9, s: 21, k: 3 } }, { id: "swing_supertrend_4h", params: { n: 14, m: 2.5 } }, { id: "swing_pullback_4h", params: { rr: 3 } }, { id: "swing_turtle_1d", params: { n: 55, m: 20 } }] },
   { id: "lab_day", name: "Laboratório day trade (não validado)", validated: false, startEquity: 1000, limits: LAB,
     description: "Day trade 1h REPROVADO no backtest (perde depois dos custos). Roda só em simulação para medir o desempenho real à frente; também pode ser promovido se provar resultado.",

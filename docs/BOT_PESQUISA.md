@@ -49,3 +49,10 @@ Perto de passar: Cruzamento EMA 4h (PF 1,22), Supertrend 4h (PF 1,22), Pullback 
 rodando em paralelo em 30 moedas. **Validação à frente automática** (`lib/bot/validate.ts`): com 40 trades, PF ≥ 1,2, expectativa ≥ 0,08R e
 mínimo do IC 90% > 0 a estratégia é promovida para a principal; uma validada com máximo do IC 90% < 0 é rebaixada. Laboratórios arriscam 0,5% por trade,
 sem pausa e com até 120 posições, para não perder sinais (o que conta ali é o resultado em R).
+
+## Correção da validação à frente (22/12/2026)
+
+Em 22/12 os 54 trades fechados até então terminaram quase todos no mesmo movimento: o mercado virou para cima e parou dezenas de shorts em moedas diferentes em poucas horas.
+A regra antiga contava cada um como prova independente e podia promover ou rebaixar uma estratégia com 2 ou 3 dias de mercado.
+Agora são exigidos **40 trades em pelo menos 20 dias diferentes de fechamento**, e o intervalo de 90% usa erro-padrão agrupado por dia. Os trades já registrados contam como um dia.
+As estratégias, os parâmetros e o risco não mudaram.

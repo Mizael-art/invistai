@@ -113,20 +113,20 @@ export function BotDashboard({ research }: { research: Research }) {
   </div>);
 }
 
-/** Validação à frente: cada estratégia junta trades reais da simulação; com 40 trades e números bons ela é promovida sozinha. */
+/** Validação à frente: cada estratégia junta trades reais da simulação; com 40 trades em 20 dias e números bons ela é promovida sozinha. */
 function Validation({ strats, val, accs }: { strats: string[]; val: Record<string, FStat>; accs: Acc[] }) {
   const where = (id: string) => accs.find((a) => (a.config.strategies ?? []).some((s) => s.id === id))?.id ?? "";
   const rows = strats.map((id) => { const f = val[id]; const x = f ? summary(f) : null; const st = f?.status ?? (where(id) === "principal" ? "principal" : "lab"); return { id, f, x, st, eta: f ? eta(f) : null }; })
     .sort((a, b) => (a.st === "lab" ? 1 : 0) - (b.st === "lab" ? 1 : 0) || (b.x?.n ?? 0) - (a.x?.n ?? 0));
   return (<section className="card bot-val" data-testid="bot-validation">
     <h2>Validação à frente</h2>
-    <p className="mt">Backtest aprova, mas o que conta é o resultado daqui para frente. Todas as estratégias rodam em paralelo em 30 moedas. Com <b>{RULE.minTrades} trades</b>, fator de lucro ≥ {f2(RULE.pf, 1)}, expectativa ≥ {f2(RULE.expR)}R e margem estatística positiva (intervalo de 90%), a candidata vai sozinha para a conta principal. Se uma validada ficar claramente negativa, ela sai.</p>
-    <div className="bv-list">{rows.map((r) => { const n = r.x?.n ?? 0; const pct = Math.min(100, (n / RULE.minTrades) * 100);
+    <p className="mt">Backtest aprova, mas o que conta é o resultado daqui para frente. Todas as estratégias rodam em paralelo em 30 moedas. Com <b>{RULE.minTrades} trades em pelo menos {RULE.minDays} dias diferentes</b>, fator de lucro ≥ {f2(RULE.pf, 1)}, expectativa ≥ {f2(RULE.expR)}R e margem estatística positiva (intervalo de 90%), a candidata vai sozinha para a conta principal. Se uma validada ficar claramente negativa, ela sai.</p>
+    <div className="bv-list">{rows.map((r) => { const n = r.x?.n ?? 0; const dn = r.x?.days ?? 0; const pct = Math.min(100, (n / RULE.minTrades) * 100, (dn / RULE.minDays) * 100);
       return (<div key={r.id} className="bv-row" data-testid="bv-row">
         <div className="bv-h"><b>{NAMES[r.id] ?? r.id}</b><span className={`bd ${r.st === "lab" || r.st === "demoted" ? "warnb" : ""}`}>{ST_L[r.st]}</span></div>
-        <div className="bv-bar" role="progressbar" aria-valuemin={0} aria-valuemax={RULE.minTrades} aria-valuenow={n}><i style={{ width: `${pct}%` }} /></div>
-        <div className="bv-kpi mono"><span>{n}/{RULE.minTrades} trades</span><span>fator {r.x && n ? f2(r.x.pf) : "—"}</span><span className={r.x && r.x.expR >= 0 ? "up" : "dn"}>{r.x && n ? `${r.x.expR >= 0 ? "+" : ""}${f2(r.x.expR)}R` : "—"}</span><span className="mt">{n >= 2 && r.x ? `IC90 ${f2(r.x.lo90)} a ${f2(r.x.hi90)}R` : ""}</span>
-          <span className="mt">{n >= RULE.minTrades ? "amostra completa" : r.eta != null ? `~${r.eta} dia(s) para decidir` : "aguardando os primeiros trades"}</span></div>
+        <div className="bv-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><i style={{ width: `${pct}%` }} /></div>
+        <div className="bv-kpi mono"><span>{n}/{RULE.minTrades} trades</span><span>{r.x?.days ?? 0}/{RULE.minDays} dias</span><span>fator {r.x && n ? f2(r.x.pf) : "—"}</span><span className={r.x && r.x.expR >= 0 ? "up" : "dn"}>{r.x && n ? `${r.x.expR >= 0 ? "+" : ""}${f2(r.x.expR)}R` : "—"}</span><span className="mt">{n >= 2 && r.x && Number.isFinite(r.x.lo90) ? `IC90 ${f2(r.x.lo90)} a ${f2(r.x.hi90)}R` : ""}</span>
+          <span className="mt">{n >= RULE.minTrades && dn >= RULE.minDays ? "amostra completa" : r.eta != null ? `~${r.eta} dia(s) para decidir` : "aguardando os primeiros trades"}</span></div>
       </div>); })}</div>
   </section>);
 }
