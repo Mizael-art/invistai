@@ -3,6 +3,7 @@ import { getSupabase } from "@/lib/supabase/server";
 import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { can } from "@/lib/plans";
+import { isTradfi } from "@/lib/futures/market";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /** Painel da IA 24h (PRO/MAX e admin). O banco (RLS) também confere o plano. */
@@ -16,5 +17,7 @@ export async function GET() {
     sb.from("ai24_runs").select("*").order("ran_at", { ascending: false }).limit(36), sb.from("ai24_state").select("key,value")]);
   if (open.error || closed.error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const st = Object.fromEntries(((state.data ?? []) as { key: string; value: unknown }[]).map((x) => [x.key, x.value]));
-  return NextResponse.json({ open: open.data, closed: closed.data, runs: runs.data ?? [], market: st.market ?? null, watch: Object.values(st.watch ?? {}), coins: Object.values(st.coins ?? {}) }, { headers: { "cache-control": "no-store" } });
+  // só a regra atual e só cripto: registros da regra antiga e de ações, de antes do filtro, ficam no banco mas fora do painel e das médias
+  const now = (x: Record<string, unknown>[]) => x.filter((t) => (t.analysis as { exit?: string } | null)?.exit === "trail" && !isTradfi({ baseCoin: String(t.symbol).replace(/USDT$/, "") }));
+  return NextResponse.json({ open: now(open.data), closed: now(closed.data), runs: runs.data ?? [], market: st.market ?? null, watch: Object.values(st.watch ?? {}), coins: Object.values(st.coins ?? {}) }, { headers: { "cache-control": "no-store" } });
 }
