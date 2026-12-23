@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { ModelPicker, useAiModel } from "@/features/ai/ModelPicker";
 import { Markdown } from "@/features/ai/Markdown";
 import { decimals, type IntervalKey } from "@/lib/futures/market";
-import { ideaState, LIVE, phases, SETUP_LABEL, TF_LABEL, type ChartRead } from "@/lib/trading/chartRead";
+import { ideaState, LIVE, phases, SETUP_LABEL, TF_LABEL, type ChartRead, type TfView } from "@/lib/trading/chartRead";
 import { historyText, type History } from "@/lib/trading/chartHistory";
 import type { Overlay } from "./Chart";
 import type { Prefill } from "./OrderForm";
@@ -67,6 +67,12 @@ export function LiveStep({ ai }: { ai: ChartAi }) {
   return ai.busy === "read" ? <p className="aic-live"><i />Buscando as velas…</p> : o && k >= 0 ? <p className="aic-live"><i />{phases(o.read, o.hist)[k].label}…</p> : null;
 }
 
+/** Mapa dos tempos: o maior manda; tempo menor contra ele aparece como micro. */
+function TfMap({ tfs, now }: { tfs: TfView[]; now: string }) {
+  const k = tfs.filter((t) => t.dir), top = k[0]; if (!top) return null;
+  return <ul className="aic-tfs" data-testid="ai-tfs" aria-label="Direção em cada tempo gráfico">{k.map((t, i) => { const micro = i > 0 && t.dir !== top.dir; return <li key={t.tf} data-dir={t.dir} data-now={t.tf === now}><b>{TF_LABEL[t.tf]}</b><span>{t.dir === "up" ? "Alta" : "Baixa"}</span><small>{i === 0 ? "Macro" : micro ? "Micro, recuo" : t.phase === "recuo" ? "Em recuo" : "Alinhado"}</small></li>; })}</ul>;
+}
+
 function ReadMsg({ m, latest, price, onUse, ai }: { m: Extract<Msg, { k: "read" }>; latest: boolean; price: number | null; onUse: (p: Prefill) => void; ai: ChartAi }) {
   const r = m.read, P = phases(r, m.hist), end = P[P.length - 1].at, full = end + r.sections.length * 420, ht = m.hist ? historyText(m.hist, TF_LABEL[r.interval]) : null; const [t, setT] = useState(m.clock.t);
   useEffect(() => { let x = m.clock.t; const i = setInterval(() => { const c = m.clock.t; x = c > 1e8 ? 1e9 : c > LIVE.over ? Math.max(x + 90, c) : c; setT(x); if (x > full + 300) clearInterval(i); }, 90); return () => clearInterval(i); }, [m.clock, full]);
@@ -75,12 +81,13 @@ function ReadMsg({ m, latest, price, onUse, ai }: { m: Extract<Msg, { k: "read" 
   return (
     <div className="aic-read" data-testid="ai-read" data-done={t >= full}>
       <ol className="aic-steps" data-testid="ai-steps">{P.slice(0, -1).map((p, k) => { const on = t >= p.at, ok = t >= P[k + 1].at; return on ? <li key={p.id} data-ok={ok}><i aria-hidden="true" />{ok ? p.done : `${p.label}…`}<small>{(Math.min(Math.max(t, 0), P[k + 1].at) - p.at) / 1000 < 0 || t > 1e8 ? "" : `${((Math.min(t, P[k + 1].at) - p.at) / 1000).toFixed(1).replace(".", ",")} s`}</small></li> : null; })}</ol>
+      {t >= end && !!r.tfs?.length && <TfMap tfs={r.tfs} now={r.interval} />}
       {t >= end && i && <div className="ai-card" data-testid="ai-card">
         <div className="ai-row"><span className={`bd ${i.side === "long" ? "up" : "dn"}`}>{i.side === "long" ? "LONG" : "SHORT"}</span><b>{SETUP_LABEL[i.setup]}</b><span className="ai-score">R:R {i.rr.toFixed(2).replace(".", ",")}</span></div>
         <dl className="ai-kv"><div><dt>{i.confirmed ? "Entrada confirmada" : "Entrar se fechar " + (i.side === "long" ? "acima de" : "abaixo de")}</dt><dd className="mono">{f(i.entry)}</dd></div><div><dt>Alavancagem</dt><dd className="mono">{i.leverage}x</dd></div>
-          <div><dt>Stop</dt><dd className="mono dn">{f(i.stop)} <small>{i.stopPct.toFixed(2).replace(".", ",").replace("-", "−")}%</small></dd></div><div><dt>Alvo</dt><dd className="mono up">{f(i.target)} <small>+{i.targetPct.toFixed(2).replace(".", ",")}%</small></dd></div></dl>
+          <div><dt>Stop</dt><dd className="mono dn">{f(i.stop)} <small>{i.stopPct.toFixed(2).replace(".", ",").replace("-", "−")}%</small></dd></div><div><dt>{i.goal === "extremo" ? "Alvo" : "Referência (3R)"}</dt><dd className="mono up">{f(i.target)} <small>+{i.targetPct.toFixed(2).replace(".", ",")}%</small></dd></div></dl>
         {st !== "ok" ? <p className="ai-risk" role="status">{st === "stopped" ? "O preço já passou do stop: esta ideia não vale mais." : "O preço já chegou ao alvo: esta ideia não vale mais."}</p>
-          : <>{!i.confirmed && <p className="aic-cf" data-testid="ai-unconfirmed">Ainda sem confirmação. Espere o preço tocar a zona e a vela fechar a favor.</p>}{latest && <button type="button" className={`btn ${i.side === "long" ? "tt-long" : "tt-short"}`} data-testid="ai-use" onClick={() => onUse({ side: i.side, type: "market", price: null, stop: i.stop, target: i.target, leverage: i.leverage, key: `chart:${r.symbol}:${r.createdAt}` })}>{i.confirmed ? "Usar no formulário" : "Deixar pronto no formulário"}</button>}</>}
+          : <>{!i.confirmed && <p className="aic-cf" data-testid="ai-unconfirmed">Ainda sem confirmação. Espere a vela fechar além do gatilho: pavio não vale.</p>}{latest && <button type="button" className={`btn ${i.side === "long" ? "tt-long" : "tt-short"}`} data-testid="ai-use" onClick={() => onUse({ side: i.side, type: "market", price: null, stop: i.stop, target: i.target, leverage: i.leverage, key: `chart:${r.symbol}:${r.createdAt}` })}>{i.confirmed ? "Usar no formulário" : "Deixar pronto no formulário"}</button>}</>}
       </div>}
       {t >= end && ht && <div className="aic-hist" data-tone={ht.tone} data-testid="ai-history"><b>Teste no histórico</b><Markdown text={ht.text} /></div>}
       {t >= end && !i && <div className="ai-wait" data-testid="ai-wait"><b>Agora é melhor aguardar.</b><p className="mt">{r.wait}</p></div>}
@@ -99,7 +106,7 @@ export function ChartAiPanel({ ai, symbol, base, price, onUse }: { ai: ChartAi; 
   return (
     <section className="aic-log" aria-label="IA TRADEON" data-testid="ai-panel" ref={log}>
       <div className="ai-h"><span className="ai-badge">IA TRADEON</span><span className="mt">{symbol} · {TF_LABEL[ai.interval]}</span></div>
-      {!ai.msgs.length && !ai.busy && <div className="aic-hi"><b>Quer que eu analise este gráfico?</b><p className="mt">Eu marco a estrutura, a liquidez e os FVGs nas velas, desenho a ideia de trade com stop e alvo e explico cada parte. Se não houver trade bom, digo para aguardar.</p></div>}
+      {!ai.msgs.length && !ai.busy && <div className="aic-hi"><b>Quer que eu analise este gráfico?</b><p className="mt">Eu leio do diário ao 15m, marco a estrutura, a liquidez e os FVGs nas velas, desenho a ideia de trade com stop e alvo e explico cada parte. Se não houver trade bom, digo para aguardar.</p></div>}
       <div aria-live="polite" className="aic-msgs">
         {ai.msgs.map((m) => m.k === "user" ? <p key={m.id} className="aic-u">{m.text}</p> : m.k === "read" ? <ReadMsg key={m.id} m={m} latest={m.id === lastRead} price={price} onUse={onUse} ai={ai} />
           : m.k === "text" ? <div key={m.id} className="aic-a" data-testid="ai-answer"><Markdown text={m.text} />{m.by && <p className="src" data-testid="ai-by">Respondido por {m.by}{m.switched ? (m.by === "TRADEON" ? " direto da leitura, porque as IAs estavam sem limite" : ", porque a escolhida estava sem limite") : ""}</p>}</div> : <p key={m.id} className="note warn" role="alert">{m.text}{m.plan && <> <a href="/assinatura">Ver planos</a></>}</p>)}

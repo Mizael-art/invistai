@@ -1899,6 +1899,7 @@ details.card>:is(form,div):not([class*=ac-]){padding:0 20px 18px}
 .aic-read .ai-score{white-space:nowrap}.aic-read .ai-row{flex-wrap:nowrap}.aic-read .ai-row b{line-height:1.25;flex:1;min-width:0}
 .aic{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.aic>*{min-width:0}
 .aic-log{display:flex;flex-direction:column;gap:12px;background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:14px}
+.aic-tfs{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}.aic-tfs li{display:flex;flex-direction:column;gap:1px;padding:8px;border:1px solid var(--bd);border-radius:10px;min-width:0}.aic-tfs li[data-now=true]{border-color:var(--g)}.aic-tfs b{font-size:12px;color:var(--mt)}.aic-tfs span{font-weight:700;font-size:14px;color:var(--g-tx)}.aic-tfs li[data-dir=down] span{color:var(--rd)}.aic-tfs small{font-size:11px;line-height:1.25;color:var(--mt)}
 .aic-hi b{font-size:16px}.aic-hi p{margin:4px 0 0;font-size:13.5px;line-height:1.5}
 .aic-msgs{display:flex;flex-direction:column;gap:12px}.aic-msgs:empty{display:none}
 .aic-u{align-self:flex-end;max-width:88%;margin:0;background:var(--gd);border:1px solid color-mix(in srgb,var(--g) 26%,transparent);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;overflow-wrap:anywhere}

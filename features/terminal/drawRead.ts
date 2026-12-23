@@ -40,7 +40,7 @@ export function drawRead(ctx: CanvasRenderingContext2D, r: ChartRead, t: number,
   }));
   seq(LIVE.structure, 2100, r.breaks.map((b) => (p) => {
     const x0 = g.x(g.idx(b.t0)), x1 = g.x(g.idx(b.t1)), y = g.y(b.price); if (x0 == null || x1 == null || y == null) return null; const c = b.dir === "bull" ? UP : DN, x = x0 + (x1 - x0) * p;
-    line(x0, y, x, y, c, 1.4); if (p > .5 && x1 > 0 && vis(y)) late.push(() => label(b.kind, (x0 + x1) / 2, y, c, b.dir === "bull", true)); return [x, y];
+    line(x0, y, x, y, c, b.inner ? 1 : 1.6, b.inner ? [3, 3] : []); if (p > .5 && x1 > 0 && vis(y)) late.push(() => label(b.inner ? `${b.kind} micro` : b.kind, (x0 + x1) / 2, y, c, b.dir === "bull", !b.inner)); return [x, y];
   }));
   // leitura: o cursor percorre as velas antes de marcar qualquer coisa
   items.push({ at: LIVE.read, dur: LIVE.structure - 150, cur: 0, draw: (p) => { let a = 0; while (a < L && (g.x(a) ?? 0) < 0) a++; const n = a + (L - a) * p, k = Math.floor(n), c0 = g.close(k), c1 = g.close(Math.min(L, k + 1)); if (c0 == null || c1 == null) return null; const x = g.x(n), y = g.y(c0 + (c1 - c0) * (n - k)); if (x == null || y == null) return null; if (p >= 1 || p <= 0) return [x, y]; const gr = ctx.createLinearGradient(x - 70, 0, x, 0); gr.addColorStop(0, "rgba(31,224,143,0)"); gr.addColorStop(1, "rgba(31,224,143,.13)"); ctx.fillStyle = gr; ctx.fillRect(x - 70, 0, 70, g.h); return [x, y]; } });
@@ -49,12 +49,12 @@ export function drawRead(ctx: CanvasRenderingContext2D, r: ChartRead, t: number,
     items.push({ at: LIVE.box, dur: 1300, cur: 0, draw: (p) => {
       const x0 = g.x(L + 1), x1 = g.x(L + AHEAD - 2), e = g.y(i.entry), s = g.y(i.stop), a = g.y(i.target); if (x0 == null || x1 == null || e == null || s == null || a == null) return null; const x = x0 + (x1 - x0) * Math.min(1, p * 1.6), k = Math.min(1, p * 1.2);
       ctx.fillStyle = "rgba(31,224,143,.2)"; ctx.fillRect(x0, e, x - x0, (a - e) * k); ctx.fillStyle = "rgba(255,93,115,.22)"; ctx.fillRect(x0, e, x - x0, (s - e) * k); line(x0, e, x, e, g.text, 1.2); line(x0, e + (a - e) * k, x, e + (a - e) * k, UP, 1.4); line(x0, e + (s - e) * k, x, e + (s - e) * k, DN, 1.4);
-      if (p > .75) late.unshift(() => { const m = (x0 + Math.min(x1, g.w)) / 2, lg = i.side === "long"; label(`Alvo ${pc(i.targetPct)} @ ${f(i.target)}`, m, a, UP, lg, true, true); label(`Stop ${pc(i.stopPct)} @ ${f(i.stop)}`, m, s, DN, !lg, true, true); label(`${i.side.toUpperCase()} · R:R ${i.rr.toFixed(2).replace(".", ",")}`, m, e, "#E9F5EF", !lg, true, true); });
+      if (p > .75) late.unshift(() => { const m = (x0 + Math.min(x1, g.w)) / 2, lg = i.side === "long"; label(`${i.goal === "extremo" ? "Alvo" : "Alvo 3R"} ${pc(i.targetPct)} @ ${f(i.target)}`, m, a, UP, lg, true, true); label(`Stop ${pc(i.stopPct)} @ ${f(i.stop)}`, m, s, DN, !lg, true, true); label(`${i.side.toUpperCase()} · R:R ${i.rr.toFixed(2).replace(".", ",")}`, m, e, "#E9F5EF", !lg, true, true); });
       return [x, e + (a - e) * k];
     } });
     items.push({ at: LIVE.path, dur: 1900, cur: 0, draw: (p) => {
       // caminho esperado: do preço até a entrada e dali ao alvo, com um respiro no meio
-      const lg = i.side === "long" ? 1 : -1, D = i.target - i.entry, lim = i.type === "limit", pts: [number, number][] = lim ? [[0, r.price], [3, r.price + (r.price - i.entry) * .12], [7, i.entry - lg * Math.abs(i.entry - i.stop) * .12]] : [[0, r.price], [4, i.entry - lg * Math.abs(i.entry - i.stop) * .15]];
+      const lg = i.side === "long" ? 1 : -1, D = i.target - i.entry, risk = Math.abs(i.entry - i.stop), pts: [number, number][] = i.type === "trigger" ? [[0, r.price], [3, r.price - lg * risk * .12], [7, i.entry]] : [[0, r.price], [4, i.entry - lg * risk * .15]];
       const b = pts[pts.length - 1][0]; pts.push([b + (AHEAD - 3 - b) * .42, i.entry + D * .52], [b + (AHEAD - 3 - b) * .6, i.entry + D * .4], [AHEAD - 3, i.target]);
       const q = pts.map(([dx, pr]) => [g.x(L + dx), g.y(pr)]); if (q.some((v) => v[0] == null || v[1] == null)) return null; const P = q as [number, number][]; const N = 14, path: [number, number][] = [];
       for (let k = 0; k < P.length - 1; k++) { const a0 = P[Math.max(0, k - 1)], a1 = P[k], a2 = P[k + 1], a3 = P[Math.min(P.length - 1, k + 2)]; for (let j = 0; j < N; j++) { const u = j / N, m = (n: 0 | 1) => .5 * (2 * a1[n] + (a2[n] - a0[n]) * u + (2 * a0[n] - 5 * a1[n] + 4 * a2[n] - a3[n]) * u * u + (3 * a1[n] - a0[n] - 3 * a2[n] + a3[n]) * u ** 3); path.push([m(0), m(1)]); } } path.push(P[P.length - 1]);

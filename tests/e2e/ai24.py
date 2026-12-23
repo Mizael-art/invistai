@@ -17,14 +17,17 @@ def login(pg, e):
 try:
     mk("/__reset"); mk("/__ai24?reset=1"); mk(f"/__now?t={NOW}", 4031); check("ciclo sem segredo → 403", tick(NOW, "x" * 48)[0] == 403)
     got = {"ok": None, "obs": None}; r = {}
-    for seed in range(1, 400):                                      # procura mercados de teste com entrada aprovada (4h) e com entrada só de observação
-        mk(f"/__walk?s=SOLUSDT&seed={seed}", 4031); mk(f"/__walk?s=ETHUSDT&seed={seed + 1000}", 4031); mk(f"/__walk?s=BTCUSDT&seed={seed + 2000}", 4031); mk("/__ai24?reset=1"); st, r = tick(NOW)
-        if st != 200: check("ciclo responde", False, json.dumps(r)); break
-        a = [t for t in A()["t"]]; 
-        if any(t["approved"] for t in a) and any(not t["approved"] for t in a): got = {"ok": next(t for t in a if t["approved"]), "obs": next(t for t in a if not t["approved"])}; break
+    # um mercado de cada vez: primeiro uma moeda com entrada de 4h (vai para a conta), depois outra só com entrada de 1h (observação)
+    def find(sym, base, want):
+        for seed in range(base, base + 900):
+            mk(f"/__walk?s={sym}&seed={seed}", 4031); mk("/__ai24?reset=1"); st, r = tick(NOW)
+            if st != 200: check("ciclo responde", False, json.dumps(r)); return None
+            if any(t["symbol"] == sym and want(t) for t in A()["t"]): return seed
+    mk("/__walk?s=BTCUSDT&seed=2001", 4031); mk("/__walk?s=ETHUSDT&seed=1001", 4031); seed = (find("SOLUSDT", 1, lambda t: t["approved"]), find("ETHUSDT", 5000, lambda t: t["tf"] == "60")); mk("/__ai24?reset=1"); st, r = tick(NOW); a = A()["t"]
+    got = {"ok": next((t for t in a if t["approved"]), None), "obs": next((t for t in a if not t["approved"]), None)}
     d = A(); check("ciclo lê o mercado e registra aprovada e observação", got["ok"] is not None, f"seed {seed} {json.dumps(r)}"); T, O = got["ok"], got["obs"]
     check("aprovada: 4h, risco de até 1% de 1.000 e margem de até 10%", T["tf"] == "240" and 0 < T["risk_usd"] <= 10.001 and T["margin_usd"] <= 100.001 and T["blocks"] == [], json.dumps({k: T[k] for k in ("tf", "risk_usd", "margin_usd")})); check("observação: sem tamanho e com o motivo", O["qty"] == 0 and len(O["blocks"]) > 0, str(O["blocks"]))
-    check("cada registro leva simulação de 10.000 cenários e teste no histórico", T["analysis"]["odds"]["replays"] == 10000 and "trades" in T["analysis"]["hist"]["text"])
+    check("cada registro leva simulação de 10.000 cenários e teste no histórico", T["analysis"]["odds"]["replays"] == 10000 and "trade" in T["analysis"]["hist"]["text"]); check("aprovada sai por stop móvel e leva o mapa de tempos", T["analysis"]["exit"] == "trail" and [x["tf"] for x in T["analysis"]["tfs"]] == ["D", "240"], str(T["analysis"].get("tfs")))
     st, r2 = tick(NOW + 60000); check("novo ciclo na mesma vela não relê nem duplica", r2["read"] == 0 and r2["opened"] == 0 and len(A()["t"]) == len(d["t"]), json.dumps(r2)); check("parecer escrito por IA", any(t["comment"] for t in A()["t"]) and "Test Model" == next(t["comment_by"] for t in A()["t"] if t["comment"]))
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []; P, F = "ok9001@teste.com", "ok9002@teste.com"; c = b.new_context(viewport={"width": 1366, "height": 900}); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); login(pg, P); mk(f"/__set_plan?email={P}&plan=pro")
@@ -33,9 +36,9 @@ try:
         n = pg.get_by_test_id("a24-open").count(); check("operações abertas com motivo das que ficaram fora", n == len(d["t"]) and "Fora da conta" in t, str(n)); pg.wait_for_timeout(400); pg.screenshot(path="/tmp/a24_d.png", full_page=True)
         pg.get_by_label("Só as da conta").check(); check("filtro mostra só as da conta", pg.get_by_test_id("a24-open").count() == sum(1 for x in d["t"] if x["approved"]))
         pg.get_by_role("tab", name=re.compile("^Esperando")).click(); pg.wait_for_timeout(200); pg.get_by_role("tab", name="Moedas").click(); check("leitura moeda por moeda", pg.locator("[data-testid=a24-coins] tbody tr").count() >= 6); pg.get_by_role("tab", name="Passadas").click(); check("registro das passadas", "Releu" in pg.inner_text(".bot-log"))
-        hi, lo = (T["target"] * 1.001, T["entry"]) if T["side"] == "long" else (T["entry"], T["target"] * .999); mk(f"/__spike?s={T['symbol']}&h={hi}&l={lo}", 4031); mk(f"/__now?t={NOW + 600000}", 4031); st, r3 = tick(NOW + 600000); x = next(t for t in A()["t"] if t["id"] == T["id"])
-        check("bateu no alvo: encerra sozinha com lucro na conta, já com taxas", x["status"] == "target" and 0 < x["r"] < x["rr"] and abs(x["pnl"] - x["r"] * x["risk_usd"]) < 1e-6, json.dumps({k: x[k] for k in ("status", "r", "rr", "pnl")}))
-        tick(NOW + 900000); pg.goto(B + f"/ia-24h?s={T['id']}"); pg.wait_for_selector("[data-testid=a24-closed]", timeout=20000); check("encerrada aparece com resultado e o saldo sobe", "Alvo" in pg.get_by_test_id("a24-closed").first.inner_text() and "+" in pg.inner_text("[data-testid=a24-account] .a24-goal"))
+        L = T["side"] == "long"; hi, lo = (T["entry"], T["stop"] * .999) if L else (T["stop"] * 1.001, T["entry"]); mk(f"/__spike?s={T['symbol']}&h={hi}&l={lo}", 4031); mk(f"/__now?t={NOW + 600000}", 4031); st, r3 = tick(NOW + 600000); x = next(t for t in A()["t"] if t["id"] == T["id"])
+        check("bateu no stop: encerra sozinha, perda de pouco mais que o risco (taxas)", x["status"] == "stop" and -1.6 < x["r"] < -1 and abs(x["pnl"] - x["r"] * x["risk_usd"]) < 1e-6, json.dumps({k: x[k] for k in ("status", "r", "rr", "pnl")}))
+        tick(NOW + 900000); pg.goto(B + f"/ia-24h?s={T['id']}"); pg.wait_for_selector("[data-testid=a24-closed]", timeout=20000); check("encerrada aparece com resultado e o saldo cai", "Stop" in pg.get_by_test_id("a24-closed").first.inner_text() and "−" in pg.inner_text("[data-testid=a24-account] .a24-goal"))
         # gráfico: régua de preço e movimento livre
         pg.goto(B + "/trade?s=BTCUSDT"); pg.wait_for_selector(".tt-cv[data-state=ok]", timeout=20000); pg.wait_for_timeout(700); bx = pg.locator(".tt-cv").bounding_box(); rx, cy = bx["x"] + bx["width"] - 25, bx["y"] + 200; check("escala automática no começo", pg.get_by_test_id("chart-auto").count() == 0)
         s0 = pg.locator(".tt-cv").screenshot(); pg.mouse.move(rx, cy); pg.mouse.down(); pg.mouse.move(rx, cy + 120, steps=8); pg.mouse.up(); pg.wait_for_timeout(300); s1_ = pg.locator(".tt-cv").screenshot(); check("arrastar a régua de preço achata o gráfico", s0 != s1_ and pg.get_by_test_id("chart-auto").is_visible())

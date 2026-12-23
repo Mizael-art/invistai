@@ -20,10 +20,10 @@ try:
         ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2); pg = ctx.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
         login(pg, P); mk(f"/__set_plan?email={P}&plan=max")
         seeds = {}                                                  # um mercado com ideia e um sem
-        for s in range(1, 80):
+        for s in range(1, 200):
             mk(f"/__walk?s=SOLUSDT&seed={s}", 4031); st, j = pg.evaluate(API, {"symbol": "SOLUSDT", "interval": "15"})
             if st != 200: time.sleep(1); continue
-            k = "idea" if j["read"]["idea"] and j["read"]["idea"]["type"] == "limit" and len(j["read"]["fvgs"]) > 1 and len(j["read"]["liquidity"]) > 3 else "wait" if not j["read"]["idea"] else None
+            k = "idea" if j["read"]["idea"] and j["read"]["idea"]["type"] == "trigger" and len(j["read"]["fvgs"]) > 1 and len(j["read"]["liquidity"]) > 3 else "wait" if not j["read"]["idea"] else None
             if k: seeds.setdefault(k, s)
             if len(seeds) == 2: break
             time.sleep(3.05)                                        # o servidor guarda as velas por 3 s
@@ -34,10 +34,10 @@ try:
         pg.get_by_test_id("ai-run").click(); pg.wait_for_selector("[data-testid=ai-steps] li", timeout=20000); pg.wait_for_timeout(700); pg.screenshot(path="/tmp/ca_m0.png"); pg.wait_for_timeout(3300); a = pg.evaluate(PIX); pg.screenshot(path="/tmp/ca_m1.png")
         check("desenha aos poucos enquanto lista os passos", a > 0 and pg.get_by_test_id("ai-card").count() == 0 and pg.locator("[data-testid=ai-steps] li").count() in (2, 3, 4))
         pg.wait_for_timeout(4600); pg.screenshot(path="/tmp/ca_m2.png"); finished(pg); z = pg.evaluate(PIX); check("no fim há mais desenho que no meio", z > a, f"{a} {z}")
-        t = pg.inner_text("[data-testid=ai-text]"); check("análise completa no formato do Método TRADEON", all(x in t for x in ["Resumo", "Estrutura por tempo", "Liquidez", "Desequilíbrios (FVG)", "Confirmações", "Cenários", "Plano", "Contra a tese", "Decisão"]), t[:200])
-        check("aviso de que não é recomendação", "não uma recomendação" in pg.inner_text("[data-testid=ai-read]")); check("tela não vaza para o lado", not pg.evaluate("document.documentElement.scrollWidth>innerWidth+1"))
+        t = pg.inner_text("[data-testid=ai-text]"); check("análise completa no formato do Método TRADEON", all(x in t for x in ["Resumo", "Macro e micro", "Médias", "Volume e Wyckoff", "Estrutura por tempo", "Liquidez", "Desequilíbrios (FVG)", "Confirmações", "Cenários", "Plano", "Contra a tese", "Decisão"]), t[:200])
+        check("mapa dos quatro tempos, do diário ao 15m", pg.locator("[data-testid=ai-tfs] li").count() >= 3 and "Macro" in pg.inner_text("[data-testid=ai-tfs]"), pg.inner_text("[data-testid=ai-tfs]")); check("aviso de que não é recomendação", "não uma recomendação" in pg.inner_text("[data-testid=ai-read]")); check("tela não vaza para o lado", not pg.evaluate("document.documentElement.scrollWidth>innerWidth+1"))
         pg.screenshot(path="/tmp/ca_m3.png"); pg.screenshot(path="/tmp/ca_mfull.png", full_page=True)
-        check("teste no histórico aparece com número de trades e resultado", "trades" in pg.inner_text("[data-testid=ai-history]") and "Testou a regra em" in pg.inner_text("[data-testid=ai-steps]"), pg.inner_text("[data-testid=ai-history]"))
+        check("teste no histórico aparece com número de trades e resultado", "trade" in pg.inner_text("[data-testid=ai-history]") and "Testou a regra em" in pg.inner_text("[data-testid=ai-steps]"), pg.inner_text("[data-testid=ai-history]"))
         pg.wait_for_function("document.querySelector('[data-testid=ai-view]')?.innerText.includes('Escrito por')", timeout=20000); check("parecer escrito por uma IA de verdade, com o nome dela", "Test Model" in pg.inner_text("[data-testid=ai-view]"))
         # o Método TRADEON salvo no Admin chega à IA do gráfico
         mk(f"/__set_admin?email={P}"); st = pg.evaluate("()=>fetch('/api/admin/ai',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'instructions',text:'METODO-TESTE: estrutura antes de indicador.'})}).then(r=>r.status)")
