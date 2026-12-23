@@ -8,7 +8,7 @@ import { decimals, ema, INTERVALS, type Candle, type IntervalKey } from "@/lib/f
 export interface Level { price: number; kind: "entry" | "sl" | "tp" | "liq" | "draft-sl" | "draft-tp" | "draft-entry" | "draw"; label: string }
 const COL: Record<Level["kind"], string> = { entry: "#60A5FA", sl: "#FF6474", tp: "#20C997", liq: "#FFC266", "draft-sl": "#FF6474", "draft-tp": "#20C997", "draft-entry": "#F5A623", draw: "#A6A098" };
 /** Leitura da IA desenhada sobre as velas; `clock.t` (ms) só anda enquanto o gráfico está desenhando na tela, então nada é pulado em aparelho lento ou aba fechada. */
-export interface Overlay { read: ChartRead; clock: { t: number } }
+export interface Overlay { read: ChartRead; clock: { t: number }; hist?: { bars: number; all: { n: number } } | null; tag?: string }
 const css = (v: string, f: string) => (typeof window === "undefined" ? f : getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f);
 const sec = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 
@@ -57,7 +57,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       // índice fracionário: o gráfico só converte inteiros, então a distância entre velas é medida
       const x0 = ts.logicalToCoordinate(0 as never), x1 = ts.logicalToCoordinate(100 as never);
-      drawRead(ctx, o.read, end ? 1e9 : t, { w, h, x: (n) => (x0 == null || x1 == null ? null : x0 + ((x1 - x0) * n) / 100), y: (p) => s.priceToCoordinate(p), idx: at, close: (n) => data.current[n]?.c ?? null, text: css("--text-primary", "#F4FAF7"), bg: css("--surface", "#0A0E0D") });
+      drawRead(ctx, o.read, end ? 1e9 : t, { w, h, x: (n) => (x0 == null || x1 == null ? null : x0 + ((x1 - x0) * n) / 100), y: (p) => s.priceToCoordinate(p), idx: at, close: (n) => data.current[n]?.c ?? null, text: css("--text-primary", "#F4FAF7"), bg: css("--surface", "#0A0E0D"), tag: o.tag ?? "IA TRADEON" });
       if (end && !over) { over = true; setDrawn(true); }
     };
     id = requestAnimationFrame(loop); return () => { cancelAnimationFrame(id); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); };
@@ -148,7 +148,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
         const v = [7, 14, 28].map((n) => (cl.length >= n ? ema(cl, n).at(-1) ?? null : null));
         return <div className="tt-ema mono" aria-label="Médias móveis exponenciais">{[["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28]].map(([col, n], k) => <span key={n} style={{ color: col as string }}>EMA{n}: {v[k] == null ? "—" : f(v[k] as number)}</span>)}</div>; })()}
       <div className="tt-cvw"><div ref={box} className="tt-cv" data-state={state} />
-        {overlay && <canvas ref={cvs} className="aic-ov" data-testid="ai-draw" data-on={hasOv} data-done={hasOv && drawn} aria-hidden="true" />}
+        {overlay && <canvas ref={cvs} className="aic-ov" data-testid="ai-draw" data-tag={overlay.tag} data-on={hasOv} data-done={hasOv && drawn} aria-hidden="true" />}
         {hasOv && !drawn && <button type="button" className="aic-ovx" onClick={() => { ov.current!.clock.t = 1e9; }} data-testid="ai-skip">Pular animação</button>}
         {hasOv && drawn && onClearOverlay && <button type="button" className="aic-ovx" onClick={onClearOverlay} data-testid="ai-clear">Limpar desenhos da IA <span aria-hidden>✕</span></button>}
         {handles?.map((h) => <span key={h.id} ref={(el) => { if (el) els.current.set(h.id, el); else els.current.delete(h.id); }} className={`tt-hd ${h.tone}`} data-testid={`hd-${h.id}`} aria-hidden="true"

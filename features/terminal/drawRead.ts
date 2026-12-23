@@ -2,7 +2,7 @@ import { decimals } from "@/lib/futures/market";
 import { LIVE, type ChartRead } from "@/lib/trading/chartRead";
 
 /** Desenha a leitura da IA sobre o gráfico, como se cursores fossem marcando. `t` = ms desde o início; passado o fim, fica o desenho pronto. */
-export interface Geo { w: number; h: number; x: (index: number) => number | null; y: (price: number) => number | null; idx: (time: number) => number; close: (index: number) => number | null; text: string; bg: string }
+export interface Geo { w: number; h: number; x: (index: number) => number | null; y: (price: number) => number | null; idx: (time: number) => number; close: (index: number) => number | null; text: string; bg: string; tag: string }
 interface Item { at: number; dur: number; cur: number; draw: (p: number) => [number, number] | null }
 const BLUE = "#5AA9FF", ORANGE = "#FFB05A", UP = "#1FE08F", DN = "#FF5D73", CURSORS = ["#1FE08F", "#5AA9FF"];
 /** Quantas velas vazias o desenho usa à direita do preço. */
@@ -76,6 +76,6 @@ export function drawRead(ctx: CanvasRenderingContext2D, r: ChartRead, t: number,
     else if (next && next.at - t < 500) { q = start(next); alpha = 1 - (next.at - t) / 500; }
     if (!q || alpha <= 0) continue; const x = Math.min(Math.max(q[0], 4), g.w - 14), y = Math.min(Math.max(q[1], 4), g.h - 40), c = CURSORS[k];
     ctx.save(); ctx.globalAlpha = alpha; ctx.shadowColor = c; ctx.shadowBlur = 20; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5.5, y + 18); ctx.lineTo(x + 9.5, y + 10.5); ctx.lineTo(x + 18, y + 8); ctx.closePath(); ctx.fill(); ctx.fill(); ctx.shadowBlur = 0; ctx.strokeStyle = "#04100B"; ctx.lineWidth = 1; ctx.stroke();
-    ctx.font = font(true, 11); const tag = "IA TRADEON", w = ctx.measureText(tag).width + 14, tx = x + 14 + w > g.w - 2 ? x - w - 2 : x + 14, ty = y + 17; ctx.shadowColor = c; ctx.shadowBlur = 12; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(tx, ty, w, 20, 6); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = "#04100B"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(tag, tx + 7, ty + 10.5); ctx.restore();
+    ctx.font = font(true, 11); const tag = g.tag, w = ctx.measureText(tag).width + 14, tx = x + 14 + w > g.w - 2 ? x - w - 2 : x + 14, ty = y + 17; ctx.shadowColor = c; ctx.shadowBlur = 12; ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(tx, ty, w, 20, 6); ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = "#04100B"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(tag, tx + 7, ty + 10.5); ctx.restore();
   }
 }

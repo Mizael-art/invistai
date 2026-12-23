@@ -56,3 +56,10 @@ Em 22/12 os 54 trades fechados até então terminaram quase todos no mesmo movim
 A regra antiga contava cada um como prova independente e podia promover ou rebaixar uma estratégia com 2 ou 3 dias de mercado.
 Agora são exigidos **40 trades em pelo menos 20 dias diferentes de fechamento**, e o intervalo de 90% usa erro-padrão agrupado por dia. Os trades já registrados contam como um dia.
 As estratégias, os parâmetros e o risco não mudaram.
+
+## IA do gráfico: teste da regra em velas reais (22/12/2026)
+
+BTC, ETH, SOL e XRP; ~4.000 velas de 1h, ~2.000 de 4h e 1.000 de 15m (Bybit), um trade por vez, taxa + slippage de 0,17% ida e volta.
+- Regra anterior (ordem limite na zona, sem confirmação; amostra de 2.000/1.000/1.000 velas): 220 trades, 17% no alvo, −0,45R por trade.
+- Regra atual (vela de confirmação + stop de pelo menos 1,2 ATR): 231 trades, 29% no alvo, **−0,12R** por trade. 4h: +0,17R (64 trades). 1h: −0,12R (139). 15m: −0,76R (28).
+- Últimos ~40% do período: −0,22R. Foram comparadas 14 variações; nenhuma mostrou vantagem comprovada. **A regra não está validada para dinheiro real.**
