@@ -13,7 +13,32 @@ export function llmFallbackEnv(e = process.env): LlmEnv | null {
  *  tem o próprio limite por minuto), reserva (AI_FALLBACK_*) e alternativos da reserva (AI_FALLBACK_ALT_MODELS). */
 export function llmChain(e = process.env): LlmEnv[] {
   const alts = (env: LlmEnv | null, list?: string) => (env ? [env, ...(list ?? "").split(",").map((m) => m.trim()).filter((m) => m && m !== env.model).map((model) => ({ ...env, model }))] : []);
-  return [...alts(llmEnv(e), e.AI_ALT_MODELS), ...alts(llmFallbackEnv(e), e.AI_FALLBACK_ALT_MODELS)].slice(0, 6);
+  return [...alts(llmEnv(e), e.AI_ALT_MODELS), ...alts(llmFallbackEnv(e), e.AI_FALLBACK_ALT_MODELS), ...FREE_EXTRA.flatMap((x) => { const k = e[`${x.env}_API_KEY`]; const [model, ...rest] = (e[`${x.env}_MODELS`] || x.models).split(",").map((m) => m.trim()).filter(Boolean); return k && model ? alts({ provider: "openai", apiKey: k, model, baseUrl: x.url }, rest.join(",")) : []; })].slice(0, 8);
+}
+/** Provedores grátis extras, compatíveis com a API da OpenAI: basta a chave (ex.: OPENROUTER_API_KEY) para entrarem no fim da fila. <NOME>_MODELS troca os modelos. */
+const FREE_EXTRA = [{ env: "OPENROUTER", url: "https://openrouter.ai/api/v1", models: "openrouter/free" }, { env: "CEREBRAS", url: "https://api.cerebras.ai/v1", models: "" }] as const;
+/** Identificação pública de um modelo (sem chave nem endereço) para o seletor. */
+export const modelId = (x: LlmEnv) => `${new URL(x.baseUrl).host.split(".").slice(-2, -1)[0]}:${x.model}`;
+export function modelLabel(model: string): string {
+  if (model === "openrouter/free") return "OpenRouter (grátis)";
+  return model.replace(/^.*\//, "").replace(/:free$/, "").replace(/-latest$/, "").split("-").map((w) => (/^(gpt|oss|glm)$/i.test(w) ? w.toUpperCase() : /^\d+b$/i.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ").replace(/^GPT OSS/, "GPT-OSS");
+}
+export const publicModels = (chain = llmChain()) => chain.map((x) => ({ id: modelId(x), label: modelLabel(x.model) })).filter((m, i, a) => a.findIndex((y) => y.id === m.id) === i);
+
+/** Falhas em que outra IA pode resolver: além de limite/queda, cota do dia ou crédito acabou (402/403), modelo retirado (404), pedido grande demais (413). */
+export const tryNext = (code: string) => retriable(code) || ["auth", "empty", "invalid_response", "http_400", "http_402", "http_404", "http_413"].includes(code);
+const cool = new Map<string, number>();
+export const resetCooldown = () => cool.clear();
+/** Tenta as IAs em ordem (a escolhida primeiro) até uma responder. A que acabou de bater no limite vai para o fim da fila por um tempo. */
+export async function withChain<T>(o: { chain: LlmEnv[]; pick?: string | null; deadline: number; perModelMs?: number; run: (e: LlmEnv, budgetMs: number) => Promise<T>; onFail?: (e: LlmEnv, code: string) => Promise<void> | void }): Promise<{ value: T; env: LlmEnv }> {
+  const now = Date.now(), hot = (x: LlmEnv) => ((cool.get(modelId(x)) ?? 0) > now ? 1 : 0), first = (x: LlmEnv) => (o.pick && modelId(x) === o.pick ? 0 : 1);
+  const order = o.chain.map((x, i) => ({ x, i })).sort((a, b) => hot(a.x) - hot(b.x) || first(a.x) - first(b.x) || a.i - b.i).map((v) => v.x); let last: unknown = null;
+  for (let i = 0; i < order.length; i++) {
+    const left = o.deadline - Date.now(); if (left < 5_000) break; const e = order[i], per = o.perModelMs ?? (i === 0 ? 30_000 : 22_000);
+    try { const value = await o.run(e, i === order.length - 1 ? left : Math.min(left, per)); cool.delete(modelId(e)); return { value, env: e }; }
+    catch (x) { last = x; const code = x instanceof LlmError ? x.code : "unexpected"; await o.onFail?.(e, code); if (!tryNext(code)) throw x; if (code !== "empty" && code !== "http_413") cool.set(modelId(e), Date.now() + (code === "rate_limited" ? 90_000 : code === "timeout" || code === "network" || code.startsWith("http_5") ? 45_000 : 600_000)); }
+  }
+  throw last instanceof LlmError ? last : new LlmError("timeout");
 }
 export const retriable = (code: string) => code === "rate_limited" || code === "timeout" || code === "network" || /^http_5\d\d$/.test(code);
 export function llmEnv(e = process.env): LlmEnv | null {
@@ -85,6 +110,21 @@ export async function runChat(env: LlmEnv, system: string, history: ChatTurn[], 
     return { text, blocks: dedupe(blocks), tools, inputTokens: inTok, outputTokens: outTok };
   }
   throw new LlmError("too_many_rounds");
+}
+/** Uma resposta só de texto, sem ferramentas (perguntas sobre dados já calculados pelo servidor). */
+export async function runText(env: LlmEnv, system: string, history: ChatTurn[], timeoutMs = 22_000): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
+  const signal = AbortSignal.timeout(timeoutMs), msgs = history.map((h) => ({ role: h.role, content: h.content })); let text = "", inTok = 0, outTok = 0;
+  if (env.provider === "openai") {
+    const j = await post(`${env.baseUrl}/chat/completions`, { authorization: `Bearer ${env.apiKey}` }, { model: env.model, messages: [{ role: "system", content: system }, ...msgs], temperature: 0.3, max_tokens: 1200, ...(env.reasoning ? { reasoning_effort: env.reasoning } : {}) }, signal);
+    const u = j.usage as { prompt_tokens?: number; completion_tokens?: number } | undefined; inTok = u?.prompt_tokens ?? 0; outTok = u?.completion_tokens ?? 0;
+    text = (j.choices as { message?: { content?: string | null } }[] | undefined)?.[0]?.message?.content ?? "";
+  } else {
+    const j = await post(`${env.baseUrl}/v1/messages`, { "x-api-key": env.apiKey, "anthropic-version": "2023-06-01" }, { model: env.model, system, messages: msgs, max_tokens: 1200, temperature: 0.3 }, signal);
+    const u = j.usage as { input_tokens?: number; output_tokens?: number } | undefined; inTok = u?.input_tokens ?? 0; outTok = u?.output_tokens ?? 0;
+    text = ((j.content as { type: string; text?: string }[] | undefined) ?? []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
+  }
+  if (!text.trim()) throw new LlmError("empty");
+  return { text: text.trim(), inputTokens: inTok, outputTokens: outTok };
 }
 /** Mantém o cartão mais recente de cada ativo/tipo e no máximo 6 cartões. */
 function dedupe(b: Block[]): Block[] {

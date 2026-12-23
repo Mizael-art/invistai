@@ -69,8 +69,8 @@ try:
         pg.keyboard.press("Escape")
         # IA
         pg.click("[data-testid=view-chart]"); pg.click("[data-testid=sub-ai]"); pg.wait_for_timeout(1500)
-        shot(pg, "ia-terminal", [("[data-testid=sub-ai]", "Aba IA TRADEON"), ("[data-testid=ai-run]", "Pedir a análise"), ("[data-testid=ai-panel] .ai-modes", "Estilo: day trade ou swing")])
-        pg.click("[data-testid=ai-run]"); pg.wait_for_timeout(6000); print("  ia:", pg.inner_text("[data-testid=ai-panel]")[:200].replace("\n", " | "))
+        shot(pg, "ia-terminal", [("[data-testid=sub-ai]", "Aba IA TRADEON"), ("[aria-label='Tempo gráfico']", "Tempo das velas"), ("[data-testid=ai-run]", "Pedir a análise"), ("[data-testid=ai-ask]", "Perguntar sobre o gráfico")])
+        pg.click("[data-testid=ai-run]"); pg.wait_for_timeout(10500); print("  ia:", pg.inner_text("[data-testid=ai-panel]")[:200].replace("\n", " | "))
         if pg.locator("[data-testid=ai-card], [data-testid=ai-wait]").count(): shot(pg, "ia-resultado", [("[data-testid=ai-card], [data-testid=ai-wait]", "Resposta da IA: trade com entrada, stop e alvo — ou 'aguardar'"), ("[data-testid=ai-use]", "Levar para o formulário")])
         # Robôs
         pg.goto(B + "/robos"); pg.wait_for_selector("[data-testid=tb-create]"); pg.wait_for_timeout(800)

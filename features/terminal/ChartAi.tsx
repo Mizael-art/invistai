@@ -1,0 +1,102 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { ModelPicker, useAiModel } from "@/features/ai/ModelPicker";
+import { Markdown } from "@/features/ai/Markdown";
+import { decimals, type IntervalKey } from "@/lib/futures/market";
+import { ideaState, LIVE, phases, TF_LABEL, type ChartRead } from "@/lib/trading/chartRead";
+import type { Overlay } from "./Chart";
+import type { Prefill } from "./OrderForm";
+
+type Msg = { id: number; k: "user"; text: string } | { id: number; k: "read"; read: ChartRead; start: number } | { id: number; k: "text"; text: string; by?: string; switched?: boolean } | { id: number; k: "err"; text: string; plan?: boolean };
+const ERR: Record<string, string> = { plan_required: "A IA que analisa e desenha no gráfico é dos planos PRO e MAX.", unauthorized: "Entre na sua conta para usar a IA.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", unavailable: "Os dados de mercado não responderam agora.",
+  insufficient_data: "Este contrato ainda tem poucas velas neste tempo. Tente um tempo menor.", };
+/** "analise meu gráfico", "me dá um trade", "desenha a entrada": pedido de análise, não pergunta. */
+const isRun = (q: string) => /^(ia[, ]+)?(por favor[, ]+)?(re)?(analis|desenh|marqu|marca\b|refa[zç])/i.test(q) || /\b(me d[aáeê]|quero|manda|acha|encontr\w*) (um |uma )?(trade|entrada|setup|ideia)/i.test(q);
+
+export type ChartAi = ReturnType<typeof useChartAi>;
+/** Conversa + desenhos da IA do gráfico. A leitura vem pronta do servidor (dados reais); a tela só encena a marcação. */
+export function useChartAi(symbol: string, interval: IntervalKey, onOpen: () => void) {
+  const [msgs, setMsgs] = useState<Msg[]>([]); const [overlay, setOverlay] = useState<Overlay | null>(null); const [busy, setBusy] = useState<"read" | "ask" | null>(null);
+  const key = `${symbol}:${interval}`, cur = useRef(key); cur.current = key; const last = useRef<ChartRead | null>(null); const model = useAiModel(true); const chartRef = useRef<HTMLDivElement>(null); const seq = useRef(0); const lock = useRef(false);
+  useEffect(() => { setMsgs([]); }, [symbol]);
+  useEffect(() => { setOverlay(null); last.current = null; }, [symbol, interval]);
+  const post = async (body: object) => { try { const r = await fetch("/api/trading/chart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return r.ok ? j : { error: j.error ?? "x" }; } catch { return { error: "net" }; } };
+  const add = (m: Msg) => setMsgs((v) => [...v.slice(-30), m]); const id = () => ++seq.current;
+  const fail = (e: string) => add({ id: id(), k: "err", text: ERR[e] ?? (e === "net" ? "Sem conexão com o servidor." : "Não foi possível analisar agora."), plan: e === "plan_required" });
+  async function read(): Promise<boolean> {
+    const k = key; setBusy("read"); const j = await post({ symbol, interval }); if (cur.current !== k) return false; if (j.error) { fail(j.error); return false; }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches, start = still ? -1e6 : performance.now(); last.current = j.read; setOverlay({ read: j.read, start }); add({ id: id(), k: "read", read: j.read, start });
+    if (window.innerWidth < 861) chartRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" }); return true;
+  }
+  async function ask(text: string) {
+    const q = text.trim().slice(0, 500); if (!q || lock.current) return; lock.current = true; onOpen(); add({ id: id(), k: "user", text: q }); const k = key;
+    try {
+      const run = isRun(q); if (run || !last.current) { if (!(await read()) || run) return; }
+      setBusy("ask"); const r = last.current!; const history = msgs.filter((m) => m.k === "user" || m.k === "text").slice(-6).map((m) => ({ role: m.k === "user" ? "user" : "assistant", content: (m as { text: string }).text }));
+      const j = await post({ symbol, interval, question: q, asOf: r.asOf, history, ...(model.pick ? { model: model.pick } : {}) }); if (cur.current !== k) return; if (j.error) fail(j.error); else add({ id: id(), k: "text", text: j.answer, by: j.by, switched: j.switched });
+    } finally { lock.current = false; setBusy(null); }
+  }
+  const clear = useCallback(() => setOverlay(null), []);
+  const show = (r: ChartRead) => setOverlay({ read: r, start: -1e6 });
+  return { model, msgs, overlay, busy, ask, clear, show, chartRef, interval, hasRead: msgs.some((m) => m.k === "read") };
+}
+
+/** Barra "Pergunte à IA sobre este gráfico", embaixo do gráfico. */
+export function AskBar({ ai }: { ai: ChartAi }) {
+  const [q, setQ] = useState(""); const send = (t: string) => { if (ai.busy) return; ai.ask(t); setQ(""); };
+  const chips = ai.hasRead ? ["Analisar de novo", "Por que esse stop?", "O que cancela a ideia?", "Explique a liquidez"] : ["Onde está a liquidez?", "Tem FVG aberto?", "É hora de esperar?"];
+  return (
+    <div className="aic-ask">
+      <div className="aic-chips">{!ai.hasRead && <button type="button" className="aic-run" onClick={() => send("Analise meu gráfico e desenhe uma ideia de trade")} disabled={!!ai.busy} data-testid="ai-run"><Icon name="sparkle" size={15} />{ai.busy === "read" ? "Analisando…" : "Analisar meu gráfico"}</button>}
+        <ModelPicker m={ai.model} />{chips.map((c) => <button key={c} type="button" className="chip" disabled={!!ai.busy} onClick={() => send(c)}>{c}</button>)}</div>
+      <form onSubmit={(e) => { e.preventDefault(); send(q); }}><Icon name="sparkle" size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} placeholder="Pergunte à IA sobre este gráfico" aria-label="Pergunte à IA sobre este gráfico" data-testid="ai-ask" enterKeyHint="send" />
+        <button type="submit" disabled={!q.trim() || !!ai.busy} aria-label="Enviar" data-testid="ai-send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg></button></form>
+    </div>
+  );
+}
+
+/** No celular a conversa fica abaixo do gráfico: esta etiqueta mostra, sobre ele, o que a IA está marcando. */
+export function LiveStep({ ai }: { ai: ChartAi }) {
+  const o = ai.overlay; const [k, setK] = useState(-1);
+  useEffect(() => { if (!o) return setK(-1); const P = phases(o.read); const f = () => { const t = performance.now() - o.start; const n = P.findLastIndex((p) => t >= p.at); setK(n >= P.length - 1 ? -1 : n); }; f(); const i = setInterval(f, 120), e = setTimeout(() => clearInterval(i), LIVE.over); return () => { clearInterval(i); clearTimeout(e); }; }, [o]);
+  return ai.busy === "read" ? <p className="aic-live"><i />Buscando as velas…</p> : o && k >= 0 ? <p className="aic-live"><i />{phases(o.read)[k].label}…</p> : null;
+}
+
+function ReadMsg({ m, latest, price, onUse, ai, base }: { m: Extract<Msg, { k: "read" }>; latest: boolean; price: number | null; onUse: (p: Prefill) => void; ai: ChartAi; base: string }) {
+  const r = m.read, P = phases(r), end = P[P.length - 1].at, full = end + r.sections.length * 260; const [t, setT] = useState(() => performance.now() - m.start);
+  useEffect(() => { const i = setInterval(() => { const n = performance.now() - m.start; setT(n); if (n > full + 300) clearInterval(i); }, 90); return () => clearInterval(i); }, [m.start, full]);
+  const i = r.idea, st = i ? ideaState(i, price) : "ok", dp = decimals(r.tick), f = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const drawn = ai.overlay?.read === r, same = ai.interval === r.interval;
+  return (
+    <div className="aic-read" data-testid="ai-read" data-done={t >= full}>
+      <ol className="aic-steps" data-testid="ai-steps">{P.slice(0, -1).map((p, k) => { const on = t >= p.at, ok = t >= P[k + 1].at; return on ? <li key={p.id} data-ok={ok}><i aria-hidden="true" />{ok ? p.done : `${p.label}…`}<small>{(Math.min(Math.max(t, 0), P[k + 1].at) - p.at) / 1000 < 0 || t > 5e5 ? "" : `${((Math.min(t, P[k + 1].at) - p.at) / 1000).toFixed(1).replace(".", ",")} s`}</small></li> : null; })}</ol>
+      {t >= end && i && <div className="ai-card" data-testid="ai-card">
+        <div className="ai-row"><span className={`bd ${i.side === "long" ? "up" : "dn"}`}>{i.side === "long" ? "LONG" : "SHORT"}</span><b>{base} · {TF_LABEL[r.interval]}</b><span className="ai-score">R:R {i.rr.toFixed(2).replace(".", ",")}</span></div>
+        <dl className="ai-kv"><div><dt>Entrada {i.type === "limit" ? "(limite)" : "(a mercado)"}</dt><dd className="mono">{f(i.entry)}</dd></div><div><dt>Alavancagem</dt><dd className="mono">{i.leverage}x</dd></div>
+          <div><dt>Stop</dt><dd className="mono dn">{f(i.stop)} <small>{i.stopPct.toFixed(2).replace(".", ",").replace("-", "−")}%</small></dd></div><div><dt>Alvo{i.projected ? " (projeção)" : ""}</dt><dd className="mono up">{f(i.target)} <small>+{i.targetPct.toFixed(2).replace(".", ",")}%</small></dd></div></dl>
+        {st !== "ok" ? <p className="ai-risk" role="status">{st === "stopped" ? "O preço já passou do stop: esta ideia não vale mais." : "O preço já chegou ao alvo: esta ideia não vale mais."}</p>
+          : latest && <button type="button" className={`btn ${i.side === "long" ? "tt-long" : "tt-short"}`} data-testid="ai-use" onClick={() => onUse({ side: i.side, type: i.type, price: i.type === "limit" ? i.entry : null, stop: i.stop, target: i.target, leverage: i.leverage, key: `chart:${r.symbol}:${r.createdAt}` })}>Usar no formulário</button>}
+      </div>}
+      {t >= end && !i && <div className="ai-wait" data-testid="ai-wait"><b>Agora é melhor aguardar.</b><p className="mt">{r.wait}</p></div>}
+      {t >= end && <div className="aic-text" data-testid="ai-text">{r.sections.filter((_, k) => t >= end + k * 260).map((s) => <section key={s.title}><h3>{s.title}</h3><Markdown text={s.text} /></section>)}</div>}
+      {t >= full && <p className="src">Análise das {new Date(r.createdAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} com velas da Bybit. É uma leitura técnica, não uma recomendação; nada é enviado sem você confirmar.{!drawn && same && latest && <> <button type="button" className="aic-lk" onClick={() => ai.show(r)} data-testid="ai-show">Mostrar no gráfico</button></>}</p>}
+    </div>
+  );
+}
+
+export function ChartAiPanel({ ai, symbol, base, price, onUse }: { ai: ChartAi; symbol: string; base: string; price: number | null; onUse: (p: Prefill) => void }) {
+  const log = useRef<HTMLDivElement>(null); const lastRead = [...ai.msgs].reverse().find((m) => m.k === "read")?.id;
+  useEffect(() => { const el = log.current; if (!el) return; const go = () => { if (el.scrollHeight > el.clientHeight + 4) el.scrollTop = el.scrollHeight; }; go(); if (ai.msgs.at(-1)?.k !== "read") return; const i = setInterval(go, 250), s = setTimeout(() => clearInterval(i), LIVE.over + 3500); return () => { clearInterval(i); clearTimeout(s); }; }, [ai.msgs, ai.busy]);
+  return (
+    <section className="aic-log" aria-label="IA TRADEON" data-testid="ai-panel" ref={log}>
+      <div className="ai-h"><span className="ai-badge">IA TRADEON</span><span className="mt">{symbol} · {TF_LABEL[ai.interval]}</span></div>
+      {!ai.msgs.length && !ai.busy && <div className="aic-hi"><b>Quer que eu analise este gráfico?</b><p className="mt">Eu marco a estrutura, a liquidez e os FVGs nas velas, desenho a ideia de trade com stop e alvo e explico cada parte. Se não houver trade bom, digo para aguardar.</p></div>}
+      <div aria-live="polite" className="aic-msgs">
+        {ai.msgs.map((m) => m.k === "user" ? <p key={m.id} className="aic-u">{m.text}</p> : m.k === "read" ? <ReadMsg key={m.id} m={m} latest={m.id === lastRead} price={price} onUse={onUse} ai={ai} base={base} />
+          : m.k === "text" ? <div key={m.id} className="aic-a" data-testid="ai-answer"><Markdown text={m.text} />{m.by && <p className="src" data-testid="ai-by">Respondido por {m.by}{m.switched ? (m.by === "TRADEON" ? ", porque as outras IAs estavam sem limite" : ", porque a escolhida estava sem limite") : ""}</p>}</div> : <p key={m.id} className="note warn" role="alert">{m.text}{m.plan && <> <a href="/assinatura">Ver planos</a></>}</p>)}
+        {ai.busy && <p className="aic-think" role="status">{ai.busy === "read" ? `Buscando as velas de ${base}` : "Pensando"}<span className="ai-dots" /></p>}
+      </div>
+    </section>
+  );
+}

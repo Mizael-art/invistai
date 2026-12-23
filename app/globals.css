@@ -1890,3 +1890,45 @@ details.card>:is(form,div):not([class*=ac-]){padding:0 20px 18px}
 /* .sec é também o título de grupo do menu lateral: o cartão de segurança herdava caixa alta, letra miúda e margem extra */
 .card.sec{margin:0;font-size:14px;font-weight:400;letter-spacing:normal;text-transform:none;color:var(--tx)}
 @media (max-width:560px){.cv-filters{display:grid;grid-template-columns:1fr 1fr}.cv-filters :is(input,select){width:100%;max-width:none}.cv-filters>input:not([type=hidden]),.cv-filters>.btn{grid-column:1/-1}.cv-filters select{padding-left:14px;padding-right:30px;text-overflow:ellipsis}}
+
+/* ---------- IA que analisa e desenha no gráfico ---------- */
+.aic-ov{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
+.aic-ovx{position:absolute;left:8px;bottom:34px;z-index:4;border:1px solid var(--bd2);background:color-mix(in srgb,var(--sf) 88%,transparent);color:var(--tx);border-radius:99px;font:600 12px/1 inherit;font-family:inherit;padding:0 12px;min-height:32px;cursor:pointer}
+.aic-chart{position:relative}.aic-live{position:absolute;left:10px;top:94px;z-index:5;display:inline-flex;align-items:center;gap:7px;margin:0;padding:6px 11px;border-radius:99px;font-size:12px;background:color-mix(in srgb,var(--sf) 90%,transparent);border:1px solid color-mix(in srgb,var(--g) 40%,var(--bd));color:var(--tx);pointer-events:none}.aic-live i{width:7px;height:7px;border-radius:50%;background:var(--g);box-shadow:0 0 9px var(--g)}
+.aic-read .ai-score{white-space:nowrap}
+.aic{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.aic>*{min-width:0}
+.aic-log{display:flex;flex-direction:column;gap:12px;background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:14px}
+.aic-hi b{font-size:16px}.aic-hi p{margin:4px 0 0;font-size:13.5px;line-height:1.5}
+.aic-msgs{display:flex;flex-direction:column;gap:12px}.aic-msgs:empty{display:none}
+.aic-u{align-self:flex-end;max-width:88%;margin:0;background:var(--gd);border:1px solid color-mix(in srgb,var(--g) 26%,transparent);border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:14px;overflow-wrap:anywhere}
+.aic-a{font-size:14px;line-height:1.55}.aic-a .ai-md>:last-child{margin-bottom:0}
+.aic-think{margin:0;color:var(--mt);font-size:13.5px}
+.aic-read{display:flex;flex-direction:column;gap:12px;min-width:0}
+.aic-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13.5px}
+.aic-steps li{display:flex;align-items:center;gap:9px;color:var(--tx)}.aic-steps li[data-ok=true]{color:var(--mt)}
+.aic-steps small{margin-left:auto;font-size:11.5px;color:var(--mt);font-variant-numeric:tabular-nums;white-space:nowrap}
+.aic-steps i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--bd2);border-top-color:var(--g);animation:aicspin .8s linear infinite}
+.aic-steps li[data-ok=true] i{animation:none;border-color:var(--g);background:radial-gradient(circle,var(--g) 0 3px,transparent 3.5px)}
+@keyframes aicspin{to{transform:rotate(1turn)}}
+.aic-text{display:flex;flex-direction:column;gap:12px}.aic-text h3{margin:0 0 3px;font-size:14px;color:var(--g-tx)}.aic-text .ai-md{font-size:14px;line-height:1.55}.aic-text .ai-md p:last-child{margin-bottom:0}
+.aic-lk{border:0;background:none;padding:4px 0;color:var(--g-tx);font:inherit;text-decoration:underline;cursor:pointer}
+.aic-ask{display:flex;flex-direction:column;gap:8px}
+.aic-chips{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.aic-chips::-webkit-scrollbar{display:none}.aic-chips>*{flex:none}
+.aic-run{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:99px;min-height:38px;padding:0 16px;background:var(--g);color:var(--on);font:inherit;font-size:14px;font-weight:700;cursor:pointer}.aic-run:disabled{opacity:.6}
+.aic-ask form{display:flex;align-items:center;gap:9px;border:1px solid color-mix(in srgb,var(--g) 38%,var(--bd));background:var(--sf);border-radius:99px;padding:5px 5px 5px 15px}
+.aic-ask form:focus-within{border-color:var(--g);box-shadow:0 0 0 3px color-mix(in srgb,var(--g) 18%,transparent)}
+.aic-ask form>svg{flex:none;color:var(--g-tx)}
+.aic-ask input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;outline:0;color:var(--tx);font:inherit;font-size:16px;padding:0;height:40px;min-height:0}
+.aic-ask form button{flex:none;width:40px;height:40px;border-radius:50%;border:0;background:var(--g);color:var(--on);display:grid;place-items:center;cursor:pointer}.aic-ask form button:disabled{background:var(--sf2);color:var(--mt)}
+@media (max-width:1099px){.aic-ask{order:1}.aic-log{order:2}}
+@media (min-width:1100px){.aic-live{display:none}
+  .tt[data-ai=true] .tt-grid{grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"a c" "d c"}.tt[data-ai=true] .tt-b{display:none}
+  .aic[data-ai=true]{grid-template-columns:320px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;height:640px}
+  .aic[data-ai=true] .aic-chart{grid-column:2;grid-row:1/3}.aic[data-ai=true] .aic-chart .tt-chart{height:100%;display:flex;flex-direction:column}.aic[data-ai=true] .tt-cvw{flex:1;min-height:0}.aic[data-ai=true] .tt-cv{height:100%}
+  .aic[data-ai=true] .aic-log{grid-column:1;grid-row:1;overflow-y:auto;scrollbar-width:thin}.aic[data-ai=true] .aic-ask{grid-column:1;grid-row:2}
+}
+@media (max-width:860px){.tt[data-ai=true] .bx-price{display:none}.aic-chart{scroll-margin-top:78px}.tt[data-view=chart][data-ai=true] .bx-bar{display:none}.aic[data-ai=true] .tt-cv{height:max(380px,54svh)}}
+@media (prefers-reduced-motion:reduce){.aic-steps i{animation:none}}
+.ai-pick{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--bd2);border-radius:99px;padding:0 6px 0 12px;font-size:13px;color:var(--mt);max-width:100%;margin-right:auto}
+.ai-pick select{border:0!important;background:transparent!important;box-shadow:none!important;color:var(--tx);font:inherit;font-weight:600;min-height:36px;height:36px;padding:0 4px;width:auto;max-width:210px;cursor:pointer}.ai-pick option{background:var(--sf);color:var(--tx)}
+.ai-acts{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ai-foot .ai-pick{align-self:flex-start;margin-bottom:8px}

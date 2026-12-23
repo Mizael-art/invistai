@@ -31,8 +31,8 @@ export const GUIDES: Guide[] = [
     ] },
   { slug: "ia", title: "IA TRADEON", icon: "sparkle", time: "2 min", summary: "Peça para a IA analisar um contrato e leve a sugestão para a ordem.",
     steps: [
-      { title: "Onde fica", text: "No Operar, toque na aba “IA TRADEON” embaixo do gráfico. Escolha o estilo (scalp, day trade ou swing) e toque em Analisar.", shot: "ia-terminal" },
-      { title: "O que ela responde", text: "Quando encontra uma boa oportunidade, a IA mostra entrada, stop, alvo e o motivo. Quando não encontra, ela responde “aguardar” — e isso também é uma resposta útil." },
+      { title: "Onde fica", text: "No Operar, abra o gráfico, escolha o tempo (15m, 1h…) e toque em “Analisar meu gráfico”, logo embaixo dele.", shot: "ia-terminal" },
+      { title: "O que ela responde", text: "Ela marca nas velas a estrutura, a liquidez e os FVGs, desenha a ideia de trade com entrada, stop e alvo e explica cada parte. Sem trade bom, responde “aguardar”. Você também pode perguntar o que quiser na barra embaixo do gráfico." },
       { title: "Usar a sugestão", text: "Toque em “Usar no formulário”: o formulário fica preenchido. Você revisa e decide se envia. A IA nunca envia ordens sozinha." },
       { title: "Oportunidades e Calls", text: "Em Oportunidades a IA procura o melhor trade entre todos os contratos. Em Calls (VIP) chegam sinais confirmados com stop e alvos, e você recebe aviso no celular." },
     ] },

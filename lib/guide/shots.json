@@ -299,15 +299,33 @@
    },
    {
     "n": 2,
-    "x": 67.16,
-    "y": 51.66,
-    "label": "Pedir a análise"
+    "x": 4.1,
+    "y": 25.24,
+    "label": "Tempo das velas"
    },
    {
     "n": 3,
-    "x": 4.62,
-    "y": 46.45,
-    "label": "Estilo: day trade ou swing"
+    "x": 4.1,
+    "y": 90.25,
+    "label": "Pedir a análise"
+   },
+   {
+    "n": 4,
+    "x": 14.87,
+    "y": 96.42,
+    "label": "Perguntar sobre o gráfico"
+   }
+  ]
+ },
+ "ia-resultado": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 7.95,
+    "y": 98,
+    "label": "Resposta da IA: trade com entrada, stop e alvo — ou 'aguardar'"
    }
   ]
  },
