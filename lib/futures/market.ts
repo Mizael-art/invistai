@@ -5,6 +5,8 @@ export interface Instrument {
   symbol: string; base: string; quote: string; settle: string; category: Category; contractType: string; status: string;
   tickSize: number; qtyStep: number; minQty: number; maxQty: number | null; minNotional: number | null;
   minLeverage: number; maxLeverage: number; priceScale: number; launchTime: number | null;
+  /** Contrato de ação, índice, metal ou energia (TradFi), e não de cripto. */
+  tradfi: boolean;
 }
 export interface Ticker {
   symbol: string; last: number | null; mark: number | null; index: number | null; change24hPct: number | null;
@@ -29,11 +31,14 @@ async function get(base: string, path: string, params: Record<string, string>, i
   if (!r.ok) throw new Error(`http_${r.status}`);
   const j = (await r.json()) as Res; if (j.retCode !== 0) throw new Error(`bybit_${j.retCode}`); return j.result ?? {};
 }
+/** A corretora marca a região do ativo nos contratos TradFi (`marketRegion`). Metais e energia podem vir sem a marca, por isso a lista de nomes também vale. */
+const TRADFI = new Set("XAU XAG XPT XPD XCU CL BZ NG WTI BRENT SPX SPY QQQ NDX NAS100 US500 US30 DIA IWM SOXL SOXS SOXX TQQQ SQQQ EWY KORU MSTR MU NVDA SKHYNIX SKHY SAMSUNG HYUNDAI SNDK SNXX SPCX TSLA AAPL AMZN GOOGL GOOG META MSFT COIN HOOD CRCL INTC AMD PLTR TSM AVGO ORCL ASML ARM SMCI NFLX BABA RKLB CRWV IREN MARA RIOT GME AMC DELL WDC STX LITE COHR".split(" "));
+export const isTradfi = (x: Record<string, unknown>) => !!x.marketRegion || /stock|equit|index|etf|commod|metal|energy|forex|tradfi/i.test(String(x.symbolType ?? "")) || TRADFI.has(String(x.baseCoin ?? "").toUpperCase());
 export function parseInstrument(x: Record<string, unknown>, category: Category): Instrument {
   const lot = (x.lotSizeFilter ?? {}) as Record<string, unknown>, pf = (x.priceFilter ?? {}) as Record<string, unknown>, lf = (x.leverageFilter ?? {}) as Record<string, unknown>;
   return { symbol: String(x.symbol), base: String(x.baseCoin ?? ""), quote: String(x.quoteCoin ?? ""), settle: String(x.settleCoin ?? ""), category, contractType: String(x.contractType ?? ""),
     status: String(x.status ?? ""), tickSize: n(pf.tickSize) ?? 0, qtyStep: n(lot.qtyStep) ?? 0, minQty: n(lot.minOrderQty) ?? 0, maxQty: n(lot.maxOrderQty),
-    minNotional: n(lot.minNotionalValue), minLeverage: n(lf.minLeverage) ?? 1, maxLeverage: n(lf.maxLeverage) ?? 1, priceScale: n(x.priceScale) ?? 2, launchTime: n(x.launchTime) };
+    minNotional: n(lot.minNotionalValue), minLeverage: n(lf.minLeverage) ?? 1, maxLeverage: n(lf.maxLeverage) ?? 1, priceScale: n(x.priceScale) ?? 2, launchTime: n(x.launchTime), tradfi: isTradfi(x) };
 }
 /** Todos os contratos perpétuos/futuros da categoria (paginado). Só status Trading entra como negociável; os demais vêm marcados. */
 export async function fetchInstruments(base: string, category: Category, init?: RequestInit): Promise<Instrument[]> {
