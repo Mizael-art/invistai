@@ -73,6 +73,7 @@ export const ORDER_ERR: Record<string, string> = {
   trading_disabled: "O envio de ordens está desligado nesta conexão. Ative em Minha corretora → Envio de ordens.",
   not_isolated: "Adicionar ou retirar margem só vale para posição em margem isolada.",
   trade_permission_required: "A chave não tem permissão de negociar futuros. Crie uma chave com 'Contratos/Futuros' (sem saque) e reconecte.",
+  cross_no_stop: "Margem cruzada e sem stop: a perda pode passar da margem e atingir o saldo da conta, acima do seu limite. Coloque um stop ou use margem isolada na corretora.", 
   risk_limit: "A perda estimada no stop passa do seu limite por ordem.", leverage_limit: "A alavancagem passa do seu limite (ou do máximo do contrato).",
   daily_limit: "Limite de ordens do dia atingido.", symbol_unavailable: "Contrato indisponível nesta corretora.", price_unavailable: "Sem preço da corretora agora. Tente de novo.",
   stop_crossed: "O preço já passou do stop — o setup perdeu a validade.", stop_wrong_side: "O stop está do lado errado da entrada.", target_wrong_side: "O alvo está do lado errado da entrada.",

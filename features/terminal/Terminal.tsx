@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { fmtCompact, decimals, isInterval, type Instrument, type IntervalKey, type Ticker } from "@/lib/futures/market";
 import type { AccountSnapshot } from "@/lib/broker/types";
 import type { ConnLite } from "@/features/trading/types";
+import { isIsolated } from "@/lib/broker/risk";
 import { Chart, type Level } from "./Chart";
 import { OrderBook, OrderBookSide } from "./OrderBook";
 import { OrderForm, type Prefill } from "./OrderForm";
@@ -137,7 +138,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
         {chartArea}
         <div className="tt-b"><div className="tt-bfull"><OrderBook book={stream.book} ticker={tk} tick={tick} trades={stream.trades} onPrice={(p) => setPicked(p)} /></div>
           <div className="tt-bside"><OrderBookSide book={stream.book} ticker={tk} tick={tick} base={name} countdown={cd} onPrice={(p) => setPicked(p)} onChart={() => setView("chart")} /></div></div>
-        <div className="tt-c">{fromCall && <p className="call-note" role="status" data-testid="from-call"><span><b>Preenchido com a call.</b> Informe a quantidade e confira antes de enviar.</span><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setFromCall(false)}>✕</button></p>}<OrderForm inst={inst} ticker={tk} conn={conn} available={available} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
+        <div className="tt-c">{fromCall && <p className="call-note" role="status" data-testid="from-call"><span><b>Preenchido com a call.</b> Informe a quantidade e confira antes de enviar.</span><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setFromCall(false)}>✕</button></p>}<OrderForm inst={inst} ticker={tk} conn={conn} available={available} equity={snap?.equityUsd ?? null} isolated={conn?.exchange === "demo" || isIsolated(snap?.isolated, symbol)} pickedPrice={picked} onDraft={setDraft} onSent={() => setTimeout(loadSnap, 1200)} prefill={prefill} position={position} initialSide={side0} /></div>
         <div className="tt-d"><AccountPanel conn={conn} snap={snap} loading={snapLoading} error={snapErr} onRefresh={loadSnap} onSymbol={setSymbol} onAi={openAi} admin={admin} symbol={symbol} /></div>
       </div>
       <div className="bx-bar" data-testid="bx-bar"><button type="button" className="bx-bl" onClick={() => goTrade("long")}><span>Long</span><b className="mono">{fp(tk?.ask1 ?? tk?.last)}</b></button>

@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, ExchangeReject, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, iso, num, type MarginInfo, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
 /** Bybit API v5. Assinatura: HMAC-SHA256(timestamp + apiKey + recvWindow + query|corpo JSON). Conta real ou testnet conforme a conexão. */
 const base = (c?: Creds) => (c?.env === "testnet" ? process.env.BYBIT_TESTNET_URL || "https://api-testnet.bybit.com" : process.env.BYBIT_BASE_URL || "https://api.bybit.com").replace(/\/$/, "");
@@ -65,7 +65,7 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
   return { exchange: "bybit", fetchedAt: new Date().toISOString(), permissions: perms,
     equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: acct ? num(acct.totalAvailableBalance) : null, unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
     realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
-    balances, positions: pos, openOrders: ord, trades: [...tr(execLinear, "Futuros USDT"), ...tr(execSpot, "Spot")].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors };
+    balances, positions: pos, openOrders: ord, trades: [...tr(execLinear, "Futuros USDT"), ...tr(execSpot, "Spot")].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors, isolated: acctMode === "isolated" };
 }
 
 // ------------------------------------------------------------------ negociação (futuros lineares USDT, modo de posição única)
@@ -80,6 +80,11 @@ export async function bybitRules(c: Creds, symbol: string): Promise<SymbolRules 
 }
 export async function bybitMark(c: Creds, symbol: string): Promise<number | null> {
   const x = list(await pub(c, "/v5/market/tickers", { category: "linear", symbol }))[0]; return x ? num(x.markPrice) ?? num(x.lastPrice) : null;
+}
+/** Na conta unificada o modo de margem vale para a conta inteira. */
+export async function bybitMarginInfo(c: Creds): Promise<MarginInfo> {
+  const [info, wallet] = await Promise.all([get(c, "/v5/account/info").catch(() => null), get(c, "/v5/account/wallet-balance", { accountType: "UNIFIED" }).catch(() => null)]);
+  return { isolated: info?.marginMode === "ISOLATED_MARGIN", equity: wallet ? num(list(wallet)[0]?.totalEquity) : null };
 }
 const STATUS: Record<string, OrderStatus> = { New: "accepted", Untriggered: "accepted", PartiallyFilled: "partially_filled", Filled: "filled", Cancelled: "cancelled", PartiallyFilledCanceled: "filled", Deactivated: "cancelled", Rejected: "rejected" };
 /** Situação da ordem pelo nosso ID (orderLinkId): abertas e, se já saiu delas, histórico. null = a corretora não conhece a ordem. */

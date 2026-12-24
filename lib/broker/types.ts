@@ -15,13 +15,17 @@ export interface AccountSnapshot {
   equityUsd: number | null; availableUsd: number | null; unrealizedPnlUsd: number | null; realizedPnl7dUsd: number | null;
   balances: Balance[]; positions: Position[]; openOrders: OpenOrder[]; trades: Trade[]; closedPnl: ClosedPnl[];
   errors: { section: string; code: string }[];
+  /** Margem isolada: na conta inteira (true/false) ou só nestes contratos (lista). */
+  isolated?: boolean | string[];
 }
+/** Modo de margem do contrato e patrimônio de futuros. isolated = false quando a corretora não informa. */
+export interface MarginInfo { isolated: boolean; equity: number | null }
 export class BrokerError extends Error {
   constructor(public code: "invalid_key" | "permission_denied" | "ip_not_allowed" | "rate_limited" | "unavailable" | "invalid_response" | "withdraw_enabled" | "read_disabled", msg?: string) { super(msg ?? code); }
 }
 export type Env = "live" | "testnet";
 export interface Creds { apiKey: string; apiSecret: string; env?: Env }
-/** Ordem de futuros perpétuos USDT (modo de posição única). Stop-loss é obrigatório. */
+/** Ordem de futuros perpétuos USDT (modo de posição única). Stop-loss opcional: sem ele, a perda máxima segue o modo de margem (lib/broker/risk.ts). */
 /** type "conditional": ordem a mercado disparada quando o preço de marcação cruza `price` (gatilho). reduceOnly só para TP/SL parcial. */
 export interface OrderReq { symbol: string; side: "long" | "short"; type: "market" | "limit" | "conditional"; qty: number; price: number | null; reduceOnly?: boolean; stopLoss: number | null; takeProfit: number | null; leverage: number; clientId: string }
 export type OrderStatus = "accepted" | "filled" | "partially_filled" | "rejected" | "cancelled" | "unknown";

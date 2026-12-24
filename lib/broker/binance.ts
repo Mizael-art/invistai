@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, ExchangeReject, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, iso, num, type MarginInfo, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
 /** Binance: spot (api) e futuros USDT-M (fapi). Assinatura HMAC-SHA256 da query com timestamp. Testnet: só futuros (testnet.binancefuture.com). */
 const spotBase = () => (process.env.BINANCE_BASE_URL || "https://api.binance.com").replace(/\/$/, "");
@@ -60,7 +60,7 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
   return { exchange: "binance", fetchedAt: new Date().toISOString(), permissions: perms,
     equityUsd: spot || fAcct ? spotUsd + (fEquity ?? 0) : null, availableUsd: fAcct ? num(fAcct.availableBalance) : null,
     unrealizedPnlUsd: fAcct ? num(fAcct.totalUnrealizedProfit) : null, realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
-    balances, positions: pos, openOrders: ord, trades: trades.sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors: errors.filter((e) => e.section !== "prices") };
+    balances, positions: pos, openOrders: ord, trades: trades.sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors: errors.filter((e) => e.section !== "prices"), isolated: fPos.filter((p) => String(p.marginType ?? "").toLowerCase() === "isolated").map((p) => String(p.symbol)) };
 }
 
 // ------------------------------------------------------------------ negociação (futuros USDT-M, modo de posição única)
@@ -91,6 +91,12 @@ export async function binanceQuery(c: Creds, symbol: string, clientId: string): 
   throw new BrokerError("unavailable");
 }
 const reject = (r: { j: unknown; status: number }) => { const e = r.j as BnErr | null; return new ExchangeReject(`${e?.msg ?? "recusada"} (${e?.code ?? r.status})`); };
+/** Na Binance o modo de margem é por contrato. */
+export async function binanceMarginInfo(c: Creds, symbol: string): Promise<MarginInfo> {
+  const [pos, acct] = await Promise.all([get(c, futBase(c), "/fapi/v2/positionRisk", { symbol }).catch(() => null), get(c, futBase(c), "/fapi/v2/account").catch(() => null)]);
+  const p = Array.isArray(pos) ? (pos as Record<string, unknown>[]).find((x) => x.symbol === symbol) : undefined;
+  return { isolated: String(p?.marginType ?? "").toLowerCase() === "isolated", equity: num((acct as Record<string, unknown> | null)?.totalMarginBalance) };
+}
 export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const fb = futBase(c); const side = o.side === "long" ? "BUY" : "SELL", exit = o.side === "long" ? "SELL" : "BUY";
   const lev = await call(c, "POST", fb, "/fapi/v1/leverage", { symbol: o.symbol, leverage: String(o.leverage) }); if (!lev.ok) throw reject(lev);
