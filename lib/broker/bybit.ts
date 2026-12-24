@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, ExchangeReject, iso, num, type MarginInfo, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, IsolatedBlocked, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
 /** Bybit API v5. Assinatura: HMAC-SHA256(timestamp + apiKey + recvWindow + query|corpo JSON). Conta real ou testnet conforme a conexão. */
 const base = (c?: Creds) => (c?.env === "testnet" ? process.env.BYBIT_TESTNET_URL || "https://api-testnet.bybit.com" : process.env.BYBIT_BASE_URL || "https://api.bybit.com").replace(/\/$/, "");
@@ -81,10 +81,20 @@ export async function bybitRules(c: Creds, symbol: string): Promise<SymbolRules 
 export async function bybitMark(c: Creds, symbol: string): Promise<number | null> {
   const x = list(await pub(c, "/v5/market/tickers", { category: "linear", symbol }))[0]; return x ? num(x.markPrice) ?? num(x.lastPrice) : null;
 }
-/** Na conta unificada o modo de margem vale para a conta inteira. */
-export async function bybitMarginInfo(c: Creds): Promise<MarginInfo> {
-  const [info, wallet] = await Promise.all([get(c, "/v5/account/info").catch(() => null), get(c, "/v5/account/wallet-balance", { accountType: "UNIFIED" }).catch(() => null)]);
-  return { isolated: info?.marginMode === "ISOLATED_MARGIN", equity: wallet ? num(list(wallet)[0]?.totalEquity) : null };
+const BLOCK = "Sua conta está em margem cruzada e tem posição ou ordem aberta. O TRADEON só opera em margem isolada: feche ou cancele o que está aberto, ou mude para isolada na corretora, e tente de novo.";
+/** Garante margem ISOLADA antes de abrir. Na conta unificada da Bybit o modo vale para a conta inteira, por isso só muda se não houver nada aberto.
+ *  dry = só confere se dá, sem mudar. Se a corretora não responder, o erro sobe e nada é enviado. */
+export async function bybitIsolate(c: Creds, dry = false): Promise<void> {
+  const isolated = async () => (await get(c, "/v5/account/info")).marginMode === "ISOLATED_MARGIN";
+  if (await isolated()) return;
+  const [a, b, d, e, f] = await Promise.all([get(c, "/v5/position/list", { category: "linear", settleCoin: "USDT", limit: "200" }), get(c, "/v5/position/list", { category: "linear", settleCoin: "USDC", limit: "200" }), get(c, "/v5/position/list", { category: "inverse", limit: "200" }),
+    get(c, "/v5/order/realtime", { category: "linear", settleCoin: "USDT", limit: "50" }), get(c, "/v5/order/realtime", { category: "linear", settleCoin: "USDC", limit: "50" })]);
+  if ([a, b, d].some((r) => list(r).some((p) => (num(p.size) ?? 0) > 0)) || list(e).length || list(f).length) throw new IsolatedBlocked(BLOCK);
+  if (dry) return;
+  const r = await raw(c, "POST", "/v5/account/set-margin-mode", {}, { setMarginMode: "ISOLATED_MARGIN" });
+  if (await isolated()) return;
+  const why = (r.result?.reasons as { reasonMsg?: string }[] | undefined)?.[0]?.reasonMsg ?? r.retMsg ?? "";
+  throw new IsolatedBlocked(`A Bybit não aceitou passar sua conta para margem isolada${why ? ` (${why.slice(0, 80)})` : ""}. Nada foi enviado.`);
 }
 const STATUS: Record<string, OrderStatus> = { New: "accepted", Untriggered: "accepted", PartiallyFilled: "partially_filled", Filled: "filled", Cancelled: "cancelled", PartiallyFilledCanceled: "filled", Deactivated: "cancelled", Rejected: "rejected" };
 /** Situação da ordem pelo nosso ID (orderLinkId): abertas e, se já saiu delas, histórico. null = a corretora não conhece a ordem. */
@@ -96,6 +106,7 @@ export async function bybitQuery(c: Creds, symbol: string, clientId: string): Pr
   return null;
 }
 export async function bybitPlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
+  if (!o.reduceOnly) await bybitIsolate(c);
   const lev = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol: o.symbol, buyLeverage: String(o.leverage), sellLeverage: String(o.leverage) });
   if (lev.retCode !== 0 && lev.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${lev.retMsg ?? lev.retCode}`);   // 110043 = já está nessa alavancagem
   const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "long" ? "Buy" : "Sell", orderType: o.type === "limit" ? "Limit" : "Market", qty: fmt.qty,
@@ -131,6 +142,7 @@ export async function bybitCancelById(c: Creds, symbol: string, orderId: string)
 /* ---------- Operações para robôs (grid, DCA, combo) ---------- */
 import type { BotEx, BotOpenOrder, BotPosition } from "./bots";
 export const bybitBot = (c: Creds): BotEx => ({
+  isolate: (_symbol, dry) => bybitIsolate(c, dry),
   async setLeverage(symbol, lev) { const r = await raw(c, "POST", "/v5/position/set-leverage", {}, { category: "linear", symbol, buyLeverage: String(lev), sellLeverage: String(lev) }); if (r.retCode !== 0 && r.retCode !== 110043) throw new ExchangeReject(`alavancagem: ${r.retMsg ?? r.retCode}`); },
   async order(o) {
     const body: Record<string, unknown> = { category: "linear", symbol: o.symbol, side: o.side === "buy" ? "Buy" : "Sell", orderType: o.type === "market" ? "Market" : "Limit", qty: o.qty, positionIdx: 0, orderLinkId: o.clientId, timeInForce: o.type === "market" ? "IOC" : "GTC", reduceOnly: o.reduceOnly };

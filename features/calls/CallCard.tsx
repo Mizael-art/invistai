@@ -24,7 +24,7 @@ export function CallCard({ c, l, lang, href }: { c: VipCall; l: L; lang: Lang; h
   const body = (<>
     <div className="row sp cv-top"><div className="row" style={{ gap: 10, flexWrap: "nowrap" }}><Coin symbol={c.symbol.replace(/(USDT|USDC|USD|BRL)$/i, "").replace(/[^A-Z0-9]/gi, "").toUpperCase()} />
       <div className="cv-id"><b className="cv-sym">{c.symbol}</b><span className="row" style={{ gap: 6 }}><span className={`cv-dir ${c.direction}`}>{c.direction.toUpperCase()}</span><span className="cv-mk">{l[`cv.m.${c.market}`]}</span></span></div></div>
-      <div className="cv-tr"><span className="cv-arr" aria-hidden="true">↗</span>{c.leverage ? <span className="cv-lev num">{lv(c.leverage, lang)}x</span> : null}</div></div>
+      <div className="cv-tr"><span className="cv-arr" aria-hidden="true">↗</span>{c.leverage ? <span className="cv-lev num">{lang === "pt" ? "Isolada" : "Isolated"} {lv(c.leverage, lang)}x</span> : null}</div></div>
     <div className="cv-grid">
       <div className="cv-k"><span>{l["cv.entry"]}</span><b className="num">{lv(c.entry, lang)}</b></div>
       <div className="cv-k stop"><span>Stop</span><b className="num">{lv(c.stop, lang)}</b><small>{sgn(movePct(c, c.stop), lang)}</small></div>

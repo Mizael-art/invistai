@@ -47,6 +47,7 @@ export async function exchange(req, res, u, send) {
     if (p === "/v5/account/wallet-balance") { R({ list: [{ totalEquity: "1000", totalAvailableBalance: "900", totalPerpUPL: "0", coin: [{ coin: "USDT", walletBalance: "1000", availableToWithdraw: "900", usdValue: "1000" }] }] }); return true; }
     if (p === "/v5/position/add-margin") { (st.addMargin ||= []).push(b); R({}); return true; }
     if (p === "/v5/account/info" && st.mode.info === "fail") { send(200, { retCode: 10016, retMsg: "server error", result: {} }); return true; }
+    if (p === "/v5/account/set-margin-mode") { if (st.mode.bySwitch === "deny") send(200, { retCode: 3400045, retMsg: "Set margin mode failed", result: { reasons: [{ reasonCode: "3400000", reasonMsg: "borrowed" }] } }); else { st.marginMode = b.setMarginMode; R({ reasons: [] }); } return true; }
     if (p === "/v5/account/info") { R({ marginMode: st.marginMode ?? "REGULAR_MARGIN", unifiedMarginStatus: 3 }); return true; }
     if (p === "/v5/position/trading-stop") { const k = (st.prot ||= {})[b.symbol] ||= {}; if ("stopLoss" in b) { (st.stops ||= {})[b.symbol] = b.stopLoss; k.sl = b.stopLoss; } if ("takeProfit" in b) k.tp = b.takeProfit; if ("trailingStop" in b) { k.trail = b.trailingStop; k.act = b.activePrice ?? null; } R({}); return true; }
     if (p === "/v5/position/list") { const sym0 = u.searchParams.get("symbol");
@@ -68,8 +69,9 @@ export async function exchange(req, res, u, send) {
   if (sig !== createHmac("sha256", KEYS[k]).update(q.toString()).digest("hex")) { send(401, { code: -1022, msg: "Signature for this request is not valid." }); return true; }
   const P = Object.fromEntries(q); st.calls.push({ ex: "binance", env, p, method: req.method, b: P });
   if (p === "/sapi/v1/account/apiRestrictions") { send(200, { ipRestrict: false, enableReading: true, enableWithdrawals: false, enableSpotAndMarginTrading: false, enableFutures: true }); return true; }
-  if (p === "/fapi/v2/positionRisk" && P.symbol) { send(200, [{ symbol: P.symbol, positionAmt: "0", entryPrice: "0", leverage: "10", marginType: st.mode.bnMargin ?? "cross" }]); return true; }
-  if (p === "/fapi/v2/account" && st.mode.bnMargin) { send(200, { totalMarginBalance: "1000", assets: [] }); return true; }
+  if (p === "/fapi/v2/positionRisk" && P.symbol) { send(200, [{ symbol: P.symbol, positionAmt: st.mode.bnPos ?? "0", entryPrice: "0", leverage: "10", marginType: st.mode.bnMargin ?? "cross" }]); return true; }
+  if (p === "/fapi/v1/openOrders" && P.symbol) { send(200, []); return true; }
+  if (p === "/fapi/v1/marginType") { if (st.mode.bnMargin === P.marginType.toLowerCase()) send(400, { code: -4046, msg: "No need to change margin type." }); else if (st.mode.bnSwitch === "deny") send(400, { code: -4168, msg: "Unable to adjust to isolated-margin mode under the Multi-Assets mode." }); else { st.mode.bnMargin = P.marginType.toLowerCase(); send(200, { code: 200, msg: "success" }); } return true; }
   if (p === "/fapi/v1/leverage") { send(200, { symbol: P.symbol, leverage: +P.leverage }); return true; }
   if (p === "/fapi/v1/order" && req.method === "POST") {
     if (P.reduceOnly === "true") { st.calls.push({ ex: "binance", flatten: P.symbol }); send(200, { orderId: 999, status: "FILLED" }); return true; }

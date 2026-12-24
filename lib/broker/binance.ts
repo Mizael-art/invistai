@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { BrokerError, ExchangeReject, iso, num, type MarginInfo, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
+import { BrokerError, ExchangeReject, IsolatedBlocked, iso, num, type OrderReq, type OrderResult, type OrderStatus, type SymbolRules, type AccountSnapshot, type Balance, type ClosedPnl, type Creds, type OpenOrder, type Permissions, type Position, type Trade } from "./types";
 
 /** Binance: spot (api) e futuros USDT-M (fapi). Assinatura HMAC-SHA256 da query com timestamp. Testnet: só futuros (testnet.binancefuture.com). */
 const spotBase = () => (process.env.BINANCE_BASE_URL || "https://api.binance.com").replace(/\/$/, "");
@@ -91,14 +91,20 @@ export async function binanceQuery(c: Creds, symbol: string, clientId: string): 
   throw new BrokerError("unavailable");
 }
 const reject = (r: { j: unknown; status: number }) => { const e = r.j as BnErr | null; return new ExchangeReject(`${e?.msg ?? "recusada"} (${e?.code ?? r.status})`); };
-/** Na Binance o modo de margem é por contrato. */
-export async function binanceMarginInfo(c: Creds, symbol: string): Promise<MarginInfo> {
-  const [pos, acct] = await Promise.all([get(c, futBase(c), "/fapi/v2/positionRisk", { symbol }).catch(() => null), get(c, futBase(c), "/fapi/v2/account").catch(() => null)]);
-  const p = Array.isArray(pos) ? (pos as Record<string, unknown>[]).find((x) => x.symbol === symbol) : undefined;
-  return { isolated: String(p?.marginType ?? "").toLowerCase() === "isolated", equity: num((acct as Record<string, unknown> | null)?.totalMarginBalance) };
+/** Garante margem ISOLADA no contrato antes de abrir (na Binance o modo é por contrato). dry = só confere se dá, sem mudar. */
+export async function binanceIsolate(c: Creds, symbol: string, dry = false): Promise<void> {
+  const fb = futBase(c); const pos = ((await get(c, fb, "/fapi/v2/positionRisk", { symbol })) as Record<string, unknown>[]).filter((p) => p.symbol === symbol);
+  if (pos.length && pos.every((p) => String(p.marginType ?? "").toLowerCase() === "isolated")) return;
+  const open = (await get(c, fb, "/fapi/v1/openOrders", { symbol })) as unknown[];
+  if (pos.some((p) => (num(p.positionAmt) ?? 0) !== 0) || open.length) throw new IsolatedBlocked("Este contrato está em margem cruzada e tem posição ou ordem aberta. O TRADEON só opera em margem isolada: feche ou cancele o que está aberto, ou mude para isolada na Binance, e tente de novo.");
+  if (dry) return;
+  const r = await call(c, "POST", fb, "/fapi/v1/marginType", { symbol, marginType: "ISOLATED" });
+  if (r.ok || (r.j as BnErr | null)?.code === -4046) return;   // -4046: já está nesse modo
+  throw new IsolatedBlocked(`A Binance não aceitou margem isolada neste contrato (${((r.j as BnErr | null)?.msg ?? "erro").slice(0, 80)}). Se a conta usa vários ativos como margem, desligue essa opção na Binance. Nada foi enviado.`);
 }
 export async function binancePlace(c: Creds, o: OrderReq, fmt: { qty: string; price: string | null; sl: string | null; tp: string | null }): Promise<OrderResult> {
   const fb = futBase(c); const side = o.side === "long" ? "BUY" : "SELL", exit = o.side === "long" ? "SELL" : "BUY";
+  if (!o.reduceOnly) await binanceIsolate(c, o.symbol);
   const lev = await call(c, "POST", fb, "/fapi/v1/leverage", { symbol: o.symbol, leverage: String(o.leverage) }); if (!lev.ok) throw reject(lev);
   if (o.type === "conditional" && fmt.price) {   // ordem condicional pelo Algo Service: STOP_MARKET dispara a favor do rompimento, TAKE_PROFIT_MARKET contra
     const mk = await binanceMark(c, o.symbol); const up = mk != null && +fmt.price > mk; const buy = o.side === "long";
@@ -141,6 +147,7 @@ export async function binanceCancelById(c: Creds, symbol: string, orderId: strin
 /* ---------- Operações para robôs (grid, DCA, combo) ---------- */
 import type { BotEx, BotOpenOrder, BotPosition } from "./bots";
 export const binanceBot = (c: Creds): BotEx => ({
+  isolate: (symbol, dry) => binanceIsolate(c, symbol, dry),
   async setLeverage(symbol, lev) { const r = await call(c, "POST", futBase(c), "/fapi/v1/leverage", { symbol, leverage: String(lev) }); if (!r.ok) throw reject(r); },
   async order(o) {
     const p: Record<string, string> = { symbol: o.symbol, side: o.side === "buy" ? "BUY" : "SELL", type: o.type === "market" ? "MARKET" : "LIMIT", quantity: o.qty, newClientOrderId: o.clientId, newOrderRespType: "RESULT" };

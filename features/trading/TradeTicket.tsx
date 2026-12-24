@@ -13,6 +13,7 @@ const TRADE_URL = { bybit: (s: string, spot: boolean) => (spot ? `https://www.by
  *  Envio direto (futuros) só com a conexão com envio ligado, a caixa de confirmação marcada e o clique em "Enviar ordem".
  *  O resultado mostrado é o que a CORRETORA respondeu: "executada" só quando ela confirma a execução. */
 const ERRMSG: Record<string, string> = { trading_disabled: "Envio desligado nesta conexão.", trade_permission_required: "A chave não tem permissão de negociar futuros.", risk_limit: "A perda estimada passa do seu limite por ordem.",
+  isolated_blocked: "O TRADEON só opera em margem isolada, e sua conta está em cruzada com posição ou ordem aberta. Feche ou mude para isolada na corretora.",
   leverage_limit: "Alavancagem acima do seu limite.", daily_limit: "Limite de ordens do dia atingido.", stop_crossed: "O preço já passou do stop — setup inválido agora.", stop_wrong_side: "Stop do lado errado.",
   below_min_qty: "Quantidade abaixo do mínimo do contrato.", below_min_notional: "Valor abaixo do mínimo da corretora.", symbol_unavailable: "Contrato indisponível nesta corretora.", price_far: "Preço limite muito longe do atual.",
   plan_required: "Envio de ordens na conta real é dos planos Pro e Max.", rate_limited: "Muitas ordens seguidas. Aguarde.", invalid_key: "A corretora recusou a chave.", withdraw_enabled: "A chave tem saque habilitado — bloqueado.", ip_not_allowed: "A corretora bloqueou o IP.",

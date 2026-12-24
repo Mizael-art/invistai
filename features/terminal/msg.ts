@@ -2,7 +2,7 @@
 export const ERR: Record<string, string> = {
   trading_disabled: "O envio de ordens está desligado nesta conexão. Ative em Minha corretora → Envio de ordens.",
   trade_permission_required: "A chave não tem permissão de negociar futuros.", risk_limit: "A perda estimada no stop passa do seu limite por ordem.",
-  cross_no_stop: "Margem cruzada e sem stop: a perda pode passar da margem e atingir o saldo da conta, acima do seu limite. Coloque um stop ou use margem isolada na corretora.", 
+  isolated_blocked: "O TRADEON só opera em margem isolada, e sua conta está em cruzada com posição ou ordem aberta. Feche ou cancele o que está aberto, ou mude para isolada na corretora, e tente de novo.", 
   leverage_limit: "A alavancagem passa do seu limite (ou do máximo do contrato).", daily_limit: "Limite de ordens do dia atingido.", symbol_unavailable: "Contrato indisponível nesta corretora.",
   price_unavailable: "Sem preço da corretora agora. Tente de novo.", stop_crossed: "O preço já passou do stop.", stop_wrong_side: "O stop está do lado errado da entrada.",
   target_wrong_side: "O alvo está do lado errado da entrada.", below_min_qty: "Quantidade abaixo do mínimo do contrato.", below_min_notional: "Valor da ordem abaixo do mínimo da corretora.",

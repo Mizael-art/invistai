@@ -1,4 +1,4 @@
-/** Conta DEMO: simulador de futuros perpétuos USDT (margem cruzada, modo de posição única), com preços reais da Bybit.
+/** Conta DEMO: simulador de futuros perpétuos USDT (margem isolada, modo de posição única), com preços reais da Bybit.
  *  Funções puras sobre um estado JSON — as mesmas regras de uma corretora: taxas (taker 0,055% / maker 0,02%), slippage a mercado,
  *  ordens limite que executam quando o preço cruza, stop e alvo da posição, liquidação, margem disponível. */
 export interface DPos { symbol: string; side: "long" | "short"; size: number; avg: number; lev: number; sl: number | null; tp: number | null; opened: string; trail?: { dist: number; act: number | null; armed: boolean; best: number } | null }

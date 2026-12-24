@@ -18,7 +18,7 @@ export function VipCallCard({ c, l, lang, href }: { c: VipCall; l: Record<string
   const head = <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} result={c.status === "closed" ? c.gross_result_pct : null} lang={lang} fold={!!href}
     time={spanText(c.published_at ?? c.created_at, active ? Date.now() : Date.parse(c.closed_at ?? c.updated_at))}
     id={<><Coin symbol={c.symbol} size={40} /><span className="cl-id"><b>{c.symbol.replace("/", "")}</b><em className={up ? "up" : "dn"}>{up ? "Long" : "Short"}</em></span></>}
-    tags={<>{c.leverage ? <span className="cl-lev num">{lv(c.leverage, lang)}x</span> : null}<span className={`cl-st ${st[0]}`} data-testid="cv-status">{st[1]}</span>{c.targets_hit > 0 && <span className="cl-st pos">TP{c.targets_hit} ✓</span>}</>} />;
+    tags={<>{c.leverage ? <span className="cl-lev num">{lang === "pt" ? "Isolada" : "Isolated"} {lv(c.leverage, lang)}x</span> : null}<span className={`cl-st ${st[0]}`} data-testid="cv-status">{st[1]}</span>{c.targets_hit > 0 && <span className="cl-st pos">TP{c.targets_hit} ✓</span>}</>} />;
   const body = (<div className="vc-b">
     <p className="mt vc-say">{l[`cv.m.${c.market}`]} · {clock(c.published_at ?? c.created_at, lang)}. {up ? (pt ? "Ganha se o preço subir." : "Gains if price rises.") : (pt ? "Ganha se o preço cair." : "Gains if price falls.")}</p>
     <dl className="vc-lv">

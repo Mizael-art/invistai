@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { decimals, type Instrument, type Ticker } from "@/lib/futures/market";
 import type { ConnLite } from "@/features/trading/types";
-import { worstLossNoStop } from "@/lib/broker/risk";
 import type { Level } from "./Chart";
 import { errMsg, newId } from "./msg";
 
@@ -17,11 +16,13 @@ type Sent = { status: string; error: string | null; env?: string; avgPrice?: num
 export interface Prefill { side: Side; type: "market" | "limit"; price: number | null; stop: number; target: number | null; leverage: number; key: string; from?: "call" }
 export interface PosLite { side: Side; size: number }
 
+/** Aviso quando a conta ainda está em cruzada: a ordem muda o modo antes de abrir. */
+const SWITCH = { bybit: "Sua conta Bybit está em margem cruzada. Ao enviar, o TRADEON muda a conta inteira para margem isolada.", binance: "Este contrato está em margem cruzada. Ao enviar, o TRADEON muda este contrato para margem isolada.", demo: "" } as const;
 /** Formulário de ordem no estilo do app da Bybit (margem · alavancagem, disponível, tipo, quantidade com troca de unidade, régua 0–100%,
- *  Valor/Custo/Liquidação, TP/SL, Somente reduzir, Long e Short). Diferença TRADEON: TP/SL opcional (sem stop, o risco segue o modo de margem da conta),
+ *  Valor/Custo/Liquidação, TP/SL, Somente reduzir, Long e Short). Diferença TRADEON: TP/SL opcional (sem stop, a perda para na margem: toda abertura é em margem isolada),
  *  a perda no stop é mostrada antes e checada contra o seu limite, e a IA pode preencher o formulário. */
-export function OrderForm({ inst, ticker, conn, available, equity, isolated, pickedPrice, onDraft, onSent, prefill, position, initialSide }: {
-  inst: Instrument | null; ticker: Ticker | null; conn: ConnLite | null; available: number | null; equity: number | null; isolated: boolean; pickedPrice: number | null;
+export function OrderForm({ inst, ticker, conn, available, isolated, pickedPrice, onDraft, onSent, prefill, position, initialSide }: {
+  inst: Instrument | null; ticker: Ticker | null; conn: ConnLite | null; available: number | null; /** modo atual da conta; se for false, a ordem muda para isolada */ isolated: boolean; pickedPrice: number | null;
   onDraft: (l: Level[]) => void; onSent: () => void; prefill?: Prefill | null; position?: PosLite | null; initialSide?: Side | null;
 }) {
   const [type, setType] = useState<"market" | "limit" | "conditional">("market"); const [price, setPrice] = useState(""); const [qty, setQty] = useState("");
@@ -45,7 +46,7 @@ export function OrderForm({ inst, ticker, conn, available, equity, isolated, pic
     const q = q0 ? floorStep(unit === "coin" ? q0 : q0 / ref, inst.qtyStep) : 0; const notional = q * ref;
     const feeOpen = notional * FEE[ex][type === "limit" ? "maker" : "taker"]; const margin = notional / lev; const long = side === "long";
     const liq = long ? ref * (1 - 1 / lev + MMR) : ref * (1 + 1 / lev - MMR); const slv = tpsl ? num(sl) : null, tpv = tpsl ? num(tp) : null;
-    const loss = q ? (slv ? q * Math.abs(ref - slv) : worstLossNoStop({ side, notional, leverage: lev, isolated, equity })) + notional * FEE[ex].taker * 2 + (type !== "limit" ? notional * SLIP : 0) : null;
+    const loss = q ? (slv ? q * Math.abs(ref - slv) : margin) + notional * FEE[ex].taker * 2 + (type !== "limit" ? notional * SLIP : 0) : null;
     const gain = tpv && q ? q * Math.abs(tpv - ref) - notional * FEE[ex].taker * 2 : null;
     const slBad = slv !== null && (long ? slv >= ref : slv <= ref), tpBad = tpv !== null && (long ? tpv <= ref : tpv >= ref), slBeyondLiq = slv !== null && (long ? slv <= liq : slv >= liq);
     return { ref, q, notional, feeOpen, margin, liq, loss, gain, slBad, tpBad, slBeyondLiq, rr: loss && gain && loss > 0 ? gain / loss : null };
@@ -58,7 +59,7 @@ export function OrderForm({ inst, ticker, conn, available, equity, isolated, pic
     if (!(k.q > 0)) return "Informe a quantidade."; if (k.q < inst.minQty) return `Mínimo: ${inst.minQty} ${inst.base}.`;
     if (reduce) { if (!position || position.size <= 0) return "Sem posição para reduzir."; if ((side === "long" ? "short" : "long") !== position.side) return `Reduzir só fecha a posição ${position.side === "long" ? "Long" : "Short"}.`; return null; }
     if (k.slBad) return "Stop do lado errado."; if (k.tpBad) return "Alvo do lado errado."; if (k.slBeyondLiq) return "Stop além da liquidação.";
-    if (conn && k.loss != null && k.loss > conn.maxRiskUsd * 1.02) return tpsl && num(sl) ? "Perda no stop passa do seu limite." : isolated ? "Sem stop, a perda máxima (a margem) passa do seu limite por ordem." : "Margem cruzada sem stop: a perda pode atingir o saldo da conta. Coloque um stop.";
+    if (conn && k.loss != null && k.loss > conn.maxRiskUsd * 1.02) return tpsl && num(sl) ? "Perda no stop passa do seu limite." : "Sem stop, a perda máxima (a margem) passa do seu limite por ordem.";
     return null;
   };
   const wl = why("long"), ws = why("short");
@@ -98,10 +99,10 @@ export function OrderForm({ inst, ticker, conn, available, equity, isolated, pic
   return (
     <section className="tt-form bx" aria-label="Nova ordem">
       <div className="bx-row2">
-        <button type="button" className="bx-dd" onClick={() => setMarginInfo((v) => !v)} aria-expanded={marginInfo}>Margem<span aria-hidden>▾</span></button>
+        <button type="button" className="bx-dd" onClick={() => setMarginInfo((v) => !v)} aria-expanded={marginInfo}>Isolada<span aria-hidden>▾</span></button>
         <label className="bx-dd tt-lev"><span className="sr-only">Alavancagem</span><select value={lev} onChange={(e) => { setLev(+e.target.value); setPct(0); }} aria-label="Alavancagem">{levOpts.map((x) => <option key={x} value={x}>{x}x</option>)}</select></label>
       </div>
-      {marginInfo && <p className="bx-info">{ex === "demo" ? "A conta demo usa margem isolada." : isolated ? "Sua conta está em margem isolada neste contrato: sem stop, a perda para na margem." : "Margem cruzada (ou não informada pela corretora): sem stop, a perda pode passar da margem e atingir o saldo da conta."} {ex !== "demo" && <>O modo se altera na {ex === "binance" ? "Binance" : "Bybit"}.</>}</p>}
+      {marginInfo && <p className="bx-info">No TRADEON toda operação é em margem isolada: cada posição só arrisca a margem dela, nunca o resto do saldo.{!isolated && ` ${SWITCH[ex]}`}</p>}
       <div className="tt-kv bx-avail"><span>Disponível</span><b className="mono">{available != null ? `${f(available, 4)} USDT` : "—"}</b></div>
       <label className="bx-dd bx-type"><span className="sr-only">Tipo de ordem</span><select value={type} onChange={(e) => { const t = e.target.value as "market" | "limit" | "conditional"; setType(t); if (t === "conditional") setTpsl(false); }} aria-label="Tipo de ordem"><option value="market">Mercado</option><option value="conditional">Condicional (gatilho)</option><option value="limit">Limite</option></select></label>
       {type !== "market" && <label className="bx-in"><input className="mono" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={type === "conditional" ? "Preço de gatilho" : "Preço"} aria-label={type === "conditional" ? "Preço de gatilho" : "Preço"} /><span>USDT</span></label>}
@@ -115,7 +116,7 @@ export function OrderForm({ inst, ticker, conn, available, equity, isolated, pic
         <div><dt>Liquidação (est.)</dt><dd className="mono">{shown && shown.q ? f(shown.liq, dp) : "—"}</dd></div>
         {!reduce && <div className="bx-risk"><dt>{tpsl && num(sl) ? "Perda no stop" : "Perda máx. (sem stop)"} <i className="bx-tag">TRADEON</i></dt><dd className={`mono ${overRisk ? "dn" : ""}`}>{shown?.loss != null ? `${f(shown.loss)} USDT${shown.rr ? ` · R:R ${shown.rr.toFixed(2)}` : ""}` : "—"}</dd></div>}
       </dl>
-      {overRisk && conn && <p className="note warn" role="alert">{tpsl && num(sl) ? "A perda no stop" : isolated ? "Sem stop, a perda máxima (a margem)" : "Sem stop em margem cruzada, a perda pode atingir o saldo da conta e"} passa do seu limite por ordem ({f(conn.maxRiskUsd)} USDT). Reduza a quantidade{tpsl && num(sl) ? " ou aproxime o stop" : " ou coloque um stop"}.</p>}
+      {overRisk && conn && <p className="note warn" role="alert">{tpsl && num(sl) ? "A perda no stop" : "Sem stop, a perda máxima (a margem)"} passa do seu limite por ordem ({f(conn.maxRiskUsd)} USDT). Reduza a quantidade{tpsl && num(sl) ? " ou aproxime o stop" : " ou coloque um stop"}.</p>}
       {!reduce && <div className="tt-sltp bx-tpsl">
         <label className="bx-chk"><input type="checkbox" checked={tpsl} disabled={type === "conditional"} onChange={(e) => setTpsl(e.target.checked)} aria-label="TP/SL" data-testid="tpsl" /> TP/SL <small>opcional</small>{aiTag && <i className="bx-tag ai">preenchido pela IA</i>}</label>
         {tpsl && <><label className="bx-in sm"><input className="mono" inputMode="decimal" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="Take profit (opcional)" aria-label="Take profit" aria-invalid={!!shown?.tpBad} /></label>
@@ -136,12 +137,13 @@ export function OrderForm({ inst, ticker, conn, available, equity, isolated, pic
             <dl className="tt-sum">
               <div><dt>Tipo</dt><dd>{reduce ? "Mercado · somente reduzir" : type === "market" ? "Mercado" : type === "conditional" ? `Condicional · dispara em ${price}` : `Limite a ${price}`}</dd></div>
               <div><dt>Quantidade</dt><dd className="mono">{k.q.toFixed(qdp)} {inst.base}</dd></div>
-              {!reduce && <><div><dt>Valor · Alavancagem</dt><dd className="mono">{f(k.notional)} USDT · {lev}x</dd></div>
+              {!reduce && <><div><dt>Valor · Alavancagem</dt><dd className="mono">{f(k.notional)} USDT · {lev}x</dd></div><div><dt>Margem</dt><dd>Isolada</dd></div>
                 <div><dt>Stop-loss</dt><dd className="mono dn">{tpsl && sl ? sl : "sem stop"}</dd></div><div><dt>Take-profit</dt><dd className="mono up">{tpsl && tp ? tp : "—"}</dd></div>
-                <div><dt>{tpsl && num(sl) ? "Perda estimada no stop" : isolated ? "Perda máxima (margem)" : "Perda máxima (margem cruzada)"}</dt><dd className="mono">{f(k.loss)} USDT</dd></div></>}
+                <div><dt>{tpsl && num(sl) ? "Perda estimada no stop" : "Perda máxima (margem)"}</dt><dd className="mono">{f(k.loss)} USDT</dd></div></>}
             </dl>
+            {!reduce && !isolated && <p className="note">{SWITCH[ex]}</p>}
             {err && <p className="note warn" role="alert">{err}</p>}
-            <p className="risk-line">Futuros com alavancagem têm alto risco; {isolated || (tpsl && num(sl)) ? "você pode perder a margem." : "sem stop em margem cruzada, você pode perder o saldo da conta."} <a href="/termos" target="_blank">Aviso de risco</a></p>
+            <p className="risk-line">Futuros com alavancagem têm alto risco; você pode perder a margem. <a href="/termos" target="_blank">Aviso de risco</a></p>
             <div className="row"><button type="button" className="btn s" onClick={() => { setConfirm(null); setErr(null); }} disabled={busy}>Cancelar</button>
               <button type="button" className={`btn ${confirm === "long" ? "tt-long" : "tt-short"}`} onClick={() => send(confirm)} aria-busy={busy} disabled={busy}>{busy ? "Enviando…" : `Enviar ${confirm === "long" ? "Long" : "Short"}`}</button></div>
           </div>

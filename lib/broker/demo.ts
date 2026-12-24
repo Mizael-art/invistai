@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/server";
 const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
 import { cancel as dCancel, metrics, newState, place, position, setLeverage as dSetLev, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
 import type { BotEx } from "./bots";
-import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type MarginInfo, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
+import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
 
 /** Adaptador "corretora" da CONTA DEMO: mesmas funções da Bybit/Binance, mas executando no simulador com preços reais.
  *  O estado fica no banco (uma linha por usuário), gravado com versão (sem perder atualizações simultâneas). Creds.apiKey = id do usuário. */
@@ -44,8 +44,8 @@ export async function demoRules(_c: Creds, symbol: string): Promise<SymbolRules 
   return { qtyStep: i.qtyStep, minQty: i.minQty, minNotional: i.minNotional ?? 5, tickSize: i.tickSize, maxLeverage: i.maxLeverage };
 }
 export async function demoMark(_c: Creds, symbol: string): Promise<number | null> { return (await demoMarks([symbol]))[symbol] ?? null; }
-/** O simulador liquida cada posição sozinha, com a margem dela. */
-export async function demoMarginInfo(): Promise<MarginInfo> { return { isolated: true, equity: null }; }
+/** O simulador já é isolado: cada posição é liquidada sozinha, com a margem dela. */
+export async function demoIsolate(): Promise<void> {}
 const res = (o: { status: string; id: string; avg: number | null; filled: number; error?: string | null } | null, protection: OrderResult["protection"] = null): OrderResult | null => o && ({
   status: o.status === "new" ? (o.filled > 0 ? "partially_filled" : "accepted") : o.status === "filled" ? "filled" : o.status === "cancelled" ? "cancelled" : "rejected",
   exchangeOrderId: o.id, avgPrice: o.avg, filledQty: o.filled, error: o.error ?? null, protection });
@@ -76,7 +76,7 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
     realizedPnl7dUsd: st.closed.filter((x) => Date.parse(x.time) >= week).reduce((s, x) => s + x.pnl, 0),
     balances: [{ asset: "USDT", total: m.equity, free: m.available, usdValue: m.equity, account: "Demo" }],
     positions: st.positions.map((p) => { const mk = marks[p.symbol] ?? null; const pnl = mk ? upnl(p, mk) : null; return { symbol: p.symbol, side: p.side, size: p.size, entry: p.avg, mark: mk, pnl,
-      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, marginMode: "cross" as const, margin: (p.size * p.avg) / p.lev, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
+      pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, marginMode: "isolated" as const, margin: (p.size * p.avg) / p.lev, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
     openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.trigger ? "Condicional" : o.type === "limit" ? "Limit" : "Market", price: o.trigger ?? o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
     trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
     closedPnl: st.closed.filter((x) => Date.parse(x.time) >= week).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" })),

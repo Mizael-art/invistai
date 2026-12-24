@@ -1,20 +1,20 @@
-import { bybitCancel, bybitCancelById, bybitClose, bybitMarginInfo, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
-import { binanceCancel, binanceCancelById, binanceClose, binanceMarginInfo, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
+import { bybitCancel, bybitCancelById, bybitClose, bybitIsolate, bybitMark, bybitPlace, bybitQuery, bybitRules } from "./bybit";
+import { binanceCancel, binanceCancelById, binanceClose, binanceIsolate, binanceMark, binancePlace, binanceQuery, binanceRules } from "./binance";
 import { validateKey } from "./index";
-import { demoCancel, demoCancelById, demoClose, demoCloseLimit, demoLeverage, demoMarginInfo, demoMark, demoPlace, demoQuery, demoRules, demoTpSl, demoTrailing } from "./demo";
+import { demoCancel, demoCancelById, demoClose, demoCloseLimit, demoLeverage, demoIsolate, demoMark, demoPlace, demoQuery, demoRules, demoTpSl, demoTrailing } from "./demo";
 import { bybitCloseLimit, bybitLeverage, bybitMargin, bybitTpSl, bybitTrailing } from "./bybit";
 import { binanceCloseLimit, binanceLeverage, binanceMargin, binanceTpSl, binanceTrailing } from "./binance";
-import { worstLossNoStop } from "./risk";
-import { BrokerError, ExchangeReject, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
+import { BrokerError, ExchangeReject, IsolatedBlocked, type Creds, type Exchange, type OrderReq, type OrderResult, type SymbolRules } from "./types";
 
 /** Execução de ordens (futuros perpétuos USDT, modo de posição única). Regras fixas, que nenhum pedido muda:
- *  - stop-loss, se houver, do lado certo do preço; - perda estimada (no stop, ou a pior possível sem stop, com taxas e slippage) ≤ limite da conexão;
+ *  - margem SEMPRE isolada: a abertura nunca vai em cruzada; - stop-loss, se houver, do lado certo do preço;
+ *  - perda estimada (no stop, ou a margem inteira sem stop, com taxas e slippage) ≤ limite da conexão;
  *  - alavancagem ≤ limite da conexão e da corretora; - quantidade/preço arredondados às regras da corretora (sempre para menos risco);
  *  - a chave precisa ter negociação de futuros e NÃO pode ter saque (revalidado na hora). */
 const A = {
-  bybit: { close: bybitClose, cancelById: bybitCancelById, rules: bybitRules, mark: bybitMark, place: bybitPlace, query: bybitQuery, cancel: bybitCancel, margin: bybitMarginInfo, fee: 0.00055 },
-  binance: { close: binanceClose, cancelById: binanceCancelById, rules: binanceRules, mark: binanceMark, place: binancePlace, query: binanceQuery, cancel: binanceCancel, margin: binanceMarginInfo, fee: 0.0005 },
-  demo: { close: demoClose, cancelById: demoCancelById, rules: demoRules, mark: demoMark, place: demoPlace, query: demoQuery, cancel: demoCancel, margin: demoMarginInfo, fee: 0.00055 },
+  bybit: { close: bybitClose, cancelById: bybitCancelById, rules: bybitRules, mark: bybitMark, place: bybitPlace, query: bybitQuery, cancel: bybitCancel, isolate: (c: Creds, _s: string, dry: boolean) => bybitIsolate(c, dry), fee: 0.00055 },
+  binance: { close: binanceClose, cancelById: binanceCancelById, rules: binanceRules, mark: binanceMark, place: binancePlace, query: binanceQuery, cancel: binanceCancel, isolate: binanceIsolate, fee: 0.0005 },
+  demo: { close: demoClose, cancelById: demoCancelById, rules: demoRules, mark: demoMark, place: demoPlace, query: demoQuery, cancel: demoCancel, isolate: demoIsolate as (c: Creds, s: string, dry: boolean) => Promise<void>, fee: 0.00055 },
 } as const;
 export const SLIP_PCT = 0.1;
 
@@ -47,9 +47,10 @@ export async function preflight(ex: Exchange, c: Creds, o: OrderReq, limits: { m
   const qty = floorTo(o.qty, rules.qtyStep);
   if (!(qty > 0) || qty < rules.minQty) return { ok: false, reason: "below_min_qty" };
   const notional = qty * ref; if (notional < rules.minNotional) return { ok: false, reason: "below_min_notional" };
-  const fee = A[ex].fee; const mi = sl === null ? await A[ex].margin(c, o.symbol) : null;   // sem stop, a pior perda depende do modo de margem da conta
-  const estLoss = (mi ? worstLossNoStop({ side: o.side, notional, leverage: o.leverage, ...mi }) : qty * Math.abs(ref - sl!)) + notional * fee * 2 + (o.type === "market" ? notional * SLIP_PCT / 100 : 0);
-  if (estLoss > limits.maxRiskUsd * 1.02) return { ok: false, reason: mi && !mi.isolated ? "cross_no_stop" : "risk_limit" };
+  const fee = A[ex].fee;   // sem stop, a perda para na margem, porque a posição é isolada
+  const estLoss = (sl !== null ? qty * Math.abs(ref - sl) : notional / o.leverage) + notional * fee * 2 + (o.type === "market" ? notional * SLIP_PCT / 100 : 0);
+  if (estLoss > limits.maxRiskUsd * 1.02) return { ok: false, reason: "risk_limit" };
+  if (!o.reduceOnly) try { await A[ex].isolate(c, o.symbol, true); } catch (e) { if (e instanceof IsolatedBlocked) return { ok: false, reason: "isolated_blocked" }; throw e; }
   const price = o.type !== "market" ? roundTo(ref, rules.tickSize, "round") : null;
   return { ok: true, plan: { req: { ...o, qty, stopLoss: sl, takeProfit: tp, price }, ref, mark, rules, qty, estLoss, notional,
     fmt: { qty: fmtNum(qty, rules.qtyStep), price: price !== null ? fmtNum(price, rules.tickSize) : null, sl: sl !== null ? fmtNum(sl, rules.tickSize) : null, tp: tp !== null ? fmtNum(tp, rules.tickSize) : null } } };
@@ -59,6 +60,7 @@ export async function preflight(ex: Exchange, c: Creds, o: OrderReq, limits: { m
 export async function send(ex: Exchange, c: Creds, plan: Plan): Promise<OrderResult> {
   try { return await A[ex].place(c, plan.req, plan.fmt); }
   catch (e) {
+    if (e instanceof IsolatedBlocked) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e.reason.slice(0, 190), protection: null };   // parou antes de enviar
     if (e instanceof ExchangeReject) return { status: "rejected", exchangeOrderId: null, avgPrice: null, filledQty: null, error: e.reason.slice(0, 190), protection: null };
     const q = await A[ex].query(c, plan.req.symbol, plan.req.clientId).catch(() => undefined);
     if (q) return q;                                       // a corretora recebeu

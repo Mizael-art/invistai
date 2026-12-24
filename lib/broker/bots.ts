@@ -3,6 +3,8 @@ import type { SymbolRules } from "./types";
 export interface BotOpenOrder { clientId: string; side: "buy" | "sell"; price: number | null; qty: number; filled: number; reduceOnly: boolean }
 export interface BotPosition { side: "long" | "short"; size: number; avg: number; upnl: number; liq: number | null }
 export interface BotEx {
+  /** Garante margem isolada antes de abrir (Bybit e Binance). A conta demo já é isolada. dry = só confere. */
+  isolate?(symbol: string, dry?: boolean): Promise<void>;
   setLeverage(symbol: string, lev: number): Promise<void>;
   order(o: { symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: string; price?: string; reduceOnly: boolean; clientId: string }): Promise<string>;
   cancel(symbol: string, clientId: string): Promise<void>;
@@ -17,3 +19,10 @@ export interface BotEx {
   rules(symbol: string): Promise<SymbolRules | null>;
 }
 export interface BotFill { id: string; clientId: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: number }
+
+/** Robôs seguem a regra da plataforma: nenhuma abertura fora de margem isolada. Confere uma vez por contrato a cada ciclo; ordens que só reduzem nunca são barradas. */
+export function alwaysIsolated(ex: BotEx): BotEx {
+  if (!ex.isolate) return ex;
+  const seen = new Map<string, Promise<void>>(); const need = (s: string) => { let p = seen.get(s); if (!p) seen.set(s, (p = ex.isolate!(s))); return p; };
+  return { ...ex, async setLeverage(s, lev) { await need(s); return ex.setLeverage(s, lev); }, async order(o) { if (!o.reduceOnly) await need(o.symbol); return ex.order(o); } };
+}

@@ -103,8 +103,6 @@ try:
         check("alavancagem limitada ao limite da conexão (10x)", p3.locator(".tt-lev select option").last.inner_text() == "10x")
         p3.select_option(".tt-lev select", "5"); frm.get_by_label("Quantidade").fill("0.049")
         L, S = p3.locator(".tt-c .tt-go.tt-long"), p3.locator(".tt-c .tt-go.tt-short")
-        check("margem cruzada sem stop: bloqueia e pede stop", L.is_disabled() and "cruzada" in (L.get_attribute("title") or "").lower())
-        ex("/bybitx/__exmode?marginMode=ISOLATED_MARGIN"); p3.reload(); p3.wait_for_function("document.querySelector('.tt-acc') && document.querySelector('.tt-acc').innerText.includes('Nenhuma posição')", timeout=20000); p3.select_option(".tt-lev select", "5")
         frm.get_by_label("Quantidade").fill("0.003"); p3.wait_for_timeout(200)
         check("TP/SL opcional: sem stop a ordem é liberada e mostra a perda máxima (margem)", not L.is_disabled() and "Perda máx. (sem stop)" in frm.inner_text() and "opcional" in frm.inner_text())
         frm.get_by_label("Quantidade").fill("0.2"); p3.wait_for_timeout(200)

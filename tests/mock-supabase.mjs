@@ -329,7 +329,7 @@ http.createServer(async (req, res) => {
   // ----- Envio de ordens (mesmas regras da migração 23, testada em Postgres real) -----
   // segurança (espelho das funções 29)
   if (u.pathname === "/rest/v1/action_log") { const sub = subOf(req); if (!sub) return send(401, {}); return send(200, (globalThis.__alog ?? []).filter((x) => x.user_id === sub).slice().reverse().slice(0, 100)); }
-  const P29 = ["tfa_get", "tfa_setup", "tfa_mark", "tfa_status", "log_action", "admin_alert"];
+  const P29 = ["tfa_get", "tfa_setup", "tfa_mark", "tfa_status", "log_action", "admin_alert", "account_delete"];
   if (u.pathname.startsWith("/rest/v1/rpc/") && P29.includes(u.pathname.slice("/rest/v1/rpc/".length))) {
     const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req); const T = (globalThis.__tfa ||= new Map()); const L = (globalThis.__alog ||= []);
     if (fn === "tfa_status") return send(200, !!T.get(sub)?.enabled);
@@ -337,6 +337,7 @@ http.createServer(async (req, res) => {
     if (fn === "log_action") { L.push({ id: L.length + 1, user_id: b.p_user, at: new Date().toISOString(), kind: b.p_kind, ok: b.p_ok, account: b.p_account, symbol: b.p_symbol, detail: b.p_detail, device: b.p_device }); return send(200, null); }
     if (fn === "admin_alert") { for (const a of admins) addNotif(a, { kind: "admin_" + b.p_kind, category: "account", title: b.p_title, message: b.p_message, target: "/admin" }); return send(200, admins.size); }
     if (!sub) return send(401, { code: "28000" });
+    if (fn === "account_delete") { if (admins.has(sub)) return send(200, "admin_account"); (globalThis.__deleted ||= []).push(sub); return send(200, "ok"); }
     if (fn === "tfa_get") { const r = T.get(sub); return send(200, r ? [{ secret_enc: r.secret_enc, enabled: r.enabled, last_step: r.last_step }] : []); }
     if (fn === "tfa_setup") { if (T.get(sub)?.enabled) return send(400, { code: "22023", message: "already_enabled" }); T.set(sub, { secret_enc: b.p_secret_enc, enabled: false, last_step: null }); return send(200, null); }
     if (fn === "tfa_mark") { if (b.p_enabled === false) { T.delete(sub); return send(200, null); } const r = T.get(sub); if (r) { r.last_step = Math.max(r.last_step ?? 0, b.p_step); if (b.p_enabled != null) r.enabled = b.p_enabled; } return send(200, null); }

@@ -57,7 +57,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
           <dl className="bxp-grid">
             <div><dt>Quantidade ({x.symbol.replace(/USDT$/, "")})</dt><dd className="mono">{q(x.size)}</dd></div>
             <div><dt>Valor (USDT)</dt><dd className="mono">{f(value)}</dd></div>
-            <div className="r"><dt>Margem (USDT)</dt><dd className="mono">{f(margin, 4)}{iso && canAct && <button type="button" className="bxp-plus" onClick={() => setSheet({ kind: "margin", p: x })} aria-label="Adicionar ou retirar margem" data-testid="pos-margin">⊕</button>}</dd></div>
+            <div className="r"><dt>Margem (USDT)</dt><dd className="mono">{f(margin, 4)}{iso && canAct && conn?.exchange !== "demo" && <button type="button" className="bxp-plus" onClick={() => setSheet({ kind: "margin", p: x })} aria-label="Adicionar ou retirar margem" data-testid="pos-margin">⊕</button>}</dd></div>
             <div><dt>Preço de entrada</dt><dd className="mono">{px(x.entry)}</dd></div>
             <div><dt>Preço de marcação</dt><dd className="mono">{px(x.mark)}</dd></div>
             <div className="r"><dt>Liq. estimada</dt><dd className="mono liq">{px(x.liq)}</dd></div>
