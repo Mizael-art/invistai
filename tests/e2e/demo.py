@@ -68,7 +68,7 @@ try:
         check("robô da demo em execução", bot["status"] == "running", str(bot)[:200])
         # trocar para a conta real: plano grátis vê o paywall, sem perder a demo
         pg.goto(B + "/corretora"); pg.click("[data-testid=acct-switch]"); pg.click("[data-testid=acct-real]"); pg.wait_for_function("document.querySelector('[data-testid=acct-switch]')?.innerText.includes('Conta real')")
-        check("conta real no plano grátis: convite ao MAX", "MAX" in pg.inner_text("main"))
+        check("conta real no plano grátis: convite aos planos pagos", "Pro e Max" in pg.inner_text("main"))
         st, _ = api(pg, "POST", f"/api/broker/{D}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.01, "stopLoss": 55000, "leverage": 10, "confirmed": True})
         check("ordens na conexão demo seguem permitidas pelo ID", st == 201)
         # reiniciar a demo

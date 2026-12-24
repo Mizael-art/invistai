@@ -10,13 +10,13 @@ function fakeSb(plan: unknown, release: unknown = null) {
 const session = { access_token: "a".repeat(20), refresh_token: "r".repeat(20), expires_at: 123, user: { email: "x@t.com", user_metadata: { name: "Ana" } } } as never;
 
 describe("TRADEON Radar — liberação por plano", () => {
-  it("só PRO e MAX liberam; o mínimo exigido é PRO", () => {
-    expect([can("free", "radar"), can("pro", "radar"), can("max", "radar")]).toEqual([false, true, true]);
-    expect(minPlanFor("radar")).toBe("pro");
+  it("só o MAX libera", () => {
+    expect([can("free", "radar"), can("pro", "radar"), can("max", "radar")]).toEqual([false, false, true]);
+    expect(minPlanFor("radar")).toBe("max");
   });
   it("payload do app de desktop: plano do banco decide, tokens e links corretos", async () => {
     const vip = await licensePayload(fakeSb("max", { version: "1.2.0", notes: "x", size_bytes: 9, sha256: null }), session, "https://site");
-    expect(vip).toMatchObject({ ok: true, plan: "max", allowed: true, required: "pro", email: "x@t.com", name: "Ana", refresh_token: "r".repeat(20),
+    expect(vip).toMatchObject({ ok: true, plan: "max", allowed: true, required: "max", email: "x@t.com", name: "Ana", refresh_token: "r".repeat(20),
       check_every_s: CHECK_EVERY_S, offline_grace_s: OFFLINE_GRACE_S, latest: { version: "1.2.0" }, links: { plans: "https://site/assinatura" } });
     const free = await licensePayload(fakeSb("free"), session, "https://site");
     expect(free.allowed).toBe(false); expect(free.latest).toBeNull();

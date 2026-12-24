@@ -85,7 +85,7 @@ try:
         st = hook(ev); bl = billing()
         check("webhook válido: 200 e plano PRO ativo no banco", st[0] == 200 and bl["subs"][user]["plan_id"] == "pro" and bl["subs"][user]["status"] == "active", str(st))
         st2 = hook(ev); check("mesmo evento reenviado: idempotente (duplicate) e sem novo histórico", st2[1].get("duplicate") is True and len([e for e in billing()["subEvents"] if e["user_id"] == user]) == 1, str(st2))
-        page(pg); check("página mostra PRO, status Ativa e IA ilimitada", pg.get_by_test_id("cur-plan").inner_text() == "Pro" and "Ativ" in pg.get_by_test_id("cur-status").inner_text() and "lim" in pg.get_by_test_id("ai-quota").inner_text().lower(), pg.get_by_test_id("ai-quota").inner_text())
+        page(pg); check("página mostra PRO, status Ativa e 10 mensagens por dia", pg.get_by_test_id("cur-plan").inner_text() == "Pro" and "Ativ" in pg.get_by_test_id("cur-status").inner_text() and "10" in pg.get_by_test_id("ai-quota").inner_text(), pg.get_by_test_id("ai-quota").inner_text())
         check("com assinatura: botão de gerenciar (Portal) em vez de novo checkout", pg.get_by_test_id("portal").is_visible() and pg.get_by_test_id("subscribe-max").count() == 0)
         check("novo checkout com assinatura ativa → 409", api(pg, "/api/billing/checkout", {"plan": "max"})[0] == 409)
         st = api(pg, "/api/billing/portal"); check("Portal da Stripe: sessão criada com o cliente da conta", st[0] == 200 and st[1].get("url", "").startswith("https://billing.stripe.test/") and stripe_state()["portals"][-1].get("customer") == "cus_A", str(st))

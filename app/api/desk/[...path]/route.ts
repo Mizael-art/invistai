@@ -26,7 +26,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
   const q = new URL(req.url).searchParams;
   const lang: "pt" | "en" = q.get("lang") === "en" ? "en" : "pt";
   const admin = await isAdmin();
-  const paid = can(ent.plan, "calls") || admin;
+  const paid = can(ent.plan, "radar") || admin;   // o app do PC é do MAX
 
   switch (what) {
     case "me": {
@@ -35,14 +35,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
         features: { calls: paid, finder: paid, radar: can(ent.plan, "radar") || admin, ai_unlimited: can(ent.plan, "ai_unlimited") } });
     }
     case "calls": {
-      if (!paid) return json({ error: "plan_required", required: "pro" }, 403);
+      if (!paid) return json({ error: "plan_required", required: "max" }, 403);
       if (id) { const c = await getCall(id); return c ? json(c) : json({ error: "not_found" }, 404); }
       const tab = q.get("tab") === "historico" ? ["closed", "canceled"] : ["active"];
       const calls = await listCalls({ statuses: tab, limit: 100 });
       return calls ? json({ calls }) : json({ error: "unavailable" }, 503);
     }
     case "finder": {
-      if (!paid) return json({ error: "plan_required", required: "pro" }, 403);
+      if (!paid) return json({ error: "plan_required", required: "max" }, 403);
       const sb = await getSupabase(); if (!sb) return json({ error: "unavailable" }, 503);
       const since30 = new Date(Date.now() - 30 * 864e5).toISOString();
       const [act, hist, run] = await Promise.all([

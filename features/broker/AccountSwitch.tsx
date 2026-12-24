@@ -24,7 +24,7 @@ export function AccountSwitch({ info, compact = false }: { info: AcctInfo; compa
     <div className="tbs acs" role="dialog" aria-modal="true" aria-labelledby="acs-h" data-testid="acct-sheet">
       <header><h2 id="acs-h">Trocar de conta</h2><button className="ic" aria-label="Fechar" onClick={() => setOpen(false)}><Icon name="close" size={18} /></button></header>
       <button className={`acs-item${info.mode === "real" ? " on" : ""}`} onClick={() => go("real")} data-testid="acct-real">
-        <i className="acs-ic real"><Icon name="wallet" size={18} /></i><span><b>Conta real</b><small>{info.realAllowed ? info.realLabel ?? "Conecte a Bybit ou Binance" : "Corretora conectada · plano MAX"}</small></span>{info.mode === "real" && <em>Em uso</em>}</button>
+        <i className="acs-ic real"><Icon name="wallet" size={18} /></i><span><b>Conta real</b><small>{info.realAllowed ? info.realLabel ?? "Conecte a Bybit ou Binance" : "Corretora conectada · planos Pro e Max"}</small></span>{info.mode === "real" && <em>Em uso</em>}</button>
       {info.demo.exists ? (<button className={`acs-item${info.mode === "demo" ? " on" : ""}`} onClick={() => go("demo")} data-testid="acct-demo">
         <i className="acs-ic demo"><Icon name="candles" size={18} /></i><span><b>Conta demo</b><small>Patrimônio {usd(info.demo.equity)} · preços reais</small></span>{info.mode === "demo" && <em>Em uso</em>}</button>) : null}
       <div className="acs-demo">

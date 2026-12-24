@@ -12,13 +12,13 @@ import { Icon } from "@/components/ui/Icon";
 interface Sig { id: string; symbol: string; side: "long" | "short"; setup: Setup; approved: boolean; entry: number; stop: number; rr: number; opened_at: string }
 const px = (n: number) => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: n >= 100 ? 2 : n >= 1 ? 4 : 8 });
 
-/** Calls recentes no Início: operações abertas da IA 24h (o banco só devolve a PRO/MAX). Sem plano, mostra o acesso; sem sinais, um estado vazio. */
+/** Calls recentes no Início: operações abertas da IA 24h (o banco só devolve as abertas ao MAX). Sem plano, mostra o acesso; sem sinais, um estado vazio. */
 export async function RecentCalls() {
   const { lang, tr } = await getPrefs();
   const ent = await getEntitlements().catch(() => null);
-  const allowed = !!ent && (can(ent.plan, "calls") || (await isAdmin()));
+  const allowed = !!ent && (can(ent.plan, "ai24_live") || (await isAdmin()));
   if (!allowed) return (
-    <div className="empty" data-testid="calls-locked"><Icon name="lock" size={22} /><span>{tr("home.callsLocked")}</span><Link href="/vip" className="btn s">{tr("home.callsLockedCta")}</Link></div>);
+    <div className="empty" data-testid="calls-locked"><Icon name="lock" size={22} /><span>{tr("home.callsLocked")}</span><Link href="/ia-24h" className="btn s">{tr("home.callsLockedCta")}</Link></div>);
   const sb = await getSupabase();
   const { data, error } = sb ? await sb.from("ai24_trades").select("id,symbol,side,setup,approved,entry,stop,rr,opened_at").eq("status", "open").order("approved", { ascending: false }).order("opened_at", { ascending: false }).limit(4) : { data: null, error: true };
   if (error || !data) return <p className="note" role="status">{tr("home.noData")}</p>;

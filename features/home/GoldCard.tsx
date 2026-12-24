@@ -13,7 +13,7 @@ export async function GoldCard({ lang, name }: { lang: Lang; name: string | null
       <div className="gold-top"><span className="gold-brand"><LogoMark size={20} />TRADEON</span>
         <span className="gold-st">{vip ? `● ${plan.toUpperCase()}` : (pt ? "● CONHEÇA O VIP" : "● DISCOVER VIP")}</span></div>
       <div><span className="gold-k">{pt ? "Conta exclusiva" : "Exclusive account"}</span><b className="gold-n">{name ?? "—"}</b></div>
-      <div className="gold-bot"><div><span className="gold-k">{pt ? "Acesso" : "Access"}</span><span>{vip ? "Calls VIP · Radar · IA" : (pt ? "Calls VIP, Radar e IA nos planos PRO e MAX" : "VIP Calls, Radar and AI on PRO and MAX")}</span></div>
+      <div className="gold-bot"><div><span className="gold-k">{pt ? "Acesso" : "Access"}</span><span>{plan === "max" ? "Calls VIP · IA 24h · Radar" : vip ? (pt ? "Calls VIP · Corretora · IA" : "VIP Calls · Exchange · AI") : (pt ? "Calls VIP, corretora e IA nos planos Pro e Max" : "VIP Calls, exchange and AI on Pro and Max")}</span></div>
         <span className="gold-wm">TRADE<i>ON</i></span></div>
     </Link>
   );

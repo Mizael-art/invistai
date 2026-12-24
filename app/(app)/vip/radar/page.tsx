@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 const T = {
   pt: {
-    sub: "App de desktop para Windows, exclusivo dos assinantes PRO e MAX.",
+    sub: "App de desktop para Windows, exclusivo do plano Max.",
     f: [
       ["radar", "Varredura do mercado em 2 estágios", "Filtra todos os perpétuos USDT (volume, volatilidade, funding) e analisa em detalhe só os melhores, em vários timeframes."],
       ["market", "Gráfico profissional em tempo real", "Indicadores sem limite (inclusive scripts próprios), ferramentas de desenho, estrutura de mercado, FVG e Order Blocks."],
@@ -49,7 +49,7 @@ const T = {
 
 const mb = (b: number | null) => (b ? `${(b / 1024 / 1024).toFixed(0)} MB` : "—");
 
-/** Página do TRADEON Radar: descrição pública; download só para PRO/MAX (a API e o Storage repetem a checagem). */
+/** Página do TRADEON Radar: descrição pública; download só para MAX (a API e o Storage repetem a checagem). */
 export default async function RadarPage() {
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>; const t = T[lang];
   const ent = await getEntitlements();

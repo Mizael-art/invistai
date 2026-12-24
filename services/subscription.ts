@@ -41,6 +41,12 @@ export async function listPlanEvents(limit = 20) {
   const { data } = await sb.from("subscription_events").select("from_plan,to_plan,from_status,to_status,reason,created_at").eq("user_id", u.id).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []) as { from_plan: string | null; to_plan: string | null; from_status: string | null; to_status: string | null; reason: string; created_at: string }[];
 }
+export interface AnalysisQuota { plan: PlanId; used: number; limit: number | null; remaining: number | null }
+const aq = (d: unknown): AnalysisQuota | null => { const r = (Array.isArray(d) ? d[0] : d) as { plan: PlanId; used: number; max_day: number | null; remaining: number | null } | null; return r ? { plan: r.plan, used: r.used, limit: r.max_day, remaining: r.remaining } : null; };
+/** Análises de IA de hoje (gráfico e Oportunidades somam na mesma cota). */
+export async function analysisQuota(): Promise<AnalysisQuota | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("ai_analysis_quota"); return error ? null : aq(data); }
+/** Desconta 1 análise de forma atômica no banco. Chamar só depois que a análise ficou pronta: falha não gasta. */
+export async function takeAnalysis(): Promise<{ ok: boolean; quota: AnalysisQuota | null }> { const sb = await getSupabase(); if (!sb) return { ok: false, quota: null }; const { data, error } = await sb.rpc("ai_analysis_try_consume"); const q = error ? null : aq(data); return { ok: !!q && ((Array.isArray(data) ? data[0] : data) as { allowed: boolean }).allowed, quota: q }; }
 export async function aiQuota(): Promise<{ plan: PlanId; used: number; limit: number | null; remaining: number | null } | null> {
   const sb = await getSupabase(); if (!sb) return null;
   const { data, error } = await sb.rpc("ai_quota"); if (error || !data) return null;

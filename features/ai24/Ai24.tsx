@@ -11,7 +11,7 @@ interface Trade { id: string; symbol: string; tf: Tf; side: Side; setup: Setup; 
 interface Watch { symbol: string; tf: Tf; side: Side; setup: Setup; low: number; high: number; stop: number; target: number; rr: number; confidence: string; counter: boolean; at: number }
 interface CoinR { symbol: string; tf: Tf; trend: string; regime: string; why: string; at: number }
 interface Run { id: number; ran_at: string; scanned: number; read: number; failed: number; waiting: number; opened: number; closed: number; ms: number; error: string | null }
-interface View { open: Trade[]; closed: Trade[]; runs: Run[]; market: { ov: Overview; plan?: Plan; at: number; summary: { text: string; by: string; at: number } | null } | null; watch: Watch[]; coins: CoinR[] }
+interface View { locked?: boolean; open: Trade[]; closed: Trade[]; runs: Run[]; market: { ov: Overview; plan?: Plan; at: number; summary: { text: string; by: string; at: number } | null } | null; watch: Watch[]; coins: CoinR[] }
 
 const n2 = (v: number, d = 2) => (+v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }), sg = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${n2(Math.abs(v), d)}`;
 const px = (v: number) => (v >= 100 ? n2(v) : v >= 1 ? n2(v, 4) : (+v).toLocaleString("pt-BR", { maximumSignificantDigits: 5 }));
@@ -55,6 +55,12 @@ export function Ai24({ admin, sel }: { admin: boolean; sel: string | null }) {
   const m = v.market, plan = m?.plan, run = v.runs[0], late = !run || Date.now() - Date.parse(run.ran_at) > 16 * 60e3, eq0 = plan?.equity ?? ACCOUNT.start, float = v.open.filter((t) => t.approved).reduce((s, t) => { const p = live[t.symbol] ?? t.last_price; return p ? s + (+t.qty) * (p - +t.entry) * (t.side === "long" ? 1 : -1) : s; }, 0), eq = eq0 + float, mp = plan?.monthPct ?? 0;
   const cards = (f: Trade[]) => <div className="bp-list">{f.map((t) => <Card key={t.id} t={t} live={live[t.symbol] ?? null} open={t.id === sel} admin={admin} />)}</div>, next = [...new Set(v.watch.filter((w) => w.tf === "240").map((w) => w.symbol.replace("USDT", "")))].slice(0, 6);
   const list = (x: Trade[]) => { const f = only ? x.filter((t) => t.approved) : x; return f.length ? cards(f) : <div className="card empty"><b>{tab === "open" ? "Nenhuma operação aberta agora." : "Nada encerrado ainda."}</b><span>{tab === "open" ? "Ela só entra quando a vela confirma. Veja em “Esperando” o que está perto." : "Cada operação aparece aqui quando o stop móvel, o alvo ou o prazo encerrar."}</span></div>; };
+  if (v.locked) return <div className="a24">
+    <section className="card a24-lock" data-testid="a24-locked"><h2>Você está vendo o histórico</h2><p className="mt">Operações abertas, o que ela está esperando, a leitura do mercado e os avisos na hora são do plano Max.</p><a className="btn" href="/assinatura">Ver planos</a></section>
+    <dl className="bot-kpi card"><div><dt>Trades na conta</dt><dd>{S.a.n}</dd></div><div><dt>Acerto</dt><dd>{S.a.win === null ? "—" : `${n2(S.a.win, 0)}%`}</dd></div><div><dt>Fator de lucro</dt><dd>{S.a.pf === null ? "—" : n2(S.a.pf)}</dd></div></dl>
+    <div className="row sp a24-bar"><h2 className="a24-sec">Encerradas ({v.closed.length})</h2><label className="a24-only"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Só as da conta</label></div>
+    {(only ? v.closed.filter((t) => t.approved) : v.closed).length ? cards(only ? v.closed.filter((t) => t.approved) : v.closed) : <div className="card empty"><b>Nada encerrado ainda.</b><span>Cada operação aparece aqui quando o stop móvel, o alvo ou o prazo encerrar.</span></div>}
+  </div>;
   return <div className="a24">
     <p className={`note ${late ? "warn" : ""}`} role="status" data-testid="a24-status">{run ? <>{late ? "Leitura atrasada. " : ""}Última passada {ago(run.ran_at)}: {run.scanned} moedas no radar{run.failed ? `, ${run.failed} sem resposta` : ""}. Ela volta a cada 5 minutos, mesmo com o app fechado.</> : "A primeira passada ainda não rodou."}</p>
     <div className="a24-top">

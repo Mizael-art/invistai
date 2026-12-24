@@ -8,7 +8,7 @@ const sign = (payload: string, t: number, secret = env.webhookSecret) => `t=${t}
 
 describe("planos e permissões", () => {
   it("matriz FREE/PRO/MAX conforme especificação", () => {
-    expect(["ai_unlimited", "calls", "vip_portfolios", "bots", "broker_api", "auto_calls"].map((f) => [can("free", f as never), can("pro", f as never), can("max", f as never)])).toEqual([[false, true, true], [false, true, true], [false, true, true], [false, false, true], [false, false, true], [false, false, true]]);
+    expect(["ai_unlimited", "calls", "broker_api", "bots", "ai24_live", "radar"].map((f) => [can("free", f as never), can("pro", f as never), can("max", f as never)])).toEqual([[false, false, true], [false, true, true], [false, true, true], [false, false, true], [false, false, true], [false, false, true]]);
     expect([PLANS.free.priceCents, PLANS.pro.priceCents, PLANS.max.priceCents]).toEqual([0, 3990, 7990]); expect([PLANS.pro.yearCents, PLANS.max.yearCents]).toEqual([29900, 59900]);
     expect(minPlanFor("calls")).toBe("pro"); expect(minPlanFor("bots")).toBe("max");
     expect(brl(3000).replace(/\s/g, " ")).toBe("R$ 30"); expect(brl(4990).replace(/\s/g, " ")).toBe("R$ 49,90");

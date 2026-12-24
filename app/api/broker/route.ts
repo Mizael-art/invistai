@@ -17,7 +17,7 @@ const Body = z.object({ exchange: z.enum(["bybit", "binance"]), env: z.enum(["li
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!can(ent.plan, "broker_api") && !(await isAdmin())) return NextResponse.json({ error: "plan_required", required: "max" }, { status: 403 });
+  if (!can(ent.plan, "broker_api") && !(await isAdmin())) return NextResponse.json({ error: "plan_required", required: "pro" }, { status: 403 });
   if (!rateLimit(`broker:connect:${ent.user.id}`, 6, 600_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET;
   if (!sb || !secret || !vaultReady()) return NextResponse.json({ error: "not_configured" }, { status: 503 });

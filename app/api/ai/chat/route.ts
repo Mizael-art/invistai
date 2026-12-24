@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const env = llmEnv(); const sb = await getSupabase();
   if (!env || !sb) return NextResponse.json({ error: "ai_not_configured" }, { status: 503 });
   // Uso justo (por instância): protege contra abuso/custo mesmo nos planos ilimitados.
-  if (!rateLimit(`ai:min:${ent.user.id}`, 8, 60_000) || !rateLimit(`ai:day:${ent.user.id}`, ent.plan === "free" ? 10 : 300, 86_400_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!rateLimit(`ai:min:${ent.user.id}`, 8, 60_000) || !rateLimit(`ai:day:${ent.user.id}`, ent.plan === "max" ? 300 : 60, 86_400_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const secret = process.env.BILLING_DB_SECRET;
   const logAs = (e: LlmEnv, status: "ok" | "error" | "blocked", extra: { in?: number; out?: number; tools?: string[]; err?: string; ms?: number }) =>
     secret ? sb.rpc("ai_log_request", { secret, p_provider: e.baseUrl.includes("googleapis") ? "gemini" : e.baseUrl.includes("groq") ? "groq" : e.provider, p_model: e.model, p_in: extra.in ?? null, p_out: extra.out ?? null, p_tools: extra.tools ?? [], p_status: status, p_error: extra.err ?? null, p_latency: extra.ms ?? null }).then(() => {}, () => {}) : Promise.resolve();

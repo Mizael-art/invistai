@@ -86,7 +86,7 @@ function MyBots({ bots, plan, signedIn, reload, onMsg }: { bots: MyBot[] | null;
     const r = await fetch("/api/tradebots/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, public: on, title }) }); const j = await jsonOrNull(r);
     onMsg(r.ok ? (on ? "Robô publicado na vitrine." : "Robô retirado da vitrine.") : j?.message ?? "Não foi possível agora."); void reload();
   };
-  const vip = plan === "pro" || plan === "max";
+  const vip = plan === "max";
   return (<div className="tbz-mine">
     {live.length > 0 && (<div className="tbz-kill">
       {ask === "all" ? (<><span>Parar <b>todos</b> os robôs? Cada um cancela as próprias ordens e fecha a própria posição a mercado.</span><div className="row"><button className="btn d" disabled={busy} onClick={() => stop(null)} data-testid="tb-stopall-yes">Sim, parar todos</button><button className="btn s" onClick={() => setAsk(null)}>Cancelar</button></div></>)
@@ -159,8 +159,8 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
   const invN = +inv;
   const liq = mark && lev > 1 && type !== "combo" ? (() => { const L = (type === "grid" ? g.direction : d.side) !== "short"; return mark * (L ? 1 - 1 / lev + 0.005 : 1 + 1 / lev - 0.005); })() : null;
   const sel = conns?.find((c) => c.id === conn);
-  const vip = plan === "pro" || plan === "max";
-  const problem = !signedIn ? "Entre na sua conta." : conns && conns.length === 0 ? "Conecte uma corretora ou crie a conta demo em Ativos para usar robôs." : sel && !sel.trading_enabled ? "Ligue o envio de ordens desta conexão em Ativos (corretora) antes." : sel && sel.status !== "active" ? "A conexão está inválida. Reconecte a chave." : !(invN >= 5) ? "Informe o capital (mín. 5 USDT)." : pv?.available != null && invN > pv.available ? "Capital acima do saldo disponível." : type === "combo" && calc?.weights != null && Math.abs(calc.weights - 100) > 0.5 ? "Os pesos precisam somar 100%." : null;
+  const vip = plan === "max";
+  const problem = !signedIn ? "Entre na sua conta." : conns && conns.length === 0 ? "Conecte uma corretora ou crie a conta demo em Ativos para usar robôs." : sel && sel.exchange !== "demo" && plan !== "max" ? "Robôs na conta real são do plano Max. Escolha a conta demo para treinar." : sel && !sel.trading_enabled ? "Ligue o envio de ordens desta conexão em Ativos (corretora) antes." : sel && sel.status !== "active" ? "A conexão está inválida. Reconecte a chave." : !(invN >= 5) ? "Informe o capital (mín. 5 USDT)." : pv?.available != null && invN > pv.available ? "Capital acima do saldo disponível." : type === "combo" && calc?.weights != null && Math.abs(calc.weights - 100) > 0.5 ? "Os pesos precisam somar 100%." : null;
   const submit = async () => {
     setBusy(true); setErr(null);
     const body = { connection_id: conn, type, symbol: syms[0], params: type === "grid" ? gp : type === "dca" ? dp : cp, investment: invN, leverage: lev, title: title || undefined, public: vip && pubOn, copied_from: from?.id ?? null, confirm: confirm.trim().toUpperCase() };
@@ -230,7 +230,7 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
         <label className="field"><span>Capital (USDT)</span><div className="tbs-inv"><input inputMode="decimal" value={inv} onChange={(e) => setInv(e.target.value.replace(",", "."))} aria-label="Capital" data-testid="tb-inv" />{pv?.available != null && <button className="tbs-max" onClick={() => setInv(String(Math.floor(pv.available! * 100) / 100))}>Máx</button>}</div></label>
       </div>
       <div className="tbs-box"><span>Disponível <b className="mono">{pv?.available != null ? `${n(pv.available)} USDT` : "—"}</b></span><span>Liquidação (est.) <b className="mono">{liq ? n(liq, 6) : "—"}</b></span><span>Exposição <b className="mono">{invN > 0 ? `${n(invN * lev)} USDT` : "—"}</b></span></div>
-      {!from && <label className="tbs-pub"><input type="checkbox" checked={pubOn} disabled={!vip} onChange={(e) => setPubOn(e.target.checked)} /> Publicar na vitrine para outros copiarem {vip ? "" : <span className="mt">(VIP e MAX)</span>}</label>}
+      {!from && <label className="tbs-pub"><input type="checkbox" checked={pubOn} disabled={!vip} onChange={(e) => setPubOn(e.target.checked)} /> Publicar na vitrine para outros copiarem {vip ? "" : <span className="mt">(plano Max)</span>}</label>}
       {!from && pubOn && <label className="field"><span>Nome do robô</span><input maxLength={60} value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Nome do robô" /></label>}
       <label className="field tbs-conf"><span>Digite <b>ATIVAR</b> para confirmar ordens reais</span><input value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="off" aria-label="Confirmação" data-testid="tb-confirm" /></label>
       {(err || problem) && <p className="note warn" role="alert" data-testid="tb-err">{err ?? problem}</p>}
