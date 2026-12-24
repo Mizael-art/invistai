@@ -5,21 +5,28 @@ import { clock, type Lang } from "@/lib/format";
 import { movePct, targets, type VipCall } from "@/lib/calls";
 import { callContract, tradeHref } from "@/lib/callView";
 import { CallLive } from "./CallLive";
-import { lv, sgn, StatusPill } from "./CallCard";
+import { lv, sgn } from "./CallCard";
 
-/** Call do assinante, em linguagem direta: onde entrar, onde sair no prejuízo e onde sair no lucro, com o preço de agora. */
+/** Há quanto tempo a call está aberta (ou quanto durou): "2d 10h", "5h 20min", "12min", "agora". */
+export function spanText(from: string, to: number): string { const m = Math.max(0, Math.floor((to - Date.parse(from)) / 60e3)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}min` : m ? `${m}min` : "agora"; }
+
+/** Call do assinante: fechada mostra o essencial (ROI, régua e preços); aberta explica onde entrar, onde parar e onde lucrar.
+ *  Na lista ela abre no toque; na página da call (sem href) já vem aberta. */
 export function VipCallCard({ c, l, lang, href }: { c: VipCall; l: Record<string, string>; lang: Lang; href?: string }) {
-  const tps = targets(c); const pt = lang === "pt"; const up = c.direction === "long"; const active = c.status === "active"; const go = active ? tradeHref(c) : null;
-  return (<article className={`card vc ${c.direction}`} data-testid="cv-card" data-status={c.status}>
-    <header className="vc-h"><Coin symbol={c.symbol} size={42} />
-      <div className="vc-id"><b>{c.symbol}</b><span className="src">{l[`cv.m.${c.market}`]} · {clock(c.published_at ?? c.created_at, lang)}</span></div><StatusPill c={c} l={l} lang={lang} /></header>
-    <div className="vc-dir"><span className={`vc-side ${c.direction}`}>{up ? "▲ LONG" : "▼ SHORT"}</span><span>{up ? (pt ? "Ganha se o preço subir" : "Gains if price rises") : (pt ? "Ganha se o preço cair" : "Gains if price falls")}</span>{c.leverage ? <span className="vc-lev num">{lv(c.leverage, lang)}x</span> : null}</div>
-    <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} lang={lang} />
+  const tps = targets(c), pt = lang === "pt", up = c.direction === "long", active = c.status === "active", go = active ? tradeHref(c) : null, res = c.gross_result_pct ?? 0;
+  const st = active ? ["live", pt ? "Ativa" : "Active"] : c.status === "canceled" ? ["cx", l["cv.st.canceled"]] : c.status === "draft" ? ["cx", l["cv.st.draft"]] : c.close_reason === "stop" ? ["neg", "Stop"] : [res > 0 ? "pos" : res < 0 ? "neg" : "cx", l["cv.st.closed"]];
+  const head = <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} result={c.status === "closed" ? c.gross_result_pct : null} lang={lang} fold={!!href}
+    time={spanText(c.published_at ?? c.created_at, active ? Date.now() : Date.parse(c.closed_at ?? c.updated_at))}
+    id={<><Coin symbol={c.symbol} size={40} /><span className="cl-id"><b>{c.symbol.replace("/", "")}</b><em className={up ? "up" : "dn"}>{up ? "Long" : "Short"}</em></span></>}
+    tags={<>{c.leverage ? <span className="cl-lev num">{lv(c.leverage, lang)}x</span> : null}<span className={`cl-st ${st[0]}`} data-testid="cv-status">{st[1]}</span>{c.targets_hit > 0 && <span className="cl-st pos">TP{c.targets_hit} ✓</span>}</>} />;
+  const body = (<div className="vc-b">
+    <p className="mt vc-say">{l[`cv.m.${c.market}`]} · {clock(c.published_at ?? c.created_at, lang)}. {up ? (pt ? "Ganha se o preço subir." : "Gains if price rises.") : (pt ? "Ganha se o preço cair." : "Gains if price falls.")}</p>
     <dl className="vc-lv">
       <div className="en"><dt>{pt ? "Entrar em" : "Enter at"}</dt><dd className="num">{lv(c.entry, lang)}</dd></div>
       <div className="st"><dt>{pt ? "Stop (sai no prejuízo)" : "Stop (exit at a loss)"}</dt><dd className="num">{lv(c.stop, lang)} <small>{sgn(movePct(c, c.stop), lang)}</small></dd></div>
       {tps.map((t, i) => <div key={i} className={`tp${c.targets_hit > i ? " ok" : ""}`}><dt>TP{i + 1}{i === 0 ? (pt ? " (sai no lucro)" : " (take profit)") : ""}{c.targets_hit > i ? (pt ? " ✓ atingido" : " ✓ hit") : ""}</dt><dd className="num">{lv(t, lang)} <small>{sgn(movePct(c, t), lang)}</small></dd></div>)}
     </dl>
     {(go || href) && <div className="vc-a">{go && <Link href={go} className="btn" data-testid="cv-trade"><Icon name="candles" size={18} />{pt ? "Operar esta call" : "Trade this call"}</Link>}{href && <Link href={href} className="btn s" data-testid="cv-open">{pt ? "Ver detalhes" : "Details"}</Link>}</div>}
-  </article>);
+  </div>);
+  return href ? <details className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}><summary>{head}</summary>{body}</details> : <article className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}>{head}{body}</article>;
 }
