@@ -18,6 +18,7 @@ export default async function Vip() {
       {([["/corretora", "wallet", "Conta real", "Conecte sua Bybit ou Binance e opere pelo TRADEON, sem permissão de saque.", "broker_api"], ["/ia-24h", "radar", "IA 24h ao vivo", "Operações abertas, o que ela está esperando e avisos na hora. O histórico é aberto a todos.", "ai24_live"], ["/robos", "bot", "Robôs na conta real", tr("vip.botsText" as never), "bots"], ["/vip/radar", "monitor", "TRADEON Radar", tr("vip.radar" as never), "radar"]] as const).map(([href, ic, name, text, f]) => (
         <Link key={href} href={href} className="card vip-item" data-testid={`vip-${f === "radar" ? "radar" : f}`}><span className="plan-ic" aria-hidden="true"><Icon name={ic} size={20} /></span><div><b>{name}</b><p className="mt">{text}</p></div>
           <span className={`bd ${can(plan, f) ? "" : "v"}`}>{can(plan, f) ? tr("vip.available" as never) : minPlanFor(f) === "pro" ? "PRO · MAX" : "MAX"}</span></Link>))}
+      <Link href="/calculadora" className="card vip-item" data-testid="vip-calc"><span className="plan-ic" aria-hidden="true"><Icon name="market" size={20} /></span><div><b>Simule seus ganhos com VIP</b><p className="mt">Quanto seu dinheiro pode virar com 3 a 5% ao mês, mês a mês. É uma simulação, não promessa de resultado.</p></div><span className="bd">Grátis</span></Link>
     </div>
   </>);
 }

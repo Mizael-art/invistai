@@ -753,7 +753,7 @@ describe("exclusão da própria conta (Postgres real)", () => {
     const u = await mk(1); expect(await fails(del(null))).toBe(true); expect(await fails(del(u, "x".repeat(40)))).toBe(true); expect(await exists(u)).toBe(true);
   });
   it("apaga só a própria conta e tudo que é dela", async () => {
-    const u = await mk(2), outro = await mk(3); await db.query("insert into public.favorites (user_id, asset_id) values ($1,'bitcoin'), ($2,'bitcoin')", [u, outro]);
+    const u = await mk(2), outro = await mk(3); await db.query("insert into public.favorites (user_id, item_type, item_id) values ($1,'asset','bitcoin'), ($2,'asset','bitcoin')", [u, outro]);
     expect(await del(u)).toBe("ok"); expect(await exists(u)).toBe(false); expect(await exists(outro)).toBe(true);
     const t = (await db.query<{ t: string; c: string }>("select k.conrelid::regclass::text t, a.attname c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] where k.contype = 'f' and k.confrelid = 'auth.users'::regclass")).rows;
     for (const x of t) expect((await db.query(`select 1 from ${x.t} where ${x.c} = $1`, [u])).rows, x.t).toHaveLength(0);
