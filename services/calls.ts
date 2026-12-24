@@ -11,7 +11,7 @@ export async function listCalls(f: Partial<CallFiltersT> & { statuses?: string[]
   const sb = await getSupabase(); if (!sb) return null;
   let q = sb.from("vip_calls").select(CALL_COLS);
   if (f.statuses?.length) q = q.in("status", f.statuses);
-  if (f.symbol) q = q.ilike("symbol", `%${f.symbol}%`);
+  if (f.symbol) q = q.ilike("symbol", `%${f.symbol.replace(/^([A-Z0-9]+?)(USDT|USDC|USD|BRL)$/, "$1%$2")}%`);
   if (f.market) q = q.eq("market", f.market);
   if (f.period) q = q.gte("published_at", new Date(Date.now() - Number(f.period) * 86_400_000).toISOString());
   const { data, error } = await q.order("published_at", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }).limit(f.limit ?? 200);

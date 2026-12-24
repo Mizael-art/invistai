@@ -27,26 +27,29 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
   const st = calls ? callStats(calls) : null; const pt = lang === "pt"; const filtered = !!(f.symbol || f.market || f.period);
   const every = await listCalls({ statuses: ["active", "closed", "canceled"] }); const sum = every ? callStats(every) : null;
   const qs = (o: Record<string, string>) => { const p = new URLSearchParams({ ...(f.symbol ? { symbol: f.symbol } : {}), ...(f.market ? { market: f.market } : {}), ...(f.period ? { period: f.period } : {}), ...o }); return `/calls?${p}`; };
-  return (<>
-    <section className="vh"><div className="vh-t"><span className="hv-ic" aria-hidden="true"><Icon name="vip" size={26} /></span><div><h1>Calls VIP</h1><p>{pt ? "Trades prontos da equipe: onde entrar, onde parar e onde lucrar." : "Ready-made trades: where to enter, where to stop and where to profit."}</p></div></div>
-      {sum && <dl className="vh-k" data-testid="cv-summary"><div><dt>{pt ? "Ativas agora" : "Active now"}</dt><dd>{sum.active}</dd></div><div><dt>{pt ? "Encerradas no lucro" : "Closed in profit"}</dt><dd>{sum.positive}<small> {pt ? "de" : "of"} {sum.closed}</small></dd></div><div><dt>{pt ? "Alvos atingidos" : "Targets hit"}</dt><dd className="up">{sum.targetsHit}</dd></div><div><dt>{pt ? "Stops" : "Stops"}</dt><dd className="dn">{sum.stopsHit}</dd></div></dl>}
-      {admin && <div className="vh-a"><Link href="/admin/calls/nova" className="btn" data-testid="cv-new">+ Nova call</Link><Link href="/admin/calls" className="btn s">{l["cv.manage"]}</Link></div>}</section>
-    <details className="card vhow" data-testid="cv-how"><summary>{pt ? "Como seguir uma call" : "How to follow a call"}</summary><ol>
-      <li><b>{pt ? "Entre no preço indicado" : "Enter at the given price"}</b><span>{pt ? "Toque em “Operar esta call”. O Operar abre com entrada, stop, TP1 e alavancagem preenchidos. Você escolhe a quantidade e confirma." : "Tap “Trade this call”. The order form opens with entry, stop, TP1 and leverage filled in. You choose the size and confirm."}</span></li>
-      <li><b>{pt ? "Não tire o stop" : "Keep the stop"}</b><span>{pt ? "É o preço em que o trade fecha se der errado. Ele limita o prejuízo." : "It is the price where the trade closes if it goes wrong. It limits the loss."}</span></li>
-      <li><b>{pt ? "Saia nos alvos" : "Exit at the targets"}</b><span>{pt ? "TP1, TP2… são os preços para fechar no lucro. Você é avisado quando a equipe registra um alvo ou encerra a call." : "TP1, TP2… are the prices to close in profit. You are notified when the team records a target or closes the call."}</span></li></ol></details>
-    <nav className="ctabs" aria-label="Calls VIP">{(["ativas", "historico", "resultados"] as const).map((t) => <Link key={t} href={qs({ tab: t })} className={f.tab === t ? "on" : ""} aria-current={f.tab === t ? "page" : undefined}>{l[`cv.tab.${t}`]}{t === "ativas" && sum?.active ? ` (${sum.active})` : ""}</Link>)}</nav>
-    <details className="vfil" open={filtered}><summary>{pt ? "Filtrar" : "Filter"}{filtered ? " ·" : ""}</summary><form className="row cv-filters" action="/calls" method="get" role="search">
+  const filter = <details className="vfil" open={filtered}><summary>{pt ? "Filtrar" : "Filter"}{filtered ? " ·" : ""}</summary><form className="row cv-filters" action="/calls" method="get" role="search">
       <input type="hidden" name="tab" value={f.tab} />
       <label className="sr" htmlFor="cv-sym">{l["cv.f.symbol"]}</label><input id="cv-sym" name="symbol" defaultValue={f.symbol} placeholder={l["cv.f.symbol"]} maxLength={25} />
       <label className="sr" htmlFor="cv-mk">{l["cv.f.market"]}</label><select id="cv-mk" name="market" defaultValue={f.market}><option value="">{l["cv.f.allMarkets"]}</option>{CALL_MARKETS.map((m) => <option key={m} value={m}>{l[`cv.m.${m}`]}</option>)}</select>
       <label className="sr" htmlFor="cv-pd">{l["cv.f.period"]}</label><select id="cv-pd" name="period" defaultValue={f.period}><option value="">{l["cv.f.allTime"]}</option>{["30", "90", "365"].map((d) => <option key={d} value={d}>{l["cv.f.days"].replace("{n}", d)}</option>)}</select>
       <button className="btn s" type="submit">{l["cv.f.apply"]}</button>
-    </form></details>
+    </form></details>;
+  return (<>
+    <section className="vh"><div className="vh-t"><span className="hv-ic" aria-hidden="true"><Icon name="vip" size={26} /></span><div><h1>Calls VIP</h1><p>{pt ? "Trades prontos da equipe: onde entrar, onde parar e onde lucrar." : "Ready-made trades: where to enter, where to stop and where to profit."}</p></div></div>
+      {sum && <dl className="vh-k" data-testid="cv-summary"><div><dt>{pt ? "Ativas agora" : "Active now"}</dt><dd>{sum.active}</dd></div><div><dt>{pt ? "Encerradas no lucro" : "Closed in profit"}</dt><dd>{sum.positive}<small> {pt ? "de" : "of"} {sum.closed}</small></dd></div><div><dt>{pt ? "Alvos atingidos" : "Targets hit"}</dt><dd className="up">{sum.targetsHit}</dd></div><div><dt>{pt ? "Stops" : "Stops"}</dt><dd className="dn">{sum.stopsHit}</dd></div></dl>}
+      {admin && <div className="vh-a"><Link href="/admin/calls/nova" className="btn" data-testid="cv-new">+ Nova call</Link><Link href="/admin/calls" className="btn s">{l["cv.manage"]}</Link></div>}</section>
+    <nav className="vseg" aria-label="Calls VIP">{([["ativas", pt ? "Abertas" : "Open", sum?.active], ["historico", l["cv.tab.historico"], sum ? sum.closed + sum.canceled : undefined], ["resultados", l["cv.tab.resultados"], undefined]] as const).map(([t, name, n]) => <Link key={t} href={qs({ tab: t })} className={f.tab === t ? "on" : ""} aria-current={f.tab === t ? "page" : undefined}>{name}{n !== undefined ? ` · ${n}` : ""}</Link>)}</nav>
+    {f.tab !== "ativas" && filter}
     {calls === null ? <p className="note" role="alert">{l["cv.error"]}</p>
       : f.tab === "resultados" ? <Results st={st!} l={l} lang={lang} />
       : calls.length === 0 ? <div className="card empty" data-testid="cv-empty"><Icon name={f.tab === "ativas" ? "bell" : "search"} size={26} /><span>{f.tab === "ativas" ? l["cv.emptyActive"] : l["cv.emptyHistory"]}</span>{f.tab === "ativas" && <Link href="/notificacoes" className="btn s">{pt ? "Conferir meus avisos" : "Check my alerts"}</Link>}</div>
       : <div className="cv-list vc-list">{calls.map((c) => <VipCallCard key={c.id} c={c} l={l} lang={lang} href={`/calls/${c.id}`} />)}</div>}
+    {calls && calls.length > 0 && f.tab === "ativas" && <p className="cl-key" aria-hidden="true"><span><i className="m st" /> stop</span><span><i className="m en" /> {pt ? "entrada" : "entry"}</span><span><i className="m now" /> {pt ? "preço atual" : "price now"}</span><span><i className="m tp" /> {pt ? "alvos" : "targets"}</span></p>}
+    {f.tab === "ativas" && filter}
+    <details className="card vhow" data-testid="cv-how"><summary>{pt ? "Como seguir uma call" : "How to follow a call"}</summary><ol>
+      <li><b>{pt ? "Entre no preço indicado" : "Enter at the given price"}</b><span>{pt ? "Toque em “Operar esta call”. O Operar abre com entrada, stop, TP1 e alavancagem preenchidos. Você escolhe a quantidade e confirma." : "Tap “Trade this call”. The order form opens with entry, stop, TP1 and leverage filled in. You choose the size and confirm."}</span></li>
+      <li><b>{pt ? "Não tire o stop" : "Keep the stop"}</b><span>{pt ? "É o preço em que o trade fecha se der errado. Ele limita o prejuízo." : "It is the price where the trade closes if it goes wrong. It limits the loss."}</span></li>
+      <li><b>{pt ? "Saia nos alvos" : "Exit at the targets"}</b><span>{pt ? "TP1, TP2… são os preços para fechar no lucro. Você é avisado quando a equipe registra um alvo ou encerra a call." : "TP1, TP2… are the prices to close in profit. You are notified when the team records a target or closes the call."}</span></li></ol></details>
     <p className="src cv-risk">{l["cv.risk"]}</p>
   </>);
 }
