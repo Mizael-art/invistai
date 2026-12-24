@@ -58,8 +58,6 @@ try:
         check("login: 'Precisa de ajuda? Suporte' abre o suporte com assunto 'Acesso e login'", pg.input_value("#sp-topic") == "access")
         pg.goto(B + "/login"); pg.wait_for_selector("form"); pg.fill("#email", "ok1401@teste.com"); pg.fill("#password", "Senha@123"); pg.get_by_role("button", name=re.compile("^Entrar")).click(); pg.wait_for_url(B + "/", timeout=15000)
         pg.goto(B + "/perfil"); pg.wait_for_selector("[data-testid=support-card]", timeout=15000)
-        dh = pg.locator("[data-testid=delete-card] a").get_attribute("href")
-        check("perfil: exclusão usa o mesmo e-mail validado e assunto 'Exclusão de conta'", dh.startswith("mailto:" + MAIL + "?") and "Exclus%C3%A3o%20de%20conta" in dh)
         pg.locator("[data-testid=support-card] a").click(); pg.wait_for_url("**/suporte"); check("perfil: card 'Ajuda e suporte' leva ao suporte", True)
         check("página antiga provisória removida (rota inexistente → 404)", pg.goto(B + "/secao-inexistente").status == 404)
         # --- EN / claro / mobile / teclado ---

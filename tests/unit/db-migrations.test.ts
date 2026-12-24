@@ -743,3 +743,31 @@ describe("IA 24h (Postgres real)", () => {
     await as(null, async () => { expect(await fails(db.query("select id from public.ai24_trades"))).toBe(true); });
   });
 });
+
+describe("exclusão da própria conta (Postgres real)", () => {
+  const S = "s".repeat(40), id = (n: number) => `f7e6d5c4-0000-4000-8000-00000000000${n}`;
+  const mk = async (n: number) => { await db.query("insert into auth.users (id, email, encrypted_password) values ($1,$2,'h')", [id(n), `del${n}@t.com`]); return id(n); };
+  const del = (u: string | null, s = S) => as(u, async () => (await db.query<{ r: string }>("select public.account_delete($1) r", [s])).rows[0].r);
+  const exists = async (u: string) => (await db.query("select 1 from auth.users where id = $1", [u])).rows.length === 1;
+  it("anônimo e segredo errado não apagam", async () => {
+    const u = await mk(1); expect(await fails(del(null))).toBe(true); expect(await fails(del(u, "x".repeat(40)))).toBe(true); expect(await exists(u)).toBe(true);
+  });
+  it("apaga só a própria conta e tudo que é dela", async () => {
+    const u = await mk(2), outro = await mk(3); await db.query("insert into public.favorites (user_id, asset_id) values ($1,'bitcoin'), ($2,'bitcoin')", [u, outro]);
+    expect(await del(u)).toBe("ok"); expect(await exists(u)).toBe(false); expect(await exists(outro)).toBe(true);
+    const t = (await db.query<{ t: string; c: string }>("select k.conrelid::regclass::text t, a.attname c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] where k.contype = 'f' and k.confrelid = 'auth.users'::regclass")).rows;
+    for (const x of t) expect((await db.query(`select 1 from ${x.t} where ${x.c} = $1`, [u])).rows, x.t).toHaveLength(0);
+    expect((await db.query("select 1 from public.favorites where user_id = $1", [outro])).rows).toHaveLength(1);
+  });
+  it("administrador não se apaga por aqui", async () => { const u = await mk(4); await db.query("insert into public.app_admins (user_id) values ($1)", [u]); expect(await del(u)).toBe("admin_account"); expect(await exists(u)).toBe(true); });
+  it("assinatura que ainda renova impede; já cancelada, libera", async () => {
+    const u = await mk(5); await plan(u, "pro"); await db.query("update public.subscriptions set provider_subscription_id = 'sub_del5' where user_id = $1", [u]);
+    expect(await del(u)).toBe("subscription_active"); expect(await exists(u)).toBe(true);
+    await db.query("update public.subscriptions set cancel_at_period_end = true where user_id = $1", [u]); expect(await del(u)).toBe("ok");
+  });
+  it("robô rodando na conta real impede; parado, libera", async () => {
+    const u = await mk(6), c = (await db.query<{ id: string }>("insert into public.broker_connections (user_id, exchange, label, key_hint, key_enc, secret_enc, permissions, can_trade) values ($1,'bybit','t','ABCD',$2,$2,'{}',true) returning id", [u, "v1." + "a".repeat(60)])).rows[0].id;
+    await db.query("insert into public.trade_bots (user_id, connection_id, type, symbol, symbols, params, investment, leverage, status) values ($1,$2,'grid','BTCUSDT','{BTCUSDT}','{}',100,2,'running')", [u, c]);
+    expect(await del(u)).toBe("bots_running"); await db.query("update public.trade_bots set status = 'stopped' where user_id = $1", [u]); expect(await del(u)).toBe("ok"); expect(await exists(u)).toBe(false);
+  });
+});

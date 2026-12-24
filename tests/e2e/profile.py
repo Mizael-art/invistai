@@ -107,10 +107,9 @@ try:
         p2.goto(B + "/perfil"); p2.wait_for_url(re.compile("/login"), timeout=15000); check("a outra sessão foi realmente encerrada (acesso negado)", "expired=1" in p2.url)
         r = pg.request.post(B + "/api/auth/sessions/others"); check("API sessões: sem sessão → 401", r.status == 401)
         # --- exclusão ---
-        dc = pg.locator("[data-testid=delete-card]"); check("exclusão: sem e-mail de suporte configurado o botão fica indisponível, com explicação", dc.get_by_role("button").is_disabled() and "ainda não foi configurado" in dc.inner_text() and dc.locator("a").count() == 0)
-        check("exclusão: não há exclusão imediata (apenas solicitação ao suporte)", "Nenhum dado é apagado imediatamente" in dc.inner_text() and pg.get_by_role("button", name=re.compile("Excluir|Apagar", re.I)).count() == 0)
-        p4 = b.new_context(viewport={"width": 1440, "height": 900}).new_page(); login(p4, fresh(), B2); perfil(p4, B2); a = p4.locator("[data-testid=delete-card] a")
-        check("exclusão: com SUPPORT_EMAIL configurado vira link mailto real", a.count() == 1 and a.get_attribute("href").startswith("mailto:suporte@exemplo.test?subject="))
+        dc = pg.locator("[data-testid=delete-card]"); dc.get_by_role("button", name="Quero excluir minha conta").click(); go = dc.get_by_role("button", name="Excluir para sempre")
+        check("exclusão: só libera com senha e a palavra EXCLUIR", go.is_disabled()); dc.get_by_label("Sua senha").fill("errada"); dc.get_by_label("Digite EXCLUIR").fill("excluir"); check("exclusão: liberada com os dois campos", not go.is_disabled())
+        go.click(); pg.wait_for_selector("[data-testid=delete-err]:has-text('Senha incorreta')", timeout=8000); check("exclusão: senha errada não apaga nada", True)
         # --- e-mail não confirmado ---
         p5 = b.new_context(viewport={"width": 1440, "height": 900}).new_page(); login(p5, "soft@teste.com"); perfil(p5)
         check("e-mail não confirmado: estado identificado e reenvio disponível", "E-mail não confirmado" in p5.inner_text("main") and p5.get_by_role("button", name="Reenviar e-mail de confirmação").count() >= 1)

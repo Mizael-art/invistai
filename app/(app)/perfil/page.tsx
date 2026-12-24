@@ -13,7 +13,7 @@ import { AppPrefs } from "@/features/profile/AppPrefs";
 import { SecurityCard } from "@/features/security/SecurityCard";
 import { CategoryPrefs } from "@/features/profile/CategoryPrefs";
 import { SessionsCard } from "@/features/profile/SessionsCard";
-import { getSupportEmail, mailtoHref } from "@/lib/support";
+import { DeleteAccount } from "@/features/profile/DeleteAccount";
 import Link from "next/link";
 import { ResendConfirmation } from "@/features/auth/ResendConfirmation";
 
@@ -24,7 +24,6 @@ export default async function Perfil() {
   const { lang, themePref, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
   const [profile, prefs] = await Promise.all([getProfile(user.id), getPrefsFor(user.id)]);
   const name = profile.name ?? user.name ?? "", initials = ((name || user.email || "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()) || "?";
-  const support = getSupportEmail();
   return (<>
     <div><h1>{tr("pf.title")}</h1><p className="mt">{tr("pf.sub")}</p></div>
     <div className="card row" style={{ gap: 16 }}>
@@ -42,9 +41,7 @@ export default async function Perfil() {
       <div className="card"><CategoryPrefs kind="news" cats={NEWS_CATEGORIES.map((c) => ({ key: c.key, label: c.label[lang] }))} initial={prefs.news} title={labels["pf.newsCats"]} hint={labels["pf.newsHint"]} labels={labels} /></div>
       <div className="card"><CategoryPrefs kind="notifications" cats={NOTIFICATION_CATEGORIES.map((k) => ({ key: k, label: labels[`pf.nc.${k}`] }))} initial={prefs.notifications} title={labels["pf.notifCats"]} hint={labels["pf.notifHint"]} labels={labels} /></div>
       <div className="card"><SessionsCard labels={labels} /></div>
-      <div className="card" data-testid="delete-card"><h2>{tr("pf.delete")}</h2><p>{tr("pf.deleteText")}</p>
-        {support ? <a className="btn s" href={mailtoHref(support, tr("sp.subject", { topic: tr("sp.t.delete") }))} style={{ textDecoration: "none" }}>{tr("pf.deleteMail")}</a>
-          : <><button className="btn s" disabled aria-describedby="del-note">{tr("pf.deleteMail")}</button><p id="del-note" className="src">{tr("pf.deleteNoMail")}</p></>}</div>
+      <div className="card" data-testid="delete-card"><DeleteAccount labels={labels} /></div>
       <div className="card" data-testid="support-card"><h2>{tr("sp.card")}</h2><p>{tr("sp.cardText")}</p><Link href="/suporte" className="btn s" style={{ textDecoration: "none" }}>{tr("sp.link")}</Link></div>
     </div>
   </>);

@@ -23,6 +23,8 @@ export async function POST(req: Request) {
     await handle(env, ev.type, ev.data.object, rpc);
     return NextResponse.json({ ok: true });
   } catch (e) {
+    // conta excluída pelo dono: não há a quem gravar, e reenviar não resolve. Compra nova (checkout) continua sendo erro.
+    if (ev.type !== "checkout.session.completed" && e instanceof Error && /:23503$/.test(e.message)) { console.warn("[billing] evento de conta excluída", ev.type); return NextResponse.json({ ok: true, ignored: true }); }
     await rpc("billing_release_event", { p_event_id: ev.id }).catch(() => {});
     console.error("[billing] falha ao processar evento", ev.type, e instanceof Error ? e.message.slice(0, 120) : "erro");
     return NextResponse.json({ error: "processing_failed" }, { status: 500 });
