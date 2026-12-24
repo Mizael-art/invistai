@@ -39,7 +39,7 @@ try:
         uA, uF, uP = fresh(), fresh(), fresh(); mk(f"/__set_admin?email={uA}"); mk(f"/__set_plan?email={uP}&plan=pro"); mk(f"/__set_plan?email={uF}&plan=free")
         login(pa, uA); login(pf, uF); login(pp, uP)
         # FREE
-        go(pf, "/vip"); check("hub VIP: Calls VIP marcado PRO · MAX para o FREE e módulos futuros como 'Em breve'", "PRO · MAX" in pf.get_by_test_id("vip-calls").inner_text() and "Em breve" in pf.get_by_test_id("vip-bots").inner_text())
+        go(pf, "/vip"); check("hub VIP: Calls VIP marcado PRO · MAX para o FREE e robôs reais marcados MAX", "PRO · MAX" in pf.get_by_test_id("vip-calls").inner_text() and "MAX" in pf.get_by_test_id("vip-bots").inner_text() and "PRO" not in pf.get_by_test_id("vip-bots").inner_text() and pf.get_by_test_id("vip-portfolios").count() == 0)
         go(pf, "/calls"); check("FREE em /calls: convite de assinatura, sem nenhuma call", pf.get_by_test_id("paywall").is_visible() and pf.locator("[data-testid=cv-card]").count() == 0)
         pf.goto(B + "/admin"); check("FREE em /admin: área inexistente (404)", "404" in pf.inner_text("body") or "não encontrada" in pf.inner_text("body").lower())
         check("FREE não cria call pela API (403)", api(pf, "POST", "/api/admin/calls", {"call": {"market": "crypto_spot", "symbol": "BTC", "direction": "long", "entry": 1, "stop": 0.5, "tp1": 2}})[0] == 403)

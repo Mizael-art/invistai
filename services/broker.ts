@@ -15,7 +15,7 @@ export async function listConnections(): Promise<Conn[] | null> {
   const { data, error } = await sb.from("broker_connections").select(CONN_COLS).order("created_at", { ascending: true }); return error ? null : (data as Conn[]);
 }
 export const EX_NAME: Record<Exchange, string> = { bybit: "Bybit", binance: "Binance", demo: "Conta demo" };
-/** Conta ativa (como trocar de conta na corretora): "real" usa as conexões Bybit/Binance (plano MAX); "demo" usa a conta demo (todos os planos).
+/** Conta ativa (como trocar de conta na corretora): "real" usa as conexões Bybit/Binance (planos Pro e Max); "demo" usa a conta demo (todos os planos).
  *  Cookie iv_acct; sem escolha, quem não tem o plano com corretora e já tem demo cai na demo. */
 export type AcctMode = "real" | "demo";
 export async function activeAccount(plan: PlanId, admin: boolean): Promise<{ mode: AcctMode; conns: Conn[]; demo: Conn | null; real: Conn[]; realAllowed: boolean }> {
@@ -32,6 +32,12 @@ export async function acctInfo(userId: string, a: Awaited<ReturnType<typeof acti
 /** Rotas de ordens: plano com corretora, admin, ou a própria conta demo. */
 export async function brokerAllowed(plan: PlanId, admin: () => Promise<boolean>, connId: string): Promise<boolean> {
   if (can(plan, "broker_api")) return true;
+  const c = ((await listConnections()) ?? []).find((x) => x.id === connId); if (c?.exchange === "demo") return true;
+  return admin();
+}
+/** Robôs: na demo, todos; na conta real, só MAX (ou admin). O banco repete a checagem em tb_create. */
+export async function botsAllowed(plan: PlanId, admin: () => Promise<boolean>, connId: string): Promise<boolean> {
+  if (can(plan, "bots")) return true;
   const c = ((await listConnections()) ?? []).find((x) => x.id === connId); if (c?.exchange === "demo") return true;
   return admin();
 }
@@ -73,7 +79,7 @@ export const ORDER_ERR: Record<string, string> = {
   below_min_qty: "Quantidade abaixo do mínimo do contrato (aumente o risco ou escolha outro ativo).", below_min_notional: "Valor da ordem abaixo do mínimo da corretora.",
   price_far: "Preço limite muito distante do preço atual.", invalid_price: "Preço inválido.", withdraw_enabled: "A chave tem permissão de saque — envio bloqueado.", invalid_key: "A corretora recusou a chave.",
   ip_not_allowed: "A corretora bloqueou o IP. Chaves com restrição de IP não funcionam no site.", permission_denied: "A corretora recusou a permissão desta chave.", rate_limited: "Muitas requisições. Aguarde um instante.",
-  not_cancellable: "Esta ordem não está aberta na corretora.", cancel_rejected: "A corretora recusou o cancelamento.", plan_required: "Envio de ordens é do plano MAX.", invalid: "Dados da ordem inválidos.",
+  not_cancellable: "Esta ordem não está aberta na corretora.", cancel_rejected: "A corretora recusou o cancelamento.", plan_required: "Envio de ordens é dos planos Pro e Max.", invalid: "Dados da ordem inválidos.",
   no_position: "Não há posição aberta neste contrato.", conflict: "ID de ordem já usado.", not_found: "Conexão não encontrada.", vault_unavailable: "Cofre de credenciais indisponível no servidor.", unavailable: "A corretora não respondeu agora.",
 };
 export interface OrderView { id: string; status: OrderResult["status"] | "pending"; exchangeOrderId: string | null; error: string | null; existing?: boolean; estLossUsd?: number; avgPrice?: number | null; filledQty?: number | null; protection?: string | null; env?: Env }

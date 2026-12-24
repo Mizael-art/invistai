@@ -30,11 +30,11 @@ try:
     with sync_playwright() as p:
         b = p.chromium.launch(); errs = []
         mk("/__reset")
-        uP, uM, uO = fresh(), fresh(), fresh(); mk(f"/__set_plan?email={uP}&plan=pro"); mk(f"/__set_plan?email={uM}&plan=max"); mk(f"/__set_plan?email={uO}&plan=max")
+        uP, uM, uO = fresh(), fresh(), fresh(); mk(f"/__set_plan?email={uP}&plan=free"); mk(f"/__set_plan?email={uM}&plan=pro"); mk(f"/__set_plan?email={uO}&plan=max")
         P = b.new_context(viewport={"width": 1440, "height": 900}); pp = P.new_page(); login(pp, uP)
-        go(pp, "/corretora"); check("PRO: convite do plano MAX, sem formulário", pp.get_by_test_id("paywall").is_visible() and pp.locator("[data-testid=bk-form]").count() == 0)
+        go(pp, "/corretora"); check("FREE: convite dos planos pagos, sem formulário", pp.get_by_test_id("paywall").is_visible() and pp.locator("[data-testid=bk-form]").count() == 0)
         st = api(pp, "POST", "/api/broker", {"exchange": "bybit", "apiKey": "TESTKEYBYBIT0001", "apiSecret": "TESTSECRETBYBIT0001"})
-        check("PRO: API de conexão bloqueada (403 plan_required)", st[0] == 403 and "plan_required" in st[1])
+        check("FREE: API de conexão bloqueada (403 plan_required)", st[0] == 403 and "plan_required" in st[1])
         M = b.new_context(viewport={"width": 1440, "height": 900}); pm = M.new_page(); pm.on("pageerror", lambda e: errs.append(str(e)[:80])); pm.on("dialog", lambda d: d.accept()); login(pm, uM)
         go(pm, "/corretora", "[data-testid=bk-form]")
         check("MAX sem conexão: formulário com passo a passo de chave somente leitura", "SOMENTE LEITURA" in pm.inner_text("[data-testid=bk-form]") and "Saque" in pm.inner_text("[data-testid=bk-form]"))

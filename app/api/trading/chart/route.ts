@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
@@ -5,9 +6,8 @@ import { trainingBlock } from "@/lib/ai/prompt";
 import { kbSearch, loadTraining } from "@/lib/ai/knowledge";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
-import { getEntitlements } from "@/services/subscription";
+import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
-import { can } from "@/lib/plans";
 import { instruments, klines } from "@/lib/futures/server";
 import { isInterval, type Candle, type IntervalKey } from "@/lib/futures/market";
 import { answerLocal, HTF, keepKnownNumbers, readChart, TF_LABEL, type ChartRead } from "@/lib/trading/chartRead";
@@ -18,7 +18,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 const Body = z.object({
   symbol: z.string().regex(/^[A-Z0-9]{2,20}USDT$/), interval: z.string().refine(isInterval),
-  comment: z.boolean().optional(), question: z.string().trim().min(1).max(500).optional(), model: z.string().max(120).optional(), asOf: z.number().int().positive().optional(),
+  comment: z.boolean().optional(), ticket: z.string().max(64).optional(), question: z.string().trim().min(1).max(500).optional(), model: z.string().max(120).optional(), asOf: z.number().int().positive().optional(),
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(3000) })).max(8).optional(),
 }).strict();
 const LIMIT = 600;
@@ -54,19 +54,26 @@ REGRAS
 - Diga também o que pode dar errado. Nunca prometa ganho, nunca incentive aumentar a mão ou a alavancagem. "Aguardar" é resposta válida.
 - Você não envia ordens. A decisão é do usuário. Só trate deste gráfico e de trading; recuse outros assuntos com uma frase.`;
 
-/** IA do gráfico: sem pergunta, devolve a leitura para desenhar; com pergunta, responde sobre essa mesma leitura. Não envia ordens. PRO/MAX. */
+/** Bilhete da análise: o parecer escrito (comment) só sai para uma análise que já foi descontada da cota. */
+const ticketOf = (user: string, symbol: string, interval: string, asOf: unknown) => { const k = process.env.BILLING_DB_SECRET; return k ? createHmac("sha256", k).update(`chart:${user}:${symbol}:${interval}:${asOf}`).digest("hex").slice(0, 40) : null; };
+/** IA do gráfico (todos os planos, com cota por dia). Sem pergunta: devolve a leitura para desenhar e gasta 1 análise. Com pergunta: responde sobre essa leitura e gasta 1 mensagem. Não envia ordens. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!can(ent.plan, "calls") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const { symbol, history: turns = [], asOf, comment } = p.data, question = comment ? COMMENT : p.data.question, interval = p.data.interval as IntervalKey;
   if (!rateLimit(`chart:${ent.user.id}`, Number(process.env.OPP_RATE_PER_MIN) || 12, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  const admin = await isAdmin();
+  if (comment) { const t = ticketOf(ent.user.id, symbol, interval, asOf); if (!t || p.data.ticket !== t) return NextResponse.json({ answer: null }); }
+  if (!question && !admin) { const q = await analysisQuota(); if (!q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (q.remaining === 0) return NextResponse.json({ error: "analysis_quota", quota: q }, { status: 402 }); }
   let r: ChartRead | null;
   try { r = await read(symbol, interval, question ? asOf : undefined); } catch { return NextResponse.json({ error: "unavailable" }, { status: 503 }); }
   if (!r) return NextResponse.json({ error: "insufficient_data" }, { status: 422 });
   const hist = await test(r);
-  if (!question) return NextResponse.json({ read: r, history: hist }, { headers: { "cache-control": "no-store" } });
+  if (!question) { const t = admin ? null : await takeAnalysis(); if (t && !t.ok) return NextResponse.json({ error: t.quota ? "analysis_quota" : "unavailable", quota: t.quota }, { status: t.quota ? 402 : 503 });
+    return NextResponse.json({ read: r, history: hist, quota: t?.quota ?? null, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
+  // cada pergunta vale 1 mensagem, na mesma conta do chat
+  if (!comment && !admin) { const s0 = await getSupabase(), { data, error } = s0 ? await s0.rpc("ai_try_consume") : { data: null, error: true }, q = (Array.isArray(data) ? data[0] : data) as { allowed: boolean } | null; if (error || !q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (!q.allowed) return NextResponse.json({ error: "message_quota" }, { status: 402 }); }
 
   // Sem nenhuma IA disponível (ou a pedido), a resposta sai da própria leitura: não gasta token e nunca acaba.
   const local = (switched: boolean) => comment ? NextResponse.json({ answer: null }) : NextResponse.json({ answer: answerLocal(question, r), by: "TRADEON", switched }, { headers: { "cache-control": "no-store" } });

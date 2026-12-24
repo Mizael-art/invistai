@@ -51,7 +51,7 @@ export const GUIDES: Guide[] = [
     ] },
   { slug: "corretora", title: "Conectar sua corretora", icon: "wallet", time: "4 min", summary: "Ligue sua Bybit ou Binance com segurança (sem permissão de saque).",
     steps: [
-      { title: "Antes de começar", text: "Conectar a corretora é do plano MAX. Você vai criar uma “chave de API” no site da corretora: é como uma senha só para o TRADEON ler sua conta e, se você quiser, enviar ordens. Ela nunca permite saque." },
+      { title: "Antes de começar", text: "Conectar a corretora é dos planos Pro e Max. Você vai criar uma “chave de API” no site da corretora: é como uma senha só para o TRADEON ler sua conta e, se você quiser, enviar ordens. Ela nunca permite saque." },
       { title: "Crie a chave na corretora", text: "Na Bybit: Perfil → API → Criar nova chave → “Chave gerada pelo sistema”. Marque leitura e “Contratos/Derivativos — Ordens e Posições”. NÃO marque saque nem transferência. Copie a API Key e o API Secret.", tip: "Se a corretora oferecer restringir por IP, deixe sem restrição ou o TRADEON não consegue acessar." },
       { title: "Cole no TRADEON", text: "Em Ativos → Conta real → Conectar: escolha a corretora, “Ler e operar”, cole a chave e o segredo e toque em Conectar.", shot: "corretora-conectar" },
       { title: "Ligue o envio de ordens", text: "Depois de conectar, o envio de ordens começa DESLIGADO. Em Ativos, defina seus limites (perda máxima por ordem, ordens por dia, alavancagem máxima), digite ENVIAR ORDENS e ligue. Você pode desligar quando quiser." },

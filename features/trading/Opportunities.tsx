@@ -5,7 +5,7 @@ import { TradeTicket } from "./TradeTicket";
 import type { ConnLite, Mode, Opportunity, Result } from "./types";
 
 const MODES: [Mode, string, string][] = [["scalp", "Scalp", "minutos a horas · 1h/15m/5m"], ["day", "Day trade", "no dia · 4h/1h/15m"], ["swing", "Swing", "dias a semanas · 1d/4h/1h"], ["hold", "Hold", "semanas a meses · futuros 1x, só compra"]];
-const ERR: Record<string, string> = { unauthorized: "Entre na sua conta para usar.", plan_required: "Disponível nos planos PRO e MAX.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", invalid: "Revise os parâmetros.", unavailable: "Os dados de mercado não responderam agora. Tente de novo." };
+const ERR: Record<string, string> = { unauthorized: "Entre na sua conta para usar.", plan_required: "Disponível nos planos Pro e Max.", analysis_quota: "Suas análises de hoje acabaram. Elas voltam à meia-noite; no Max não há limite diário.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", invalid: "Revise os parâmetros.", unavailable: "Os dados de mercado não responderam agora. Tente de novo." };
 type R = Result & { understood: string[] };
 
 /** IA de oportunidades: o usuário escolhe só o estilo (scalp, day, swing ou hold). A IA define ativo, entrada, stop, alvos,

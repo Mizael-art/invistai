@@ -2,7 +2,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { can, isPlanId, minPlanFor, type PlanId } from "@/lib/plans";
 
-/** TRADEON Radar — app de desktop (Windows) para assinantes PRO/MAX.
+/** TRADEON Radar — app de desktop (Windows) para assinantes MAX.
  *  O app de desktop NÃO usa cookies: entra com e-mail/senha nesta API, guarda o refresh token (cifrado no PC)
  *  e revalida o plano periodicamente. A autorização real é sempre do banco (my_plan / RLS / Storage). */
 export interface Release { id: string; version: string; platform: string; storage_path: string; size_bytes: number | null; sha256: string | null; notes: string | null; created_at: string }

@@ -10,7 +10,7 @@ import type { Overlay } from "./Chart";
 import type { Prefill } from "./OrderForm";
 
 type Msg = { id: number; k: "user"; text: string } | { id: number; k: "read"; read: ChartRead; hist: History | null; view?: { text: string; by: string } | null; clock: { t: number } } | { id: number; k: "text"; text: string; by?: string; switched?: boolean } | { id: number; k: "err"; text: string; plan?: boolean };
-const ERR: Record<string, string> = { plan_required: "A IA que analisa e desenha no gráfico é dos planos PRO e MAX.", unauthorized: "Entre na sua conta para usar a IA.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", unavailable: "Os dados de mercado não responderam agora.",
+const ERR: Record<string, string> = { analysis_quota: "Suas análises de hoje acabaram. Elas voltam à meia-noite.", message_quota: "Suas mensagens de hoje acabaram. Elas voltam à meia-noite.", unauthorized: "Entre na sua conta para usar a IA.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", unavailable: "Os dados de mercado não responderam agora.",
   insufficient_data: "Este contrato ainda tem poucas velas neste tempo. Tente um tempo menor.", };
 /** "analise meu gráfico", "me dá um trade", "desenha a entrada": pedido de análise, não pergunta. */
 const isRun = (q: string) => /^(ia[, ]+)?(por favor[, ]+)?(re)?(analis|desenh|marqu|marca\b|refa[zç])/i.test(q) || /\b(me d[aáeê]|quero|manda|acha|encontr\w*) (um |uma )?(trade|entrada|setup|ideia)/i.test(q);
@@ -20,17 +20,19 @@ export type ChartAi = ReturnType<typeof useChartAi>;
 export function useChartAi(symbol: string, interval: IntervalKey, onOpen: () => void) {
   const [msgs, setMsgs] = useState<Msg[]>([]); const [overlay, setOverlay] = useState<Overlay | null>(null); const [busy, setBusy] = useState<"read" | "ask" | null>(null);
   const key = `${symbol}:${interval}`, cur = useRef(key); cur.current = key; const last = useRef<ChartRead | null>(null); const model = useAiModel(); const chartRef = useRef<HTMLDivElement>(null); const seq = useRef(0); const lock = useRef(false);
+  const [quota, setQuota] = useState<{ remaining: number | null; limit: number | null } | null>(null);
+  useEffect(() => { fetch("/api/ai/quota", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j?.analyses && setQuota(j.analyses)).catch(() => undefined); }, []);
   useEffect(() => { setMsgs([]); }, [symbol]);
   useEffect(() => { setOverlay((o) => { if (o) o.clock.t = 1e9; return null; }); last.current = null; }, [symbol, interval]);
-  const post = async (body: object) => { try { const r = await fetch("/api/trading/chart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); return r.ok ? j : { error: j.error ?? "x" }; } catch { return { error: "net" }; } };
+  const post = async (body: object) => { try { const r = await fetch("/api/trading/chart", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({})); if (j.quota) setQuota(j.quota); return r.ok ? j : { error: j.error ?? "x" }; } catch { return { error: "net" }; } };
   const add = (m: Msg) => setMsgs((v) => [...v.slice(-30), m]); const id = () => ++seq.current;
-  const fail = (e: string) => add({ id: id(), k: "err", text: ERR[e] ?? (e === "net" ? "Sem conexão com o servidor." : "Não foi possível analisar agora."), plan: e === "plan_required" });
+  const fail = (e: string) => add({ id: id(), k: "err", text: ERR[e] ?? (e === "net" ? "Sem conexão com o servidor." : "Não foi possível analisar agora."), plan: e.endsWith("_quota") });
   async function read(): Promise<boolean> {
     const k = key; setBusy("read"); const j = await post({ symbol, interval }); if (cur.current !== k) return false; if (j.error) { fail(j.error); return false; }
     // sempre ao vivo, mesmo com "reduzir movimento" no aparelho: ver a IA marcar o gráfico é a função pedida; quem quiser toca em "Pular animação"
     const clock = { t: -500 }, who = model.models.find((x) => x.id === model.pick)?.label, tag = who ? `TRADEON + ${who}` : "IA TRADEON"; last.current = j.read; setOverlay((o) => { if (o) o.clock.t = 1e9; return { read: j.read, clock, hist: j.history, tag }; }); const mid = id(); add({ id: mid, k: "read", read: j.read, hist: j.history ?? null, clock });
     // o parecer da IA é escrito enquanto ela desenha
-    post({ symbol, interval, comment: true, asOf: j.read.asOf, ...(model.pick ? { model: model.pick } : {}) }).then((v) => setMsgs((all) => all.map((x) => (x.id === mid && x.k === "read" ? { ...x, view: v.answer ? { text: v.answer, by: v.by } : null } : x))));
+    post({ symbol, interval, comment: true, asOf: j.read.asOf, ...(j.ticket ? { ticket: j.ticket } : {}), ...(model.pick ? { model: model.pick } : {}) }).then((v) => setMsgs((all) => all.map((x) => (x.id === mid && x.k === "read" ? { ...x, view: v.answer ? { text: v.answer, by: v.by } : null } : x))));
     if (window.innerWidth < 861) chartRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); return true;
   }
   async function ask(text: string) {
@@ -43,7 +45,7 @@ export function useChartAi(symbol: string, interval: IntervalKey, onOpen: () => 
   }
   const clear = useCallback(() => setOverlay((o) => { if (o) o.clock.t = 1e9; return null; }), []);
   const show = (r: ChartRead) => setOverlay({ read: r, clock: { t: 1e9 } });
-  return { model, msgs, overlay, busy, ask, clear, show, chartRef, interval, hasRead: msgs.some((m) => m.k === "read") };
+  return { quota, model, msgs, overlay, busy, ask, clear, show, chartRef, interval, hasRead: msgs.some((m) => m.k === "read") };
 }
 
 /** Barra "Pergunte à IA sobre este gráfico", embaixo do gráfico. */
@@ -53,6 +55,7 @@ export function AskBar({ ai }: { ai: ChartAi }) {
   return (
     <div className="aic-ask">
       <div className="aic-top"><ModelPicker m={ai.model} />{!ai.hasRead && <button type="button" className="aic-run" onClick={() => send("Analise meu gráfico e desenhe uma ideia de trade")} disabled={!!ai.busy} data-testid="ai-run"><Icon name="sparkle" size={15} />{ai.busy === "read" ? "Analisando…" : "Analisar meu gráfico"}</button>}</div>
+      {ai.quota?.limit != null && <p className="aic-q mt" data-testid="ai-left">{ai.quota.remaining ? `${ai.quota.remaining} de ${ai.quota.limit} ${ai.quota.limit === 1 ? "análise" : "análises"} hoje` : <>Análises de hoje usadas. Voltam à meia-noite. <a href="/assinatura">Ver planos</a></>}</p>}
       <div className="aic-chips">{chips.map((c) => <button key={c} type="button" className="chip" disabled={!!ai.busy} onClick={() => send(c)}>{c}</button>)}</div>
       <form onSubmit={(e) => { e.preventDefault(); send(q); }}><Icon name="sparkle" size={17} /><input value={q} onChange={(e) => setQ(e.target.value)} maxLength={500} placeholder="Pergunte à IA sobre este gráfico" aria-label="Pergunte à IA sobre este gráfico" data-testid="ai-ask" enterKeyHint="send" />
         <button type="submit" disabled={!q.trim() || !!ai.busy} aria-label="Enviar" data-testid="ai-send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" /></svg></button></form>

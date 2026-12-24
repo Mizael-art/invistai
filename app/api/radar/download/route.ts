@@ -7,8 +7,8 @@ import { fileName, latestRelease } from "@/services/radar";
 
 export const dynamic = "force-dynamic";
 
-/** Download do instalador (assinantes PRO/MAX). Gera uma URL assinada de 2 minutos no bucket PRIVADO "apps";
- *  o próprio Storage recusa quem não for PRO/MAX (política RLS), além do gate() aqui. */
+/** Download do instalador (assinantes MAX). Gera uma URL assinada de 2 minutos no bucket PRIVADO "apps";
+ *  o próprio Storage recusa quem não for MAX (política RLS), além do gate() aqui. */
 export async function GET(req: Request) {
   const g = await gate("radar");
   if (!g.ok) return g.res.status === 401 ? NextResponse.redirect(publicUrl(req, "/login?next=%2Fvip%2Fradar"), 303) : g.res;

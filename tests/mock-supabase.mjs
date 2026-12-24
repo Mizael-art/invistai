@@ -31,7 +31,7 @@ const session = (email) => {
 const BILLING_SECRET = "test-billing-secret-0123456789abcdef-0123";
 const grants = new Map(); // user_id -> { plan_id, expires_at, note }
 const subs = new Map(), payments = [], subEvents = [], aiUsage = new Map(), webhookEvents = new Set();
-const PLAN_LIMIT = { free: 3, pro: null, max: null };
+const PLAN_LIMIT = { free: 3, pro: 10, max: null }, AN_LIMIT = { free: 1, pro: 10, max: null }, anUsage = new Map(); const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
 const paidPlan = (uid) => { const s = subs.get(uid); return s && ["pro", "max"].includes(s.plan_id) && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || new Date(s.current_period_end) > new Date()) ? s.plan_id : "free"; };
 const liveGrant = (uid) => { const g = grants.get(uid); return g && (!g.expires_at || new Date(g.expires_at) > new Date()) ? g : null; };
 const RANK = { free: 0, pro: 1, max: 2 };
@@ -225,6 +225,10 @@ http.createServer(async (req, res) => {
     if (lim !== null && used >= lim) return send(200, [{ allowed: false, plan: p, used, msg_limit: lim, remaining: 0 }]);
     aiUsage.set(sub, ++used); return send(200, [{ allowed: true, plan: p, used, msg_limit: lim, remaining: lim === null ? null : Math.max(lim - used, 0) }]);
   }
+  if (u.pathname === "/rest/v1/rpc/ai_analysis_quota" || u.pathname === "/rest/v1/rpc/ai_analysis_try_consume") {
+    const sub = subOf(req); if (!sub) return send(401, { code: "28000", message: "not_authenticated" }); const p = curPlan(sub), lim = AN_LIMIT[p]; let used = anUsage.get(sub) || 0; const q = (x) => send(200, [{ ...x, plan: p, used, max_day: lim, remaining: lim === null ? null : Math.max(lim - used, 0) }]);
+    if (u.pathname.endsWith("quota")) return q({}); if (lim !== null && used >= lim) return q({ allowed: false }); anUsage.set(sub, ++used); return q({ allowed: true });
+  }
   // ----- Etapa 2: conversas/mensagens da IA (RLS simulada: só as próprias; mensagens só alteram `saved`) -----
   const aiT = u.pathname.match(/^\/rest\/v1\/(ai_conversations|ai_messages)$/);
   if (aiT) {
@@ -391,7 +395,7 @@ http.createServer(async (req, res) => {
     if (fn === "tb_create") {
       const p = b.p; const c = brokers.find((r) => r.id === p.connection_id && r.user_id === sub); if (!c) return err("not_found", "P0002");
       if (c.status !== "active") return err("invalid_key"); if (!c.trading_enabled) return err("trading_disabled"); if (p.leverage > c.max_leverage) return err("leverage_too_high");
-      if (p.public && !["pro", "max"].includes(curPlan(sub)) && !admins.has(sub)) return err("publish_plan", "42501");
+      if (p.public && !isMax(sub)) return err("publish_plan", "42501");
       const mine = [...T.bots.values()].filter((x) => x.user_id === sub && ["starting", "running", "stopping"].includes(x.status)); if (mine.length >= 10) return err("too_many_bots");
       if ([...T.bots.values()].some((x) => x.connection_id === c.id && ["starting", "running", "stopping", "error"].includes(x.status) && x.symbols.some((s) => p.symbols.includes(s)))) return err("symbol_busy");
       const src = p.copied_from && T.bots.get(p.copied_from)?.public ? p.copied_from : null; const id = crypto.randomUUID();
@@ -399,7 +403,7 @@ http.createServer(async (req, res) => {
       if (src) T.bots.get(src).copies++; ev(id, "created", src ? "Robô copiado de um robô público." : "Robô criado."); return send(200, id);
     }
     if (fn === "tb_stop") { let n = 0; for (const x of T.bots.values()) if (x.user_id === sub && ["starting", "running", "error"].includes(x.status) && (!b.p_id || x.id === b.p_id)) { x.status = "stopping"; x.stop_reason = "Parado pelo usuário."; n++; } return send(200, n); }
-    if (fn === "tb_publish") { if (b.p_public && !["pro", "max"].includes(curPlan(sub)) && !admins.has(sub)) return err("publish_plan", "42501"); const x = T.bots.get(b.p_id); if (x && x.user_id === sub) { x.public = !!b.p_public; if (b.p_title) x.title = b.p_title; } return send(200, null); }
+    if (fn === "tb_publish") { if (b.p_public && !isMax(sub)) return err("publish_plan", "42501"); const x = T.bots.get(b.p_id); if (x && x.user_id === sub) { x.public = !!b.p_public; if (b.p_title) x.title = b.p_title; } return send(200, null); }
     if (fn === "tb_mine") return send(200, [...T.bots.values()].filter((x) => x.user_id === sub).reverse().map((x) => { const { state, user_id: _u, ...rest } = x; return { bot: { ...rest, summary: state?.summary ?? null }, events: T.events.filter((e) => e.bot_id === x.id).slice(0, 30) }; }));
     return send(404, { message: "unknown" });
   }
@@ -414,9 +418,9 @@ http.createServer(async (req, res) => {
     for (const x of o.state ?? []) A.state[x.key] = x.value; if (o.run) A.runs.unshift({ id: A.runs.length + 1, ran_at: new Date().toISOString(), opened: added.length, error: null, ...o.run }); return send(200, added);
   }
   if (/^\/rest\/v1\/ai24_/.test(u.pathname)) {
-    const A = (globalThis.__ai24 ||= { t: [], runs: [], state: {} }), sub = subOf(req); if (!sub) return send(401, { code: "42501" }); if (!canFinder(sub)) return send(200, []);
+    const A = (globalThis.__ai24 ||= { t: [], runs: [], state: {} }), sub = subOf(req); if (!sub) return send(401, { code: "42501" }); const mx = isMax(sub); if (!mx && !u.pathname.endsWith("trades")) return send(200, []);
     if (u.pathname.endsWith("runs")) return send(200, A.runs); if (u.pathname.endsWith("state")) return send(200, Object.entries(A.state).map(([key, value]) => ({ key, value })));
-    const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
+    const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (mx || x.status !== "open") && (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
   }
   // bot simulado (espelho em memória das funções 24)
   if (u.pathname === "/rest/v1/rpc/bot_load" || u.pathname === "/rest/v1/rpc/bot_apply") {

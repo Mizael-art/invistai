@@ -3,7 +3,7 @@ import { recordCalls } from "@/services/aicalls";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
-import { getEntitlements } from "@/services/subscription";
+import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { can } from "@/lib/plans";
 import { EngineError } from "@/lib/engine/types";
@@ -23,9 +23,10 @@ const Body = z.object({
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!can(ent.plan, "calls") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
+  const admin = await isAdmin(); if (!can(ent.plan, "calls") && !admin) return NextResponse.json({ error: "plan_required" }, { status: 403 });
   if (!rateLimit(`opp:${ent.user.id}`, Number(process.env.OPP_RATE_PER_MIN) || 8, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
+  if (!admin) { const q = await analysisQuota(); if (!q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (q.remaining === 0) return NextResponse.json({ error: "analysis_quota", quota: q }, { status: 402 }); }
   const { text, ...form } = b.data;
   const base: OppReq = { ...DEFAULT_REQ, ...Object.fromEntries(Object.entries(form).filter(([, v]) => v !== undefined)) } as OppReq;
   const parsed = text ? parseRequest(text, base) : { ...base, understood: [] as string[] };
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
   if (conn && form.capitalUsd === undefined && !request.capitalUsd) { const snap = await loadSnapshot(ent.user.id, conn.id).catch(() => null); if (snap?.ok && snap.data.availableUsd && snap.data.availableUsd > 0) request.capitalUsd = snap.data.availableUsd; }
   try {
     const r = await findOpportunities(request);
+    const t = admin ? null : await takeAnalysis(); if (t && !t.ok) return NextResponse.json({ error: t.quota ? "analysis_quota" : "unavailable", quota: t.quota }, { status: t.quota ? 402 : 503 });
     await recordCalls(r.opportunities).catch(() => undefined);
     return NextResponse.json({ ...r, understood }, { headers: { "cache-control": "no-store" } });
   } catch (e) {

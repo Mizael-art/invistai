@@ -30,7 +30,7 @@ try:
     check("cada registro leva simulação de 10.000 cenários e teste no histórico", T["analysis"]["odds"]["replays"] == 10000 and "trade" in T["analysis"]["hist"]["text"]); check("aprovada sai por stop móvel e leva o mapa de tempos", T["analysis"]["exit"] == "trail" and [x["tf"] for x in T["analysis"]["tfs"]] == ["D", "240"], str(T["analysis"].get("tfs")))
     st, r2 = tick(NOW + 60000); check("novo ciclo na mesma vela não relê nem duplica", r2["read"] == 0 and r2["opened"] == 0 and len(A()["t"]) == len(d["t"]), json.dumps(r2)); check("parecer escrito por IA", any(t["comment"] for t in A()["t"]) and "Test Model" == next(t["comment_by"] for t in A()["t"] if t["comment"]))
     with sync_playwright() as p:
-        b = p.chromium.launch(); errs = []; P, F = "ok9001@teste.com", "ok9002@teste.com"; c = b.new_context(viewport={"width": 1366, "height": 900}); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); login(pg, P); mk(f"/__set_plan?email={P}&plan=pro")
+        b = p.chromium.launch(); errs = []; P, F = "ok9001@teste.com", "ok9002@teste.com"; c = b.new_context(viewport={"width": 1366, "height": 900}); pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e))); login(pg, P); mk(f"/__set_plan?email={P}&plan=max")
         pg.goto(B + "/achador"); pg.wait_for_selector("[data-testid=a24-account]", timeout=20000); check("endereço antigo do Achador abre a IA 24h", pg.url.endswith("/ia-24h")); t = pg.inner_text("main")
         check("conta demo de 1.000 com meta de 3% a 5% e mercado", "Meta: 3% a 5%" in t and "1.000" in t and "O mercado agora" in t and "Escrito por Test Model" in t); check("menu mostra IA 24h e não mostra Achador", "IA 24h" in pg.inner_text("body") and "Achador" not in pg.inner_text("body"))
         n = pg.get_by_test_id("a24-open").count(); check("operações abertas com motivo das que ficaram fora", n == len(d["t"]) and "Fora da conta" in t, str(n)); pg.wait_for_timeout(400); pg.screenshot(path="/tmp/a24_d.png", full_page=True)
@@ -47,7 +47,10 @@ try:
         pg.mouse.move(bx["x"] + 200, cy); pg.mouse.down(); pg.mouse.move(bx["x"] + 230, cy + 80, steps=8); pg.mouse.up(); pg.wait_for_timeout(200); check("do automático, arrastar para baixo já solta a escala", pg.get_by_test_id("chart-auto").is_visible())
         c2 = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, device_scale_factor=2, storage_state=c.storage_state()); q = c2.new_page(); q.goto(B + "/ia-24h"); q.wait_for_selector("[data-testid=a24-account]"); q.wait_for_timeout(500); check("celular sem vazar para o lado", not q.evaluate("document.documentElement.scrollWidth>innerWidth+1")); q.screenshot(path="/tmp/a24_m.png", full_page=True)
         q.goto(B + "/"); q.wait_for_selector("[data-testid=calls-recent]", timeout=20000); check("Início mostra as operações da IA", "R:R" in q.inner_text("[data-testid=calls-recent]"))
-        c3 = b.new_context(); f = c3.new_page(); login(f, F); f.goto(B + "/ia-24h"); f.wait_for_load_state("networkidle"); check("Free vê a tela de planos, sem dados", "PRO e MAX" in f.inner_text("main") and f.get_by_test_id("a24-account").count() == 0); check("API também bloqueia o Free", f.evaluate("fetch('/api/ai24/view').then(r=>r.status)") == 403)
+        c3 = b.new_context(); f = c3.new_page(); login(f, F); f.goto(B + "/ia-24h"); f.wait_for_load_state("networkidle"); f.wait_for_selector("[data-testid=a24-locked]", timeout=20000)
+        for pl in ("free", "pro"):
+            mk(f"/__set_plan?email={F}&plan={pl}"); f.reload(); f.wait_for_selector("[data-testid=a24-locked]", timeout=20000); v = f.evaluate("fetch('/api/ai24/view').then(r=>r.json())")
+            check(f"{pl}: só o histórico; nada ao vivo na tela nem na API", f.get_by_test_id("a24-account").count() == 0 and f.get_by_test_id("a24-open").count() == 0 and v["locked"] is True and v["open"] == [] and v["watch"] == [] and v["market"] is None and all(t["status"] != "open" for t in v["closed"]), str(v)[:160])
         check_js(errs); b.close()
 finally:
     stop(s1); stop(m); os.killpg(os.getpgid(sb.pid), 15)

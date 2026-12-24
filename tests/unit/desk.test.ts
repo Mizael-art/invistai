@@ -19,15 +19,15 @@ describe("desk API", () => {
   beforeEach(() => { ent.current = null; });
   it("exige sessão", async () => { expect((await call(["me"])).status).toBe(401); });
   it("me devolve plano, não lidas e recursos", async () => {
-    user("pro"); const r = await call(["me"]); const j = await r.json();
+    user("max"); const r = await call(["me"]); const j = await r.json();
     expect(r.status).toBe(200); expect(j.unread).toBe(3); expect(j.features).toMatchObject({ calls: true, radar: true });
   });
-  it("FREE não vê Calls VIP nem Achador (403 plan_required)", async () => {
-    user("free");
+  it.each(["free", "pro"])("%s não usa o app do PC (403 plan_required)", async (plan) => {
+    user(plan);
     for (const p of [["calls"], ["finder"]]) { const r = await call(p); expect(r.status).toBe(403); expect((await r.json()).error).toBe("plan_required"); }
   });
-  it("PRO lista calls; call inexistente → 404", async () => {
-    user("pro"); expect((await (await call(["calls"])).json()).calls).toHaveLength(1);
+  it("MAX lista calls; call inexistente → 404", async () => {
+    user("max"); expect((await (await call(["calls"])).json()).calls).toHaveLength(1);
     expect((await call(["calls", "00000000-0000-0000-0000-000000000000"])).status).toBe(404);
   });
   it("notícias, favoritos e conversas para qualquer plano; rota desconhecida → 404", async () => {

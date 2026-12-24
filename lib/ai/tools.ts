@@ -8,7 +8,7 @@ import { getAssetNews, getLatestNews } from "@/services/news";
 import { listFavorites } from "@/services/favorites";
 import { toItems } from "@/lib/favorites";
 import { findOpportunities, DEFAULT_REQ, type Mode } from "@/lib/trading/opportunities";
-import { getEntitlements } from "@/services/subscription";
+import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
 import { can } from "@/lib/plans";
 import { activeAccount, loadSnapshot } from "@/services/broker";
 import { isAdmin } from "@/services/calls";
@@ -60,7 +60,7 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
   { name: "get_user_portfolio", description: "Ativos que o usuário marcou como favoritos na plataforma (lista de acompanhamento; não há quantidades nem preço médio).", parameters: { type: "object", properties: {} } },
   { name: "search_knowledge_base", description: "Busca na base de conhecimento da TRADEON (métodos, playbooks, gestão de risco, glossário e materiais da equipe). Use para conceitos, metodologia e regras da casa.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "find_trade_setups", description: "IA de oportunidades: examina o mercado (velas fechadas, livro de ofertas, regras e funding dos perpétuos) no horizonte pedido (scalp, day, swing, hold), descarta o que não passa nos filtros (liquidez, spread, stop × volatilidade, R:R, quantidade mínima, risco, custos) e devolve até 3 setups com entrada, stop, alvos, R:R, tamanho pela regra de risco, alavancagem, taxas, funding, riscos e invalidação. Pode não haver nenhum — diga isso. Use para 'quero um trade agora', 'setup de scalp', 'as 3 melhores oportunidades', 'risco máximo de 10 USDT'. Nunca invente níveis: use só o que a ferramenta devolver. Nada é enviado à corretora.", parameters: { type: "object", properties: { mode: { type: "string", enum: ["scalp", "day", "swing", "hold"] }, market: { type: "string", enum: ["futures", "spot"] }, symbols: { type: "array", items: { type: "string" }, description: "Bases, ex.: BTC, ETH" }, risk_usdt: { type: "number", description: "Risco máximo por operação em USDT (padrão 10)" }, capital_usdt: { type: "number" }, max_leverage: { type: "integer" }, min_rr: { type: "number" } } } },
-  { name: "get_broker_account", description: "Conta da corretora conectada (somente leitura, plano MAX): patrimônio, disponível, P&L não realizado, P&L realizado em 7 dias, posições e ordens abertas, com horário. Use para 'como está minha carteira', 'minhas posições'.", parameters: { type: "object", properties: {} } },
+  { name: "get_broker_account", description: "Conta da corretora conectada (somente leitura, planos Pro e Max): patrimônio, disponível, P&L não realizado, P&L realizado em 7 dias, posições e ordens abertas, com horário. Use para 'como está minha carteira', 'minhas posições'.", parameters: { type: "object", properties: {} } },
   { name: "get_economic_calendar", description: "Calendário econômico (agenda de indicadores macro).", parameters: { type: "object", properties: {} } },
 ];
 
@@ -148,16 +148,18 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
         return { result: hits.length ? { items: hits.map((h) => ({ document: h.title, source: h.source, text: h.content })) } : { items: [], message: "Nada encontrado na base para essa busca." }, blocks: [] };
       }
       case "find_trade_setups": {
-        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "calls")) return { result: { error: "plan_required", message: "A IA de oportunidades é dos planos PRO e MAX." }, blocks: [] };
+        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "calls")) return { result: { error: "plan_required", message: "A IA de oportunidades é dos planos Pro e Max." }, blocks: [] };
+        const adm = await isAdmin(), aq = adm ? null : await analysisQuota(); if (!adm && (!aq || aq.remaining === 0)) return { result: { error: "analysis_quota", message: "As análises de IA de hoje acabaram. Elas voltam à meia-noite; no Max não há limite diário." }, blocks: [] };
         const r = await findOpportunities({ ...DEFAULT_REQ, mode: a.mode as Mode, market: a.market as "futures" | "spot", symbols: (a.symbols as string[] | undefined)?.length ? (a.symbols as string[]).map((x) => x.replace(/USDT$/, "")) : null,
           riskUsd: a.risk_usdt as number, capitalUsd: (a.capital_usdt as number | undefined) ?? null, maxLeverage: a.max_leverage as number, minRR: (a.min_rr as number | undefined) ?? null });
+        if (!adm && !(await takeAnalysis()).ok) return { result: { error: "analysis_quota", message: "As análises de IA de hoje acabaram." }, blocks: [] };
         const items = r.opportunities.map((o) => ({ rank: o.rank, display: o.display, side: o.side, setup: o.setup, entry: o.entry, stop: o.stop, targets: o.targets, rr: o.rr, qty: o.sizing.qty, lossAtStop: Number(o.sizing.lossAtStop.toFixed(2)), leverage: o.sizing.leverage, status: o.status, score: o.score }));
         return { result: { ...r, opportunities: r.opportunities.map((o) => ({ ...o, sizing: { qty: o.sizing.qty, notional: o.sizing.notional, leverage: o.sizing.leverage, margin: o.sizing.margin, lossAtStop: o.sizing.lossAtStop, feesEst: o.sizing.feesEst } })), note: "Para operar, o usuário abre /oportunidades e confirma no ticket. A TRADEON ainda não envia ordens." },
           blocks: [{ type: "setups", mode: r.request.mode, items, scanned: r.scanned, source: r.source, asOf: r.generatedAt }] };
       }
       case "get_broker_account": {
         const ent = await getEntitlements(); if (!ent) return { result: { error: "plan_required", message: "Entre na sua conta." }, blocks: [] };
-        const acct = await activeAccount(ent.plan, await isAdmin()); if (!acct.realAllowed && acct.mode !== "demo") return { result: { error: "plan_required", message: "Conexão com corretora é do plano MAX (ou use a conta demo)." }, blocks: [] };
+        const acct = await activeAccount(ent.plan, await isAdmin()); if (!acct.realAllowed && acct.mode !== "demo") return { result: { error: "plan_required", message: "Conexão com corretora é dos planos Pro e Max (ou use a conta demo)." }, blocks: [] };
         const conns = acct.conns.filter((c) => c.status === "active"); if (!conns.length) return { result: { error: "no_connection", message: "Nenhuma corretora conectada. Conecte em /corretora." }, blocks: [] };
         const r = await loadSnapshot(ctx.userId, conns[0].id); if (!r.ok) return { result: { error: r.code }, blocks: [] };
         const s = r.data; const pos = s.positions.map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, mark: p.mark, pnl: p.pnl, pnlPct: p.pnlPct, leverage: p.leverage, sl: p.sl, tp: p.tp }));

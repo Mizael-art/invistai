@@ -120,6 +120,6 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
         <p className="src ai-disc">{l["ai.disclaimer"]}</p>
       </div>
     </section>
-    {lock && <UpgradeModal l={l} limit={quota?.limit ?? 3} billingConfigured={p.billingConfigured} onClose={() => setLock(false)} />}
+    {lock && <UpgradeModal l={l} limit={quota?.limit ?? 3} plan={quota?.plan} billingConfigured={p.billingConfigured} onClose={() => setLock(false)} />}
   </div>);
 }

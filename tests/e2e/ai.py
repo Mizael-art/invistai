@@ -84,7 +84,7 @@ try:
         check("pergunta educativa sem ferramenta; cota 3 de 3", "fundo imobiliário" in last_answer(pg).inner_text() and "3 de 3" in quota(pg), quota(pg))
         nc = len(llm()["calls"])
         ask(pg, "Analise o ETH", expect="modal")
-        check("4ª mensagem bloqueada: modal de upgrade (Pro/Max) e o modelo NÃO é chamado", pg.get_by_test_id("upgrade-modal").is_visible() and pg.get_by_test_id("lock-pro").is_visible() and len(llm()["calls"]) == nc and "atingiu o limite" in pg.inner_text("[data-testid=upgrade-modal]"))
+        check("4ª mensagem bloqueada: modal de upgrade (Pro/Max) e o modelo NÃO é chamado", pg.get_by_test_id("upgrade-modal").is_visible() and pg.get_by_test_id("lock-pro").is_visible() and len(llm()["calls"]) == nc and "Suas mensagens de hoje acabaram" in pg.inner_text("[data-testid=upgrade-modal]"))
         check("mensagem bloqueada não entra no histórico e volta para o campo", pg.locator("[data-testid=ai-user]").count() == 3 and pg.input_value("[data-testid=ai-input]") == "Analise o ETH")
         pg.keyboard.press("Escape"); check("modal fecha com Esc", pg.get_by_test_id("upgrade-modal").count() == 0)
         st, j = api(pg, "POST", "/api/ai/chat", {"message": "burlar"}); check("API também bloqueia (402 quota_exhausted)", st == 402 and j.get("error") == "quota_exhausted")
@@ -125,7 +125,7 @@ try:
         ctxB.close()
         # PRO: ilimitado
         mk(f"/__set_plan?email={uA}&plan=pro"); open_ai(pg)
-        check("PRO: cota ilimitada (uso justo)", "ilimitadas" in quota(pg), quota(pg))
+        check("PRO: 3 de 10 hoje", "3 de 10" in quota(pg), quota(pg))
         ask(pg, "Analise o SOL"); check("PRO envia além de 3 mensagens", last_answer(pg).locator("[data-testid=ai-asset]").count() == 1 and "SOL" in last_answer(pg).inner_text())
         ask(pg, "Mostre o histórico do BTC"); ch = last_answer(pg).locator("[data-testid=ai-chart]")
         check("histórico de preços vira gráfico (dados do motor)", ch.count() == 1 and ch.locator("svg polyline").count() == 1)

@@ -15,7 +15,7 @@ const TRADE_URL = { bybit: (s: string, spot: boolean) => (spot ? `https://www.by
 const ERRMSG: Record<string, string> = { trading_disabled: "Envio desligado nesta conexão.", trade_permission_required: "A chave não tem permissão de negociar futuros.", risk_limit: "A perda estimada passa do seu limite por ordem.",
   leverage_limit: "Alavancagem acima do seu limite.", daily_limit: "Limite de ordens do dia atingido.", stop_crossed: "O preço já passou do stop — setup inválido agora.", stop_wrong_side: "Stop do lado errado.",
   below_min_qty: "Quantidade abaixo do mínimo do contrato.", below_min_notional: "Valor abaixo do mínimo da corretora.", symbol_unavailable: "Contrato indisponível nesta corretora.", price_far: "Preço limite muito longe do atual.",
-  plan_required: "Envio de ordens é do plano MAX.", rate_limited: "Muitas ordens seguidas. Aguarde.", invalid_key: "A corretora recusou a chave.", withdraw_enabled: "A chave tem saque habilitado — bloqueado.", ip_not_allowed: "A corretora bloqueou o IP.",
+  plan_required: "Envio de ordens na conta real é dos planos Pro e Max.", rate_limited: "Muitas ordens seguidas. Aguarde.", invalid_key: "A corretora recusou a chave.", withdraw_enabled: "A chave tem saque habilitado — bloqueado.", ip_not_allowed: "A corretora bloqueou o IP.",
   unavailable: "A corretora não respondeu. Nada foi confirmado — confira em Minha corretora antes de tentar de novo." };
 type Sent = { status: string; error: string | null; exchangeOrderId: string | null; id: string; avgPrice?: number | null; filledQty?: number | null; protection?: string | null } | { fail: string };
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");

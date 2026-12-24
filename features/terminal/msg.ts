@@ -7,7 +7,7 @@ export const ERR: Record<string, string> = {
   target_wrong_side: "O alvo está do lado errado da entrada.", below_min_qty: "Quantidade abaixo do mínimo do contrato.", below_min_notional: "Valor da ordem abaixo do mínimo da corretora.",
   price_far: "Preço limite muito distante do preço atual (máx. 15%).", invalid_price: "Preço inválido.", withdraw_enabled: "A chave tem permissão de saque — envio bloqueado.",
   invalid_key: "A corretora recusou a chave.", ip_not_allowed: "A corretora bloqueou o IP do servidor.", rate_limited: "Muitas requisições. Aguarde um instante.",
-  cancel_rejected: "A corretora recusou o cancelamento.", plan_required: "Envio de ordens é do plano MAX.", invalid: "Dados inválidos.", not_found: "Conexão não encontrada.",
+  cancel_rejected: "A corretora recusou o cancelamento.", plan_required: "Envio de ordens na conta real é dos planos Pro e Max.", invalid: "Dados inválidos.", not_found: "Conexão não encontrada.",
   no_position: "Não há posição aberta neste contrato.", unavailable: "A corretora não respondeu agora.", vault_unavailable: "Cofre de credenciais indisponível no servidor.",
 };
 export const errMsg = (c: string | undefined) => (c && ERR[c]) || "Não foi possível concluir agora.";

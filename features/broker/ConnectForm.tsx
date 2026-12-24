@@ -8,7 +8,7 @@ const ERR: Record<string, string> = {
   permission_denied: "A corretora recusou a chave (permissão ou restrição de IP). Use uma chave somente leitura sem restrição de IP.",
   ip_not_allowed: "A chave tem restrição de IP e a TRADEON não tem IP fixo. Crie uma chave sem restrição de IP.",
   rate_limited: "Muitas tentativas. Aguarde alguns minutos.", too_many_connections: "Limite de 5 conexões atingido. Desconecte uma para adicionar outra.",
-  plan_required: "Conexão com corretora é exclusiva do plano MAX.", not_configured: "Conexão com corretoras ainda não configurada no servidor.", invalid: "Preencha a chave e o segredo corretamente.",
+  plan_required: "Conexão com corretora é dos planos Pro e Max.", not_configured: "Conexão com corretoras ainda não configurada no servidor.", invalid: "Preencha a chave e o segredo corretamente.",
 };
 const HOWTO: Record<string, Record<"read" | "trade", string[]>> = {
   bybit: { read: ["Bybit → Perfil → API → Criar nova chave → 'Chaves geradas pelo sistema'.", "Uso: 'Conexão de API'. Permissões: marque SOMENTE LEITURA (Read-Only).", "Não marque Transferência nem Saque. Sem IP fixo, a Bybit expira a chave em 90 dias."],
