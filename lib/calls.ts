@@ -20,6 +20,11 @@ export function normalizeCall(r: Record<string, unknown>): VipCall {
 export const targets = (c: Pick<VipCall, "tp1" | "tp2" | "tp3" | "tp4">) => [c.tp1, c.tp2, c.tp3, c.tp4].filter((x): x is number => x !== null && x !== undefined);
 /** Distância percentual da entrada até um nível (no sentido da operação, sem alavancagem). */
 export const movePct = (c: Pick<VipCall, "direction" | "entry">, lvl: number) => ((c.direction === "long" ? 1 : -1) * (lvl - c.entry)) / c.entry * 100;
+/** Resultado % sobre a margem se a call fechar em `exit` (mesma conta de vip_call_result no banco). Líquido só com o custo informado. */
+export function closeResult(c: Pick<VipCall, "direction" | "entry" | "leverage">, exit: number, fees: number | null = null): { gross: number; net: number | null } {
+  const m = movePct(c, exit), lev = c.leverage ?? 1, r4 = (n: number) => Math.round(n * 1e4) / 1e4;
+  return { gross: r4(m * lev), net: fees === null ? null : r4((m - fees) * lev) };
+}
 /** Relação risco/retorno até cada alvo: |alvo − entrada| / |entrada − stop|. */
 export const rr = (c: Pick<VipCall, "entry" | "stop" | "tp1" | "tp2" | "tp3" | "tp4">) => targets(c).map((t) => Math.abs(t - c.entry) / Math.abs(c.entry - c.stop));
 

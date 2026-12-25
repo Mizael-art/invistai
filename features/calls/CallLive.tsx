@@ -1,18 +1,12 @@
 "use client";
-import { useSyncExternalStore } from "react";
 import { callNow } from "@/lib/callView";
 import { Icon } from "@/components/ui/Icon";
-
-// Uma consulta de preços para todas as calls da tela, a cada 10 s, só enquanto houver call visível.
-let px: Map<string, number> = new Map(); const EMPTY = px; const subs = new Set<() => void>(); let timer: ReturnType<typeof setInterval> | undefined;
-const pull = () => { if (document.visibilityState !== "visible") return; void fetch("/api/futures/tickers").then((r) => r.json()).then((j: { tickers?: { symbol: string; last: number | null }[] }) => { if (!j.tickers) return; px = new Map(j.tickers.flatMap((t) => (t.last ? [[t.symbol, t.last] as [string, number]] : []))); subs.forEach((f) => f()); }).catch(() => null); };
-const sub = (f: () => void) => { subs.add(f); if (!timer) { pull(); timer = setInterval(pull, 10_000); } return () => { subs.delete(f); if (!subs.size) { clearInterval(timer); timer = undefined; } }; };
-const none = () => () => undefined;
+import { useLivePrice } from "./livePrice";
 
 export interface LiveProps { symbol: string | null; direction: "long" | "short"; entry: number; stop: number; tps: number[]; hit: number; leverage: number | null; active: boolean; exit: number | null; result: number | null; time: string; lang: "pt" | "en"; id: React.ReactNode; tags: React.ReactNode; fold?: boolean }
 /** Cabeçalho da call: moeda e lado, ROI estimado, régua (stop, entrada, preço de agora e alvos) e a linha com os preços. */
 export function CallLive({ symbol, direction, entry, stop, tps, hit, leverage, active, exit, result, time, lang, id, tags, fold = true }: LiveProps) {
-  const map = useSyncExternalStore(active && symbol ? sub : none, () => px, () => EMPTY); const now = active ? (symbol ? map.get(symbol) ?? null : null) : exit; const pt = lang === "pt", lev = leverage ?? 1;
+  const live = useLivePrice(active ? symbol : null); const now = active ? live : exit; const pt = lang === "pt", lev = leverage ?? 1;
   const v = callNow({ direction, entry, stop, tps, leverage }, now); const loc = pt ? "pt-BR" : "en-US"; const f = (n: number) => n.toLocaleString(loc, { maximumFractionDigits: n >= 100 ? 2 : n >= 1 ? 4 : 8 });
   const roi = active ? (now === null ? null : ((direction === "long" ? 1 : -1) * (now - entry)) / entry * 100 * lev) : result, r2 = roi === null ? null : Math.round(roi * 100) / 100;
   const past = active && v.state === "stop", at = (x: number) => `${3 + x * 0.94}%`;   // folga nas pontas: marcador nunca encosta na borda

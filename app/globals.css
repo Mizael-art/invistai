@@ -568,6 +568,7 @@ a.vip-item:hover{border-color:color-mix(in srgb,var(--g) 40%,transparent)}.vip-i
 .seg2 label:focus-within{outline:2px solid var(--g);outline-offset:2px}
 .cv-preview pre{margin:0;white-space:pre-wrap;font:inherit;font-size:14.5px;line-height:1.55}
 .adm-close select,.adm-close input{flex:1 1 140px;min-height:40px;width:auto}
+.adm-res{margin:10px 0 0}.adm-res b{font-size:20px}.adm-res .up{color:var(--g)}.adm-res .dn{color:var(--rd)}
 .btn.sm{min-height:32px;padding:0 12px;font-size:12.5px}
 @media (max-width:900px){.cv-detail,.adm-form{grid-template-columns:minmax(0,1fr)}.af-row.four{grid-template-columns:repeat(2,minmax(0,1fr))}.cv-list{grid-template-columns:minmax(0,1fr)}.cv-res{grid-template-columns:minmax(0,1fr)}}
 

@@ -89,6 +89,18 @@ try:
         go(pa, f"/admin/calls/{c2}", "[data-testid=call-actions]"); pa.select_option("[data-testid=a-reason]", "stop"); pa.click("[data-testid=a-close]"); pa.wait_for_selector("[data-testid=call-actions]", state="detached", timeout=10000)
         c3 = new_call(pa, "XRP/USDT", "long", "0.6", "0.55", ["0.65"], market="crypto_spot")
         go(pa, f"/admin/calls/{c3}", "[data-testid=call-actions]"); pa.fill("[data-testid=a-note]", "Condição invalidada"); pa.click("[data-testid=a-cancel]"); pa.wait_for_selector("[data-testid=call-actions]", state="detached", timeout=10000)
+        # encerramento sem bater alvo: preço atual e % já preenchidos
+        c4 = new_call(pa, "SOL/USDT", "long", "140", "120", ["200"], lev="5")
+        go(pa, f"/admin/calls/{c4}", "[data-testid=call-actions]"); pa.wait_for_selector("[data-testid=a-result]", timeout=15000)
+        px = float(pa.input_value("[data-testid=a-exit]")); pct = pa.inner_text("[data-testid=a-result]")
+        check("encerrar sem alvo: preço atual e % preenchidos sem digitar", 140 < px < 160 and pa.input_value("[data-testid=a-reason]") == "manual" and "+" in pct and "%" in pct, f"{px} {pct}")
+        pa.locator("[data-testid=call-actions]").screenshot(path="/tmp/call-actions.png")
+        pa.fill("[data-testid=a-exit]", "147"); check("preço digitado prevalece e recalcula a %", "+25,00%" in pa.inner_text("[data-testid=a-result]"))
+        pa.click("[data-testid=a-uselive]"); check("volta ao preço atual com um toque", pa.input_value("[data-testid=a-exit]") != "147")
+        pa.click("[data-testid=a-close]"); pa.wait_for_selector("[data-testid=call-actions]", state="detached", timeout=10000)
+        call4 = [c for c in state()["calls"] if c["id"] == c4][0]
+        check("call encerrada no preço atual, com motivo manual e % registrada", call4["close_reason"] == "manual" and 140 < call4["exit_price"] < 160 and call4["gross_result_pct"] > 0, json.dumps({k: call4[k] for k in ["exit_price", "gross_result_pct"]}))
+        mk(f"/__del_call?id={c4}")   # fora das contagens abaixo
         # PRO: histórico, resultados, filtros
         go(pp, "/calls?tab=historico"); h = pp.inner_text("main")
         check("histórico: encerradas e canceladas com resultado registrado", pp.locator("[data-testid=cv-card]").count() == 3 and "+21,05%" in h and "−3,33%" in h.replace("-", "−") and "Cancelada" in h, h[:300])

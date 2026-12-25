@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CallInput, CallFilters, callStats, movePct, normalizeCall, rr, type VipCall } from "@/lib/calls";
+import { CallInput, CallFilters, callStats, closeResult, movePct, normalizeCall, rr, type VipCall } from "@/lib/calls";
 
 const base = { market: "crypto_futures", symbol: "btc/usdt", direction: "long", entry: "95000", stop: "93000", tp1: "96000", tp2: "97000", tp3: "98000", tp4: "100000", leverage: "10", notes: "", analyst: "" };
 const call = (o: Partial<VipCall>): VipCall => ({ id: "x", market: "crypto_futures", symbol: "BTC/USDT", direction: "long", entry: 100, stop: 90, tp1: 110, tp2: null, tp3: null, tp4: null, leverage: null, notes: null, analyst: null,
@@ -45,5 +45,12 @@ describe("entrada pela API", () => {
   it("campos opcionais ausentes (JSON sem tp2..tp4/alavancagem) são aceitos", () => {
     const r = CallInput.safeParse({ market: "crypto_spot", symbol: "BTC", direction: "long", entry: 1, stop: 0.5, tp1: 2 });
     expect(r.success).toBe(true); if (r.success) expect([r.data.tp2, r.data.leverage]).toEqual([null, null]);
+  });
+});
+
+describe("resultado previsto ao encerrar (mesma conta do banco)", () => {
+  it("LONG e SHORT com alavancagem, bruto e líquido", () => {
+    expect(closeResult({ direction: "long", entry: 95000, leverage: 10 }, 97000, 0.1)).toEqual({ gross: 21.0526, net: 20.0526 });
+    expect(closeResult({ direction: "short", entry: 3000, leverage: null }, 3100)).toEqual({ gross: -3.3333, net: null });
   });
 });

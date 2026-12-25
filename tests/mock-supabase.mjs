@@ -60,6 +60,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/__invalidate") { invalidateAll = true; refreshTokens.clear(); return send(200, { ok: true }); }
   if (u.pathname === "/__confirm") { const c = created.get(u.searchParams.get("email")); if (c) c.pending = false; return send(200, { ok: !!c }); }
   if (u.pathname === "/__set_admin") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()); if (!us) return send(404, {}); admins.add(us.id); return send(200, { ok: true }); }
+  if (u.pathname === "/__del_call") { const i = vipCalls.findIndex((c) => c.id === u.searchParams.get("id")); if (i >= 0) vipCalls.splice(i, 1); return send(200, { ok: i >= 0 }); }
   if (u.pathname === "/__calls") return send(200, { calls: vipCalls, events: vipEvents, audit, notifs: notifs.filter((n) => n.kind === "vip_call") });
   if (u.pathname === "/__brokers") return send(200, brokers);
   if (u.pathname === "/__finder_push") { const uid = lookup(u.searchParams.get("email"))?.id; finder.push.push({ id: crypto.randomUUID(), user_id: uid, endpoint: u.searchParams.get("endpoint"), p256dh: u.searchParams.get("p256dh"), auth: u.searchParams.get("auth"), created_at: new Date().toISOString() }); return send(200, finder.push.length); }
