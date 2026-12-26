@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { runVipAuto } from "@/services/vipAuto";
 import { z } from "zod";
 import { CallInput } from "@/lib/calls";
 import { adminCtx, dbError } from "@/lib/adminApi";
 
+export const maxDuration = 60;
 const ID = /^[0-9a-f-]{36}$/i;
 /** Edita uma call (rascunho ou ativa). */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -10,6 +12,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const id = (await params).id; if (!ID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const c = CallInput.safeParse(await req.json().catch(() => null)); if (!c.success) return NextResponse.json({ error: "invalid_call", issues: c.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })) }, { status: 400 });
   const { error } = await ctx.sb.rpc("admin_update_call", { p_id: id, p: c.data }); if (error) return dbError(error);
+  after(() => runVipAuto(45_000).catch(() => -1));
   return NextResponse.json({ ok: true });
 }
 const Action = z.discriminatedUnion("action", [
@@ -31,5 +34,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     : d.action === "cancel" ? await sb.rpc("admin_cancel_call", { p_id: id, p_note: d.note ?? null })
     : await sb.rpc("admin_add_call_note", { p_id: id, p_note: d.note });
   if (error) return dbError(error);
+  if (["publish", "close", "cancel"].includes(d.action)) after(() => runVipAuto(45_000).catch(() => -1));
   return NextResponse.json({ ok: true });
 }

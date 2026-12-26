@@ -2029,3 +2029,7 @@ select.tsm-open:not(.bx-dd select){border-color:var(--g);box-shadow:0 0 0 3px va
 @media (prefers-reduced-motion:reduce){.tsm,.tsm *{animation:none!important}}
 .tt-sel,.tt-lev select.tt-sel{background-position:calc(100% - 7px) 50%!important}
 button.bx-dd>span[aria-hidden]{font-size:0;flex:none;width:7px;height:7px;margin:-4px 4px 0 6px;border:solid #98A7A1;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+/* Calls automáticas e contas no admin */
+.va-t{display:flex;align-items:center;justify-content:space-between;gap:12px}.va-t>div{display:grid;min-width:0}.va details{margin-top:12px}.va summary{cursor:pointer;color:var(--mt);font-size:13.5px}
+.va-l{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;font-size:14px}.va-r{display:block}
+.ua{display:grid;gap:10px;min-width:210px;font-size:13.5px}.ua-c{display:grid;gap:3px}.ua-t{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ua ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}

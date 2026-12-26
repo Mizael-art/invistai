@@ -16,7 +16,7 @@ export default function Termos() {
     </ul>
     <h2>3. Suas responsabilidades</h2>
     <ul>
-      <li>Toda ordem real é confirmada por você, e os robôs só rodam depois que você digita ATIVAR. As decisões e os resultados são seus.</li>
+      <li>Toda ordem real é confirmada por você, os robôs só rodam depois que você digita ATIVAR, e as calls VIP automáticas só funcionam depois que você liga. As decisões e os resultados são seus.</li>
       <li>Proteja sua conta: senha forte, verificação em duas etapas (obrigatória para a conta real) e chave de API <b>sem</b> permissão de saque.</li>
       <li>Ao publicar um robô na vitrine, você autoriza que outras pessoas vejam os parâmetros e o desempenho dele (sem seus dados pessoais) e o copiem.</li>
       <li>Cumpra as regras da sua corretora e as leis do seu país, inclusive sobre impostos.</li>
@@ -24,7 +24,7 @@ export default function Termos() {
     <h2>4. Planos e cancelamento</h2>
     <p>Recursos pagos (PRO, VIP, MAX) são descritos em <Link href="/assinatura">Assinatura</Link>. Você pode cancelar quando quiser; o acesso segue até o fim do período pago.</p>
     <h2>5. Dados e privacidade</h2>
-    <p>Guardamos o mínimo para o app funcionar: conta, preferências, histórico de ações e as chaves de API cifradas. Não vendemos seus dados. Você pode apagar sua conta e desconectar a corretora a qualquer momento.</p>
+    <p>Guardamos o mínimo para o app funcionar: conta, preferências, histórico de ações e as chaves de API cifradas. Com a corretora conectada, a equipe do TRADEON vê seu saldo, suas posições abertas e se as calls automáticas estão ligadas, para dar suporte e acompanhar o serviço. Não vendemos seus dados. Você pode apagar sua conta e desconectar a corretora a qualquer momento.</p>
     <h2>6. Contato</h2><p>Dúvidas: <Link href="/suporte">Suporte</Link>.</p>
   </article>);
 }

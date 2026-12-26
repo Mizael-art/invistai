@@ -46,11 +46,9 @@ try:
         check("conexão testnet: selo 'Testnet' e envio DESLIGADO por padrão", "Testnet" in pg.inner_text("[data-testid=bk-trading]") and pg.inner_text("[data-testid=ts-state]") == "Desligado")
         st, j, _ = order(pg, t); check("com envio desligado, a API recusa (trading_disabled) e nada chega à corretora", st == 400 and j["error"] == "trading_disabled" and not ex("/bybitx/__exstate")["orders"])
         st, j, _ = order(pg, t, confirmed=False); check("sem confirmação explícita no pedido → 400", st == 400)
-        check("ligar exige digitar ENVIAR ORDENS", pg.get_by_test_id("ts-on").is_disabled())
-        st, _ = api(pg, "PATCH", f"/api/broker/{t}", {"trading": {"enabled": True, "confirm": "sim"}}); check("API também exige a confirmação digitada", st == 400)
-        pg.fill("[data-testid=ts-risk]", "20"); pg.fill("[data-testid=ts-lev]", "5"); pg.fill("[data-testid=ts-confirm]", "enviar ordens"); pg.get_by_test_id("ts-on").click()
+        pg.fill("[data-testid=ts-risk]", "20"); pg.get_by_test_id("ts-on").click()
         pg.wait_for_function("document.querySelector('[data-testid=ts-state]')?.textContent==='Ligado'", timeout=15000)
-        check("envio ligado com limites do dono (20 USDT, 5x)", pg.input_value("[data-testid=ts-risk]") == "20" and pg.input_value("[data-testid=ts-lev]") == "5")
+        check("envio ligado com a perda máxima do dono (20 USDT)", pg.input_value("[data-testid=ts-risk]") == "20")
         st, j, o = order(pg, t)
         s0 = ex("/bybitx/__exstate"); eo = s0["orders"][0] if s0["orders"] else {}
         check("ordem a mercado executada: status vem da corretora (filled) com stop anexado", st == 201 and j["status"] == "filled" and j["protection"] == "attached" and j["exchangeOrderId"] == eo.get("orderId"), json.dumps(j)[:200])
@@ -97,13 +95,13 @@ try:
         # Binance, conta real: stop e alvo pelo Algo Service; se o stop for recusado, a entrada é desfeita
         bn = connect(pg, "binance", "TESTKEYBNTRADE01", "TESTSECRETBNTRAD1", env="live")
         check("conexão real: selo 'Conta real'", "Conta real" in pg.inner_text("[data-testid=bk-trading]"))
-        pg.fill("[data-testid=ts-confirm]", "ENVIAR ORDENS"); pg.get_by_test_id("ts-on").click(); pg.wait_for_selector("[data-testid=stepup]", timeout=15000)
+        pg.get_by_test_id("ts-on").click(); pg.wait_for_selector("[data-testid=stepup]", timeout=15000)
         check("conta real sem 2FA: ligar o envio pede para ativar a verificação em duas etapas", "Ative a verificação em duas etapas" in pg.inner_text("[data-testid=stepup]"))
         pg.get_by_role("button", name="Agora não").click()
         st, j = api(pg, "POST", f"/api/broker/{bn}/orders", {"clientId": cid(), "symbol": "BTCUSDT", "side": "long", "type": "market", "qty": 0.001, "stopLoss": 60000, "leverage": 5, "confirmed": True})
         check("API: ordem na conta real sem 2FA → 403 2fa_setup_required", st == 403 and "2fa_setup_required" in str(j), str(j))
         sec = enable_2fa(pg)
-        pg.fill("[data-testid=ts-confirm]", "ENVIAR ORDENS"); pg.get_by_test_id("ts-on").click(); pg.wait_for_function("document.querySelector('[data-testid=ts-state]')?.textContent==='Ligado'", timeout=15000)
+        pg.get_by_test_id("ts-on").click(); pg.wait_for_function("document.querySelector('[data-testid=ts-state]')?.textContent==='Ligado'", timeout=15000)
         st, j, o = order(pg, bn)
         S = ex("/bnf/__exstate"); al = [a for a in S["algos"] if a["clientAlgoId"].startswith(o["clientId"])]
         check("Binance: entrada executada + stop e alvo (STOP_MARKET/TAKE_PROFIT_MARKET, closePosition, preço de marca)", st == 201 and j["status"] == "filled" and j["protection"] == "placed"

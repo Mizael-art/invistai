@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const r = await loadSnapshot(u.id, id);
   return r.ok ? NextResponse.json(r.data, { headers: { "cache-control": "no-store" } }) : NextResponse.json({ error: r.code }, { status: r.code === "not_found" ? 404 : 502 });
 }
-/** Renomear, autorizar bots, ou configurar o envio de ordens (ligar exige digitar a confirmação). */
+/** Renomear, autorizar bots, ou configurar o envio de ordens (a única configuração na tela é a perda máxima por trade). */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const me = await getSessionUser(); if (!me) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -27,11 +27,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const sb = await getSupabase(); if (!sb) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   if (b.data.trading) {
     const t = b.data.trading;
-    if (t.enabled && t.confirm !== "ENVIAR ORDENS") return NextResponse.json({ error: "confirm_required" }, { status: 400 });
     const acct = await connAccount(id);
     if (t.enabled) { const gate = await stepUp(me.id, acct ?? "real"); if (gate) return gate; }   // desligar o envio nunca pede 2FA
-    await logAction(me.id, t.enabled ? "trading_on" : "trading_off", { account: acct, detail: t.enabled ? `limite ${t.maxRiskUsd ?? "—"} USDT/ordem · ${t.maxOrdersDay ?? "—"} ordens/dia · até ${t.maxLeverage ?? "—"}x` : null });
-    const { error } = await sb.rpc("broker_trading_set", { p_id: id, p_enabled: t.enabled, p_max_risk: t.maxRiskUsd ?? null, p_max_orders: t.maxOrdersDay ?? null, p_max_leverage: t.maxLeverage ?? null });
+    await logAction(me.id, t.enabled ? "trading_on" : "trading_off", { account: acct, detail: t.enabled ? `perda máxima ${t.maxRiskUsd ?? "—"} USDT por trade` : null });
+    const { error } = await sb.rpc("broker_trading_set", { p_id: id, p_enabled: t.enabled, p_max_risk: t.maxRiskUsd ?? null, p_max_orders: t.maxOrdersDay ?? 200, p_max_leverage: t.maxLeverage ?? 50 });
     if (error) { const code = /trade_permission_required/.test(error.message) ? "trade_permission_required" : /not_found/.test(error.message) ? "not_found" : /invalid/.test(error.message) ? "invalid" : "unavailable"; return NextResponse.json({ error: code }, { status: code === "unavailable" ? 503 : code === "not_found" ? 404 : 400 }); }
     return NextResponse.json({ ok: true });
   }

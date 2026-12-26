@@ -1,0 +1,11 @@
+import { describe, expect, it } from "vitest";
+import { autoClientId, autoSize, type AutoCall } from "@/lib/vipAuto";
+const c: AutoCall = { id: "x", symbol: "BTC/USDT", direction: "long", entry: 100, stop: 95, tp1: 110, tp2: 120, tp3: null, tp4: null, leverage: 10, status: "active" }, b = { call: c, mark: 100, available: 10_000, maxRisk: 20, maxLeverage: 100 };
+describe("calls automáticas: tamanho", () => {
+  it("a perda no stop, com custos, fica dentro da perda máxima", () => { const s = autoSize(b); if (!s.ok) throw new Error(s.reason); const perda = s.qty * 5 + s.qty * 100 * 0.0021; expect(perda).toBeLessThanOrEqual(20); expect(perda).toBeGreaterThan(18); expect(s.tp).toBe(120); expect(s.leverage).toBe(10); });
+  it("pouco saldo diminui o trade; nunca passa da margem livre", () => { const s = autoSize({ ...b, available: 10 }); if (!s.ok) throw new Error(); expect((s.qty * 100) / s.leverage).toBeLessThanOrEqual(9.0001); expect(autoSize({ ...b, available: 0 }).ok).toBe(false); });
+  it("alavancagem cai para a liquidação ficar depois do stop", () => { const s = autoSize({ ...b, call: { ...c, stop: 80, leverage: 50 } }); expect(s.ok && s.leverage).toBe(3); });
+  it("não entra: stop passado, preço longe, alvo atingido", () => { for (const [mark, call] of [[94, c], [102, c], [98, c], [121, { ...c, entry: 121, stop: 95 }], [106, { ...c, direction: "short" as const, stop: 105, tp1: 90, tp2: null }]] as [number, AutoCall][]) expect(autoSize({ ...b, mark, call }).ok, String(mark)).toBe(false); expect(autoSize({ ...b, mark: 101 }).ok).toBe(true); });
+  it("venda usa o lado certo", () => { const s = autoSize({ ...b, call: { ...c, direction: "short", stop: 105, tp1: 90, tp2: null } }); expect(s.ok && s.tp).toBe(90); });
+  it("identificador é estável, curto e diferente para abrir e fechar", () => { const a = autoClientId("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "a"); expect(a).toBe(autoClientId("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "a")); expect(a.length).toBeLessThanOrEqual(36); expect(a).not.toBe(autoClientId("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222", "f")); });
+});

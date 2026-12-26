@@ -19,13 +19,28 @@ export function chunkText(text: string, max = 1200): string[] {
   push();
   return out.map((c) => c.slice(0, 4000));
 }
-export interface Training { instructions: string; examples: { q: string; a: string }[]; docs: number }
+export interface KbDoc { title: string; content: string }
+export interface Training { instructions: string; examples: { q: string; a: string }[]; docs: number; all?: KbDoc[] }
 export interface KbHit { title: string; source: string | null; content: string; rank: number }
+/** Tudo o que está em Admin → Treinar IA. Fica 2 minutos na memória do servidor; se a leitura completa falhar, cai para a configuração simples. */
+let memo: { at: number; v: Training } | null = null;
+export const resetTraining = () => { memo = null; };
 export async function loadTraining(sb: SupabaseClient, secret: string | undefined): Promise<Training> {
   if (!secret) return { instructions: "", examples: [], docs: 0 };
+  if (memo && Date.now() - memo.at < 120_000) return memo.v;
+  const r = await sb.rpc("ai_kb_all", { secret }); if (!r.error && r.data) { memo = { at: Date.now(), v: r.data as Training }; return memo.v; }
   const { data, error } = await sb.rpc("ai_training_config", { secret }); if (error || !data) return { instructions: "", examples: [], docs: 0 };
   return data as Training;
 }
+/** Limite de texto que mandamos inteiro (cerca de 60 mil tokens). */
+const FULL_MAX = 240_000;
+export const kbSize = (t: Training | null) => (t?.all ?? []).reduce((s, d) => s + d.content.length, 0);
+/** Este modelo consegue ler a base inteira? Groq e Cerebras grátis têm poucos tokens por minuto e recusariam. */
+export const readsAll = (baseUrl: string, t: Training | null) => { const n = kbSize(t); return n > 0 && n <= FULL_MAX && !/groq|cerebras/i.test(baseUrl); };
+/** Quem lê tudo vai na frente; a ordem entre os demais não muda. */
+export const readersFirst = <T extends { baseUrl: string }>(chain: T[], t: Training | null): T[] => (kbSize(t) ? [...chain.filter((e) => readsAll(e.baseUrl, t)), ...chain.filter((e) => !readsAll(e.baseUrl, t))] : chain);
+/** Lista dos assuntos da base, para o modelo pequeno saber o que existe. */
+export const kbTopics = (t: Training | null, max = 1200) => { const o = (t?.all ?? []).flatMap((d) => [...d.content.matchAll(/^## (.+)$/gm)].map((m) => m[1].trim())); let s = ""; for (const x of o) { if (s.length + x.length + 2 > max) break; s += (s ? "; " : "") + x; } return s; };
 export async function kbSearch(sb: SupabaseClient, secret: string | undefined, q: string, k = 4): Promise<KbHit[]> {
   if (!secret || !q.trim()) return [];
   const { data, error } = await sb.rpc("ai_kb_search", { secret, q: q.slice(0, 500), k }); if (error || !data) return [];

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { chunkText } from "@/lib/ai/knowledge";
-import { trainingBlock } from "@/lib/ai/prompt";
+import { chunkText, kbTopics, loadTraining, readersFirst, resetTraining } from "@/lib/ai/knowledge";
+import { trainingBlock, trainingFor } from "@/lib/ai/prompt";
 import { retriable, llmFallbackEnv } from "@/lib/ai/llm";
 
 describe("base de conhecimento", () => {
@@ -24,4 +24,11 @@ describe("base de conhecimento", () => {
     expect(llmFallbackEnv({ AI_FALLBACK_API_KEY: "k", AI_FALLBACK_BASE_URL: "https://api.groq.com/openai/v1", AI_FALLBACK_MODEL: "m" } as never)).toMatchObject({ provider: "openai", model: "m", baseUrl: "https://api.groq.com/openai/v1" });
     expect(["rate_limited", "timeout", "network", "http_503"].every(retriable)).toBe(true); expect(["auth", "http_400", "empty"].some(retriable)).toBe(false);
   });
+  it("quem consegue ler recebe a base inteira; o modelo pequeno recebe assuntos e trechos", () => {
+    const t = { instructions: "Leia tudo.", examples: [], docs: 1, all: [{ title: "Base", content: "## Stop\ntexto do stop\n\n## Alvo\ntexto do alvo" }] }, g = { baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" }, q = { baseUrl: "https://api.groq.com/openai/v1" }, h = [{ title: "Base", source: null, content: "texto do stop", rank: 1 }];
+    const a = trainingFor(g, t, h), b = trainingFor(q, t, h); expect(a).toContain("texto do alvo"); expect(a).toContain("Leia tudo."); expect(b).not.toContain("texto do alvo"); expect(b).toContain("Stop; Alvo"); expect(b).toContain("texto do stop");
+    expect(readersFirst([q, g], t)).toEqual([g, q]); expect(readersFirst([q, g], { ...t, all: [] })).toEqual([q, g]); expect(readersFirst([q, g], { ...t, all: [{ title: "x", content: "a".repeat(300_000) }] })).toEqual([q, g]); expect(kbTopics(t, 6)).toBe("Stop"); });
+  it("carrega tudo de uma vez e, se falhar, usa a configuração simples", async () => {
+    const sb = (ok: boolean) => ({ rpc: async (f: string) => (f === "ai_kb_all" ? (ok ? { data: { instructions: "i", examples: [], docs: 1, all: [] }, error: null } : { data: null, error: {} }) : { data: { instructions: "simples", examples: [], docs: 0 }, error: null }) }) as never;
+    resetTraining(); expect((await loadTraining(sb(false), "s")).instructions).toBe("simples"); expect((await loadTraining(sb(true), "s")).all).toEqual([]); resetTraining(); });
 });

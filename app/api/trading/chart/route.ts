@@ -2,8 +2,8 @@ import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
-import { trainingBlock } from "@/lib/ai/prompt";
-import { kbSearch, loadTraining } from "@/lib/ai/knowledge";
+import { trainingFor } from "@/lib/ai/prompt";
+import { kbSearch, loadTraining, readersFirst } from "@/lib/ai/knowledge";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
 import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
@@ -83,9 +83,9 @@ export async function POST(req: Request) {
   const sb = await getSupabase(), secret = process.env.BILLING_DB_SECRET, t0 = Date.now();
   const log = async (e: LlmEnv, status: "ok" | "error", x: { in?: number; out?: number; err?: string }) => { if (sb && secret) await sb.rpc("ai_log_request", { secret, p_provider: e.baseUrl.includes("googleapis") ? "gemini" : e.baseUrl.includes("groq") ? "groq" : e.provider, p_model: e.model, p_in: x.in ?? null, p_out: x.out ?? null, p_tools: ["chart_read"], p_status: status, p_error: x.err ?? null, p_latency: Date.now() - t0 }).then(() => {}, () => {}); };
   // o Método TRADEON (Admin → Treinar IA) e a base de conhecimento valem aqui como no chat
-  const [training, hits] = sb ? await Promise.all([loadTraining(sb, secret).catch(() => null), kbSearch(sb, secret, question, 3).catch(() => [])]) : [null, []]; const sys = `${system(r, hist)}${trainingBlock(training, hits)}\n\nEsta é uma pergunta rápida sobre o gráfico: siga o método, mas não use o formato longo de análise completa.`;
+  const [training, hits] = sb ? await Promise.all([loadTraining(sb, secret).catch(() => null), kbSearch(sb, secret, question, 3).catch(() => [])]) : [null, []]; const base = system(r, hist), sys = (e: LlmEnv) => `${base}${trainingFor(e, training, hits)}\n\nEsta é uma pergunta rápida sobre o gráfico: siga o método, mas não use o formato longo de análise completa.`;
   try {
-    const { value: a, env: used } = await withChain({ chain, pick, deadline: t0 + 45_000, perModelMs: 14_000, run: (e, ms) => runText(e, sys, [...turns, { role: "user" as const, content: question }], ms), onFail: (e, code) => log(e, "error", { err: `chart_${code}` }) });
+    const { value: a, env: used } = await withChain({ chain: readersFirst(chain, training), pick, deadline: t0 + 45_000, perModelMs: 14_000, run: (e, ms) => runText(e, sys(e), [...turns, { role: "user" as const, content: question }], ms), onFail: (e, code) => log(e, "error", { err: `chart_${code}` }) });
     await log(used, "ok", { in: a.inputTokens, out: a.outputTokens }); const text = keepKnownNumbers(a.text, r); if (!text) return local(true);
     return NextResponse.json({ answer: text, by: modelLabel(used.model), switched: !!pick && modelId(used) !== pick }, { headers: { "cache-control": "no-store" } });
   } catch { return local(true); }

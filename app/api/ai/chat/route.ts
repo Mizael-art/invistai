@@ -5,8 +5,8 @@ import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
 import { getEntitlements } from "@/services/subscription";
 import { llmEnv, llmChain, modelId, modelLabel, withChain, runChat, LlmError, type ChatTurn, type LlmEnv, type RunResult } from "@/lib/ai/llm";
-import { systemPrompt, trainingBlock } from "@/lib/ai/prompt";
-import { kbSearch, loadTraining } from "@/lib/ai/knowledge";
+import { systemPrompt, trainingFor } from "@/lib/ai/prompt";
+import { kbSearch, loadTraining, readersFirst } from "@/lib/ai/knowledge";
 import { getPrefs } from "@/lib/i18n/server";
 
 export const runtime = "nodejs";
@@ -52,11 +52,11 @@ export async function POST(req: Request) {
   const t0 = Date.now(); const { lang } = await getPrefs();
   try {
     const [training, hits] = await Promise.all([loadTraining(sb, secret), kbSearch(sb, secret, p.data.message, 3)]);
-    const system = systemPrompt({ plan: ent.plan, lang }) + trainingBlock(training, hits);
+    const base = systemPrompt({ plan: ent.plan, lang });
     const ctx = { userId: ent.user.id, lang, kb: (q: string) => kbSearch(sb, secret, q, 4) };
     const turns: ChatTurn[] = [...history, { role: "user", content: p.data.message }];
     // Tenta as IAs em ordem dentro do limite da função (~55 s): a escolhida primeiro; limite, cota esgotada ou queda passa para a próxima.
-    const { value: r, env: used } = await withChain<RunResult>({ chain: llmChain(), pick: p.data.model, deadline: t0 + 54_000, run: (e, ms) => runChat(e, system, turns, ctx, ms), onFail: async (e, code) => { await logAs(e, "error", { err: `chain_${code}`, ms: Date.now() - t0 }); } });
+    const { value: r, env: used } = await withChain<RunResult>({ chain: readersFirst(llmChain(), training), pick: p.data.model, deadline: t0 + 54_000, run: (e, ms) => runChat(e, base + trainingFor(e, training, hits), turns, ctx, ms), onFail: async (e, code) => { await logAs(e, "error", { err: `chain_${code}`, ms: Date.now() - t0 }); } });
     const { data: am, error: ae } = await sb.from("ai_messages").insert({ conversation_id: convId, user_id: ent.user.id, role: "assistant", content: r.text.slice(0, 24000), blocks: r.blocks }).select("id,created_at").single();
     if (ae || !am) throw new LlmError("persist_failed");
     await sb.from("ai_conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);

@@ -38,6 +38,6 @@ export function ConnectForm() {
     <label className="af"><span>Apelido <small className="mt">(opcional)</small></span><input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Ex.: Conta principal" data-testid="bk-label" /></label>
     {err && <p className="note" role="alert" data-testid="bk-err">{err}</p>}
     <button className="btn" disabled={busy || !k || !s} data-testid="bk-connect">{busy ? "Validando na corretora…" : "Validar e conectar"}</button>
-    <p className="src" style={{ marginTop: 10 }}>🔒 A chave é validada direto na corretora, guardada criptografada (AES-256) e nunca volta para o navegador. Chaves com permissão de saque são recusadas. O envio de ordens começa desligado; você liga depois, com seus limites.</p>
+    <p className="src" style={{ marginTop: 10 }}>🔒 A chave é validada direto na corretora, guardada criptografada (AES-256) e nunca volta para o navegador. Chaves com permissão de saque são recusadas. O envio de ordens começa desligado; você liga depois, com a sua perda máxima. Ao conectar, a equipe do TRADEON passa a ver seu saldo e suas posições, para suporte.</p>
   </form>);
 }

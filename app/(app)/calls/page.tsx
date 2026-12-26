@@ -10,6 +10,10 @@ import { can } from "@/lib/plans";
 import { sgn } from "@/features/calls/CallCard";
 import { VipCallCard } from "@/features/calls/VipCallCard";
 import { Icon } from "@/components/ui/Icon";
+import { VipAuto, type AutoConn, type AutoLog } from "@/features/calls/VipAuto";
+import { getSupabase } from "@/lib/supabase/server";
+import { clock } from "@/lib/format";
+import { EX_NAME } from "@/services/broker";
 import { Paywall } from "@/features/calls/Paywall";
 
 export const metadata: Metadata = { title: "Calls VIP — TRADEON" };
@@ -21,6 +25,7 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>;
   const admin = await isAdmin();
   if (!can(ent.plan, "calls") && !admin) return <Paywall l={l} feature="calls" />;
+  const auto = await vipAuto();
   const raw = await searchParams; const f = CallFilters.parse({ tab: raw.tab, symbol: raw.symbol ?? "", market: raw.market ?? "", period: raw.period ?? "" });
   const statuses = f.tab === "ativas" ? ["active"] : ["active", "closed", "canceled"];
   const calls = await listCalls({ ...f, statuses: f.tab === "ativas" ? statuses : f.tab === "historico" ? ["closed", "canceled"] : statuses });
@@ -38,6 +43,7 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
     <section className="vh"><div className="vh-t"><span className="hv-ic" aria-hidden="true"><Icon name="vip" size={26} /></span><div><h1>Calls VIP</h1><p>{pt ? "Trades prontos da equipe: onde entrar, onde parar e onde lucrar." : "Ready-made trades: where to enter, where to stop and where to profit."}</p></div></div>
       {sum && <dl className="vh-k" data-testid="cv-summary"><div><dt>{pt ? "Ativas agora" : "Active now"}</dt><dd>{sum.active}</dd></div><div><dt>{pt ? "Encerradas no lucro" : "Closed in profit"}</dt><dd className="up">{sum.positive}</dd></div><div><dt>{pt ? "Alvos atingidos" : "Targets hit"}</dt><dd className="up">{sum.targetsHit}</dd></div><div><dt>{pt ? "Stops" : "Stops"}</dt><dd className="dn">{sum.stopsHit}</dd></div></dl>}
       {admin && <div className="vh-a"><Link href="/admin/calls/nova" className="btn" data-testid="cv-new">+ Nova call</Link><Link href="/admin/calls" className="btn s">{l["cv.manage"]}</Link></div>}</section>
+    {auto && <VipAuto conn={auto.conn} log={auto.log} />}
     <nav className="vseg" aria-label="Calls VIP">{([["ativas", pt ? "Abertas" : "Open", sum?.active], ["historico", l["cv.tab.historico"], sum ? sum.closed + sum.canceled : undefined], ["resultados", l["cv.tab.resultados"], undefined]] as const).map(([t, name, n]) => <Link key={t} href={qs({ tab: t })} className={f.tab === t ? "on" : ""} aria-current={f.tab === t ? "page" : undefined}>{name}{n !== undefined ? ` · ${n}` : ""}</Link>)}</nav>
     {f.tab !== "ativas" && filter}
     {calls === null ? <p className="note" role="alert">{l["cv.error"]}</p>
@@ -52,6 +58,15 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
       <li><b>{pt ? "Saia nos alvos" : "Exit at the targets"}</b><span>{pt ? "TP1, TP2… são os preços para fechar no lucro. Você é avisado quando a equipe registra um alvo ou encerra a call." : "TP1, TP2… are the prices to close in profit. You are notified when the team records a target or closes the call."}</span></li></ol></details>
     <p className="src cv-risk">{l["cv.risk"]}</p>
   </>);
+}
+
+/** Conexão que serve para as calls automáticas: a que já está ligada; senão a conta real que pode negociar; senão a demo. */
+async function vipAuto(): Promise<{ conn: AutoConn; log: AutoLog[] } | null> {
+  const sb = await getSupabase(); if (!sb) return null;
+  const { data } = await sb.from("broker_connections").select("id,exchange,label,env,status,can_trade,permissions,trading_enabled,vip_auto,vip_auto_seen_at,max_order_risk_usd").order("created_at"); if (!Array.isArray(data)) return null;
+  const ok = data.filter((c) => c.status === "active" && c.can_trade && c.permissions?.futuresTrade === true), c = ok.find((x) => x.vip_auto) ?? ok.find((x) => x.exchange !== "demo" && x.env === "live") ?? ok[0]; if (!c) return null;
+  const { data: t } = await sb.from("vip_auto_trades").select("id,symbol,side,status,reason,created_at").order("created_at", { ascending: false }).limit(5);
+  return { conn: { id: c.id, name: `${EX_NAME[c.exchange as keyof typeof EX_NAME]}${c.env === "testnet" ? " (testnet)" : ""}`, demo: c.exchange === "demo", on: !!c.vip_auto && !!c.trading_enabled, seen: !!c.vip_auto_seen_at, maxRisk: Number(c.max_order_risk_usd) }, log: (t ?? []).map((x) => ({ id: x.id, symbol: x.symbol, side: x.side, status: x.status, reason: x.reason, when: clock(x.created_at, "pt") })) };
 }
 
 function Results({ st, l, lang }: { st: ReturnType<typeof callStats>; l: Record<string, string>; lang: "pt" | "en" }) {

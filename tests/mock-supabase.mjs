@@ -315,7 +315,7 @@ http.createServer(async (req, res) => {
     return send(404, { code: "PGRST202" });
   }
   // ----- Corretoras: metadados por RLS (sem colunas cifradas); escrita/credenciais só via RPC com segredo -----
-  const BK_COLS = ["id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "env", "trading_enabled", "max_order_risk_usd", "max_orders_day", "max_leverage", "status", "last_error", "last_checked_at", "created_at"];
+  const BK_COLS = ["vip_auto", "vip_auto_at", "vip_auto_seen_at", "id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "env", "trading_enabled", "max_order_risk_usd", "max_orders_day", "max_leverage", "status", "last_error", "last_checked_at", "created_at"];
   if (u.pathname === "/rest/v1/broker_connections") {
     const sub = subOf(req); if (!sub) return send(401, { code: "42501" });
     const cols = (u.searchParams.get("select") || "*").split(","); if (cols.some((c) => c === "*" || !BK_COLS.includes(c.trim()))) return send(403, { code: "42501", message: "permission denied for column" });
@@ -442,6 +442,15 @@ http.createServer(async (req, res) => {
     const B = (globalThis.__bot ||= { accounts: new Map(), pos: new Map(), events: [], equity: [], state: {} });
     return send(200, { accounts: [...B.accounts.values()], positions: [...B.pos.values()].reverse(), events: B.events.slice(0, 120), equity: B.equity, state: Object.fromEntries(Object.entries(B.state).filter(([k]) => k.startsWith("meta:"))) });
   }
+  // calls VIP automáticas e contas no admin (a lógica SQL real é testada no PGlite, em vipauto.test.ts)
+  if (["/rest/v1/rpc/vip_auto_set", "/rest/v1/rpc/vip_auto_dismiss", "/rest/v1/rpc/vip_auto_load", "/rest/v1/rpc/admin_user_accounts"].includes(u.pathname)) {
+    const b = await readBody(req), sub = subOf(req); if (u.pathname.endsWith("load")) return send(200, { open: [], live: [] }); if (!sub) return send(401, { code: "28000" });
+    if (u.pathname.endsWith("accounts")) return admins.has(sub) ? send(200, brokers.filter((x) => b.p_users.includes(x.user_id)).map((x) => ({ user_id: x.user_id, id: x.id, exchange: x.exchange, env: x.env || "live", status: x.status, can_trade: x.can_trade, trading_enabled: !!x.trading_enabled, vip_auto: !!x.vip_auto, max_risk: x.max_order_risk_usd, key_enc: x.key_enc, secret_enc: x.secret_enc }))) : send(403, { code: "42501", message: "admin_required" });
+    if (u.pathname.endsWith("dismiss")) { for (const x of brokers) if (x.user_id === sub) x.vip_auto_seen_at = new Date().toISOString(); return send(200, null); }
+    const row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" });
+    Object.assign(row, { vip_auto: b.p_on, vip_auto_seen_at: new Date().toISOString(), ...(b.p_on ? { trading_enabled: true, max_order_risk_usd: b.p_max_risk ?? row.max_order_risk_usd } : {}) }); return send(200, null);
+  }
+  if (u.pathname === "/rest/v1/vip_auto_trades") return send(200, []);
   if (u.pathname === "/rest/v1/rpc/broker_trading_set") {
     const b = await readBody(req), sub = subOf(req); if (!sub) return send(401, { code: "28000" });
     const row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" });
@@ -524,9 +533,9 @@ http.createServer(async (req, res) => {
   const kbHits = (q, k) => { const terms = (q.match(/[\p{L}\d]{3,}/gu) || []).map(stem); if (!terms.length) return [];
     return train.docs.filter((d) => d.active).flatMap((d) => d.chunks.map((c) => ({ title: d.title, source: d.source, content: c, rank: terms.filter((t) => (c.match(/[\p{L}\d]{3,}/gu) || []).map(stem).includes(t)).length })))
       .filter((h) => h.rank > 0).sort((a, b) => b.rank - a.rank).slice(0, k); };
-  if (u.pathname === "/rest/v1/rpc/ai_training_config" || u.pathname === "/rest/v1/rpc/ai_kb_search") {
+  if (u.pathname === "/rest/v1/rpc/ai_kb_all" || u.pathname === "/rest/v1/rpc/ai_training_config" || u.pathname === "/rest/v1/rpc/ai_kb_search") {
     const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
-    if (u.pathname.endsWith("ai_training_config")) return send(200, { instructions: train.instructions, examples: train.examples.filter((e) => e.active).slice(0, 8).map((e) => ({ q: e.question, a: e.answer })), docs: train.docs.filter((d) => d.active).length });
+    if (!u.pathname.endsWith("ai_kb_search")) return send(200, { all: train.docs.filter((d) => d.active).map((d) => ({ title: d.title, content: d.chunks.map((c) => c.content ?? c).join("\n\n") })), instructions: train.instructions, examples: train.examples.filter((e) => e.active).slice(0, 8).map((e) => ({ q: e.question, a: e.answer })), docs: train.docs.filter((d) => d.active).length });
     return send(200, kbHits(b.q || "", b.k || 4));
   }
   if (u.pathname.startsWith("/rest/v1/rpc/admin_ai_")) {

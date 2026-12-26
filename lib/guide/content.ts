@@ -54,7 +54,7 @@ export const GUIDES: Guide[] = [
       { title: "Antes de começar", text: "Conectar a corretora é dos planos Pro e Max. Você vai criar uma “chave de API” no site da corretora: é como uma senha só para o TRADEON ler sua conta e, se você quiser, enviar ordens. Ela nunca permite saque." },
       { title: "Crie a chave na corretora", text: "Na Bybit: Perfil → API → Criar nova chave → “Chave gerada pelo sistema”. Marque leitura e “Contratos/Derivativos — Ordens e Posições”. NÃO marque saque nem transferência. Copie a API Key e o API Secret.", tip: "Se a corretora oferecer restringir por IP, deixe sem restrição ou o TRADEON não consegue acessar." },
       { title: "Cole no TRADEON", text: "Em Ativos → Conta real → Conectar: escolha a corretora, “Ler e operar”, cole a chave e o segredo e toque em Conectar.", shot: "corretora-conectar" },
-      { title: "Ligue o envio de ordens", text: "Depois de conectar, o envio de ordens começa DESLIGADO. Em Ativos, defina seus limites (perda máxima por ordem, ordens por dia, alavancagem máxima), digite ENVIAR ORDENS e ligue. Você pode desligar quando quiser." },
+      { title: "Ligue o envio de ordens", text: "Depois de conectar, o envio de ordens começa DESLIGADO. Em Ativos, defina a perda máxima por trade e ligue. Você pode desligar quando quiser." },
     ] },
   { slug: "seguranca", title: "Segurança da conta (2FA)", icon: "lock", time: "2 min", summary: "Ative o código do app autenticador — obrigatório para operar na conta real.",
     steps: [
@@ -73,7 +73,7 @@ export const GUIDES: Guide[] = [
     steps: [
       { title: "1. Treine na demo", text: "Use a demo até entender o app: abrir, colocar alvo e stop, fechar, usar a IA e os robôs. Só passe para a conta real quando estiver confortável." },
       { title: "2. Use as ferramentas para decidir", text: "IA TRADEON, Oportunidades e Calls mostram entrada, stop e alvo com o motivo. Você não precisa adivinhar: revise a sugestão e decida." },
-      { title: "3. Proteja cada operação", text: "Defina stop e limites na conta: perda máxima por ordem, alavancagem máxima e ordens por dia. Assim um dia ruim não vira um mês ruim." },
+      { title: "3. Proteja cada operação", text: "Defina o stop e a perda máxima por trade na conta. Assim um dia ruim não vira um mês ruim." },
       { title: "4. Automatize com robôs", text: "Robôs rodam 24h no servidor, mesmo com o celular desligado. Comece copiando um robô da vitrine na demo e acompanhe os resultados." },
       { title: "5. Fique de olho pelo celular", text: "Ative os avisos e crie alertas de preço: você é avisado quando algo acontece, sem precisar ficar olhando a tela." },
       { title: "Importante", text: "Operar futuros envolve risco de perder o dinheiro investido, e resultado passado não garante resultado futuro. O TRADEON é uma ferramenta: as decisões são suas. Nunca use dinheiro que você não pode perder." },

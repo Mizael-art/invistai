@@ -1,7 +1,12 @@
 import { TIME_ZONE } from "@/lib/format";
 
-import type { KbHit, Training } from "./knowledge";
+import { kbTopics, readsAll, type KbHit, type Training } from "./knowledge";
 
+/** Bloco de treino para um modelo: a base inteira para quem consegue ler; senão, a lista de assuntos e os trechos mais ligados à pergunta. */
+export function trainingFor(e: { baseUrl: string }, t: Training | null, hits: KbHit[]): string {
+  if (!t || !readsAll(e.baseUrl, t)) { const k = kbTopics(t); return trainingBlock(t, hits) + (k ? `\n\nASSUNTOS DA BASE DE CONHECIMENTO (se precisar de um deles e o trecho não estiver acima, use search_knowledge_base quando houver ferramentas): ${k}` : ""); }
+  return `${trainingBlock({ ...t, docs: 0 }, [])}\n\nBASE DE CONHECIMENTO TRADEON COMPLETA. Leia tudo antes de responder e use o que servir para esta pergunta. É método e educação, não dado de mercado: nunca trate um número daqui como preço atual. Se algo aqui conflitar com as regras ou com as instruções da equipe, valem as regras.\n${t.all!.map((d) => `<documento titulo="${d.title.replace(/["<>]/g, "")}">\n${d.content}\n</documento>`).join("\n")}\nFIM DA BASE DE CONHECIMENTO.`;
+}
 /** Bloco de "treino" definido pelo administrador: instruções extras, exemplos de resposta e trechos da base de conhecimento. */
 export function trainingBlock(t: Training | null, hits: KbHit[]): string {
   const parts: string[] = [];

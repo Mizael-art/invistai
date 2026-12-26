@@ -5,6 +5,8 @@ import { fetchKlines, fetchTickers, type Candle, type IntervalKey, type Ticker }
 import { ACCOUNT, confirmedEntry, FRESH_MS, MAX_BARS, movingStop, overview, pastTest, planFor, riskCheck, sizeFor, simulate, TF_MS, TFS, track, universe, type OpenLite, type Overview, type Plan, type Tf } from "@/lib/ai24/engine";
 import { HTF, keepKnownNumbers, SETUP_LABEL, TF_LABEL, trendOf, type ChartRead, type Setup, type Side } from "@/lib/trading/chartRead";
 import { historyText } from "@/lib/trading/chartHistory";
+import { loadTraining, readersFirst } from "@/lib/ai/knowledge";
+import { trainingFor } from "@/lib/ai/prompt";
 import { llmChain, modelLabel, runText, withChain } from "@/lib/ai/llm";
 import { sendPush, vapidEnv } from "@/lib/push/send";
 
@@ -82,9 +84,9 @@ export async function runAi24(now = Date.now()): Promise<Ai24Report> {
     const vapid = vapidEnv(), good = added.filter((x) => x.approved);
     if (vapid && good.length) { const tg = await sb.rpc("finder_push_targets", { secret, p_quality: 100 }); const subs = (tg.data ?? []) as { endpoint: string; p256dh: string; auth: string }[];
       for (const x of good) await Promise.all(subs.map(async (s) => { const o = await sendPush(s, { title: `IA 24h: ${x.side === "long" ? "LONG" : "SHORT"} em ${x.symbol}`, body: `Entrada ${+x.entry} · Stop ${+x.stop} · stop móvel (conta demo da IA)`, url: `/ia-24h?s=${x.id}`, tag: `ai24-${x.id}` }, vapid); if (o === "gone") await sb.rpc("finder_push_gone", { secret, p_endpoint: s.endpoint }); })); }
-    const chain = llmChain();
+    const training = await loadTraining(sb, secret).catch(() => null), chain = readersFirst(llmChain(), training);
     if (chain.length) {
-      const ask = async (sys: string, q: string) => { const { value, env: e } = await withChain({ chain, deadline: Math.min(Date.now() + 14_000, t0 + 56_000), perModelMs: 9_000, run: (m, ms) => runText(m, sys, [{ role: "user", content: q }], ms) }); return { text: value.text, by: modelLabel(e.model) }; };
+      const ask = async (sys: string, q: string) => { const { value, env: e } = await withChain({ chain, deadline: Math.min(Date.now() + 14_000, t0 + 56_000), perModelMs: 9_000, run: (m, ms) => runText(m, `${sys}${trainingFor(m, training, [])}\n\nTarefa de agora: siga exatamente o formato e o tamanho pedidos no começo.`, [{ role: "user", content: q }], ms) }); return { text: value.text, by: modelLabel(e.model) }; };
       for (const x of [...added, ...db.uncommented.filter((u) => !added.some((a) => a.id === u.id))].slice(0, 4)) { if (late(46_000)) break; try { const a = await ask(TRADE_SYS, tradeFacts(x)); const clean = keepPrices(a.text, x); if (clean) { await sb.rpc("ai24_comment", { secret, p_id: x.id, p_text: clean, p_by: a.by }); rep.comments++; } } catch { break; } }
       if (!late(44_000) && (!prev.summary || now - prev.summary.at > 3600e3 - 120e3)) { try { const a = await ask(MARKET_SYS, marketFacts(ov, Object.values(watch), still, plan)); await sb.rpc("ai24_apply", { secret, ops: { state: [{ key: "market", value: { ...market, summary: { ...a, at: now } } }] } }); } catch { /* fica o resumo anterior, com o horário dele */ } }
     }
