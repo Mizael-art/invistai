@@ -1,6 +1,7 @@
 import { Coin } from "@/components/ui/Coin";
 import { LineChart } from "@/components/ui/LineChart";
 import { AutoRefresh } from "./AutoRefresh";
+import { TestLink } from "@/features/backtest/TestLink";
 import { callsToday, coin, health, openPnl, sideText, stats, whenText, type CallLog, type Desk } from "./desk";
 
 const usd = (n: number) => `${n < 0 ? "−" : ""}US$ ${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -19,7 +20,7 @@ export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
   const curve = d.curva.map((c) => c[1].mesa).filter((v) => typeof v === "number"), others = Object.entries(d.contas).filter(([k]) => NAMES[k]);
   return (<div className="cld" data-testid="claude-desk">
     <AutoRefresh />
-    <div className="page-h"><h1>Claude</h1></div>
+    <div className="page-h"><h1>Claude</h1><TestLink m="claude" /></div>
     <p className="mt" style={{ margin: 0 }} data-testid="cld-sim">Conta simulada: preços reais, dinheiro de teste. Nenhuma ordem vai para a corretora.</p>
     <p className={`note${h.ok ? "" : " warn"}`} role="status" data-testid="cld-health">{h.text}</p>
     <div className="cv-kpis">
@@ -40,7 +41,8 @@ export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
         {c.leitura && <p>{c.leitura}</p>}{c.trade && <p><b>Trade {c.trade}</b></p>}{c.erro && <p className="mt">{c.erro}</p>}{!!c.notas?.length && <ul className="cld-notes">{c.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         {d.sessoes[c.id]?.startsWith("https://claude.ai/") && <a href={d.sessoes[c.id]} target="_blank" rel="noopener noreferrer">Ver a análise completa</a>}</article>))}</section>
     {!!closed.length && <section className="card"><h2 className="cv-h">Trades fechados</h2><div className="tw"><table><thead><tr><th>Moeda</th><th>Resultado</th><th>Saída</th><th>Quando</th></tr></thead><tbody>{closed.map((x) => <tr key={`${x.moeda}${x.saiuEm}`}><td>{coin(x.moeda)} <span className="src">{sideText(x.lado)}</span></td><td className={`num ${tone(x.pnl)}`}>{usd(x.pnl)}</td><td>{x.motivo}</td><td>{when(x.saiuEm)}</td></tr>)}</tbody></table></div></section>}
-    <section className="card"><h2 className="cv-h">O bot, para comparar</h2><div className="tw"><table data-testid="cld-others"><thead><tr><th>Conta</th><th>Saldo</th><th>Total</th><th>Abertos</th><th>Fechados</th></tr></thead><tbody>{others.map(([k, a]) => { const t = stats(a); return <tr key={k}><td>{NAMES[k]}</td><td className="num">{usd(t.eq)}</td><td className={`num ${tone(t.pct)}`}>{pc(t.pct)}</td><td>{a.abertas.length}</td><td>{t.n}{t.n ? ` (${t.w} com lucro)` : ""}</td></tr>; })}</tbody></table></div><p className="src">Teste em andamento. Resultado passado, ainda mais simulado, não garante resultado futuro.</p></section>
+    {!!others.length && <section className="card"><h2 className="cv-h">O bot, para comparar</h2><div className="tw"><table data-testid="cld-others"><thead><tr><th>Conta</th><th>Saldo</th><th>Total</th><th>Abertos</th><th>Fechados</th></tr></thead><tbody>{others.map(([k, a]) => { const t = stats(a); return <tr key={k}><td>{NAMES[k]}</td><td className="num">{usd(t.eq)}</td><td className={`num ${tone(t.pct)}`}>{pc(t.pct)}</td><td>{a.abertas.length}</td><td>{t.n}{t.n ? ` (${t.w} com lucro)` : ""}</td></tr>; })}</tbody></table></div></section>}
+    <p className="src">Teste em andamento. Se perder 10% no mês, a conta fecha tudo e volta no mês seguinte. Resultado passado, ainda mais simulado, não garante resultado futuro.</p>
   </div>);
 }
 

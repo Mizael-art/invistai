@@ -20,15 +20,20 @@ export const APPROVABLE: readonly Tf[] = ["240"];
 export const LIMITS = { maxOpen: 5, maxSameSide: 3, dailyLossR: 3 };
 
 /** Conta da IA (demo), tratada como dinheiro de verdade: mesmo risco por trade, margem limitada e freio por perda. */
-export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 0.4, reducedPct: 0.2, leverage: 5, maxMarginPct: 10, slowAt: -5, stopAt: -10 };
-export interface Plan { equity: number; monthPct: number; riskPct: number; mode: "normal" | "meta batida" | "recuperando com calma" | "pausada"; note: string }
+export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 0.4, reducedPct: 0.2, leverage: 5, maxMarginPct: 10, stopAt: -5 };
+export interface Plan { equity: number; monthPct: number; riskPct: number; mode: "normal" | "meta batida" | "pausada"; note: string }
 /** Quanto arriscar agora. A meta orienta, mas estar atrás dela NÃO aumenta o risco: é assim que se quebra uma conta. Sem medo = entra em todo trade aprovado. */
-export function planFor(equity: number, monthPnl: number): Plan {
+export function planFor(equity: number, monthPnl: number, stopped = false): Plan {
   const base = equity - monthPnl, m = base > 0 ? (monthPnl / base) * 100 : 0, A = ACCOUNT;
-  if (m <= A.stopAt) return { equity, monthPct: m, riskPct: 0, mode: "pausada", note: `Perda de ${Math.abs(A.stopAt)}% no mês: novas entradas voltam no mês que vem.` };
-  if (m <= A.slowAt) return { equity, monthPct: m, riskPct: A.reducedPct, mode: "recuperando com calma", note: `Mês em ${m.toFixed(1).replace(".", ",").replace("-", "−")}%: risco cortado pela metade até melhorar.` };
+  if (stopped || m <= A.stopAt) return { equity, monthPct: m, riskPct: 0, mode: "pausada", note: `Perda de ${Math.abs(A.stopAt)}% no mês: a conta fechou tudo e volta a operar no mês que vem.` };
   if (m >= A.goalPct[1]) return { equity, monthPct: m, riskPct: A.reducedPct, mode: "meta batida", note: "Meta do mês batida: segue operando com metade do risco para proteger o lucro." };
   return { equity, monthPct: m, riskPct: A.riskPct, mode: "normal", note: m >= A.goalPct[0] ? "Dentro da meta do mês." : `Faltam ${(A.goalPct[0] - m).toFixed(1).replace(".", ",")} pontos para o começo da meta. O risco por trade continua o mesmo.` };
+}
+/** Stop de perda do mês: conta o resultado fechado e o aberto. Uma vez parado (`saved` = mês gravado), continua parado até o mês virar. Mês no horário de São Paulo, como no banco. */
+export const monthId = (now: number) => new Date(now - 3 * 3600e3).toISOString().slice(0, 7);
+export function monthStop(o: { equity: number; month: number; open: { side: Side; entry: number; stop: number; riskUsd: number; price: number | null }[]; saved?: string | null; now: number }): { stopped: boolean; id: string; pct: number } {
+  const id = monthId(o.now), base = o.equity - o.month, live = o.open.reduce((s, t) => s + (t.price ? netR(t, t.price) * t.riskUsd : 0), 0), pct = base > 0 ? ((o.month + live) / base) * 100 : 0;
+  return { stopped: o.saved === id || pct <= ACCOUNT.stopAt, id, pct };
 }
 /** Tamanho pelo risco: perde `riskPct` da conta se bater no stop, com margem de no máximo 10% (5x). */
 export function sizeFor(p: Plan, entry: number, stop: number) { const want = (p.equity * p.riskPct) / 100, qty = Math.max(0, Math.min(want / Math.abs(entry - stop), (p.equity * ACCOUNT.maxMarginPct * ACCOUNT.leverage) / 100 / entry)); return { qty, risk: qty * Math.abs(entry - stop), margin: (qty * entry) / ACCOUNT.leverage }; }

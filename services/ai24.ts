@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { instruments, PUBLIC_BASE } from "@/lib/futures/server";
 import { fetchKlines, fetchTickers, type Candle, type IntervalKey, type Ticker } from "@/lib/futures/market";
-import { ACCOUNT, confirmedEntry, entryStop, extCheck, EXT_BARS, FRESH_MS, MAX_BARS, movingStop, overview, parseSignals, pastTest, planFor, riskCheck, sizeFor, simulate, TF_MS, TFS, track, universe, type OpenLite, type Overview, type Plan, type Tf } from "@/lib/ai24/engine";
+import { ACCOUNT, confirmedEntry, entryStop, extCheck, EXT_BARS, FRESH_MS, MAX_BARS, monthStop, movingStop, netR, overview, parseSignals, pastTest, planFor, riskCheck, sizeFor, simulate, TF_MS, TFS, track, universe, type OpenLite, type Overview, type Plan, type Tf } from "@/lib/ai24/engine";
 import { contextOf, ctxBlock, CTX_TEXT, type Ctx } from "@/lib/ai24/context";
 import { HTF, keepKnownNumbers, TF_LABEL, trendOf, type ChartRead, type Setup, type Side } from "@/lib/trading/chartRead";
 import { AI24_SETUP, type Ai24Setup } from "@/lib/ai24/labels";
@@ -18,7 +18,7 @@ import { sendPush, vapidEnv } from "@/lib/push/send";
 export interface Watch { symbol: string; tf: Tf; side: Side; setup: Setup; low: number; high: number; stop: number; target: number; rr: number; confidence: string; counter: boolean; at: number }
 export interface Coin { symbol: string; tf: Tf; trend: string; regime: string; why: string; at: number }
 interface Row { id: string; symbol: string; tf: Tf; side: Side; setup: Ai24Setup; entry: string; stop: string; target: string; approved: boolean; opened_at: string; max_until: string; last_check: string; analysis: Record<string, unknown>; confidence: string; blocks: string[]; rr: string; risk_usd: string; bar_t: string; trail: string | null }
-interface Loaded { open: Row[]; uncommented: Row[]; today_r: number; pnl: number; pnl_month: number; state: { eval?: Record<string, number>; watch?: Record<string, Watch>; coins?: Record<string, Coin>; market?: { summary?: { text: string; by: string; at: number } } } }
+interface Loaded { open: Row[]; uncommented: Row[]; today_r: number; pnl: number; pnl_month: number; state: { eval?: Record<string, number>; watch?: Record<string, Watch>; coins?: Record<string, Coin>; monthStop?: string; market?: { summary?: { text: string; by: string; at: number } } } }
 export interface Ai24Report { ok: boolean; scanned: number; read: number; failed: number; waiting: number; opened: number; closed: number; comments: number; ms: number; error?: string }
 const NC = { cache: "no-store" } as const;
 const retry = async <T>(f: () => Promise<T>, n = 3): Promise<T> => { let e: unknown; for (let i = 0; i < n; i++) { try { return await f(); } catch (x) { e = x; await new Promise((r) => setTimeout(r, 500 * (i + 1))); } } throw e; };
@@ -47,7 +47,11 @@ export async function runAi24(now = Date.now()): Promise<Ai24Report> {
       } catch { rep.failed++; still.push({ symbol: p.symbol, side: p.side, approved: p.approved }); }
     });
     for (const p of db.open) if (!busy.has(`${p.symbol}:${p.tf}`)) { busy.add(`${p.symbol}:${p.tf}`); still.push({ symbol: p.symbol, side: p.side, approved: p.approved }); }
-    const plan = planFor(ACCOUNT.start + pnl, month);
+    // 1b) stop de perda do mês: fecha as operações da conta no preço do momento e só volta no mês que vem. Sem preço de uma moeda, tenta de novo no próximo ciclo
+    const mine = db.open.filter((p) => p.approved && !update.some((u) => u.id === p.id && u.status)), stop = monthStop({ equity: ACCOUNT.start + pnl, month, open: mine.map((p) => ({ side: p.side, entry: +p.entry, stop: +p.stop, riskUsd: +p.risk_usd, price: px.get(p.symbol) ?? null })), saved: db.state.monthStop, now });
+    if (stop.stopped) for (const p of mine) { const price = px.get(p.symbol); if (!price) continue; const r = netR({ side: p.side, entry: +p.entry, stop: +p.stop }, price), end = { status: "stop", exit: price, r, closed_at: new Date(now).toISOString() }, u = update.find((x) => x.id === p.id); if (u) Object.assign(u, end); else update.push({ id: p.id, last_check: new Date(now).toISOString(), last_price: price, ...end });
+      const k = still.findIndex((x) => x.symbol === p.symbol && x.approved); if (k >= 0) still.splice(k, 1); rep.closed++; todayR += r; pnl += r * +p.risk_usd; month += r * +p.risk_usd; }
+    const plan = planFor(ACCOUNT.start + pnl, month, stop.stopped);
     // 2) mercado em geral, só cripto: ações, índices, metais e energia ficam fora
     const other = new Set(ins.filter((i) => i.tradfi).map((i) => i.symbol)), uni = universe(tk.filter((t) => !other.has(t.symbol))); rep.scanned = uni.length; const inU = new Set(uni.map((u) => u.symbol)); for (const m of [watch, coins]) for (const k of Object.keys(m)) if (!inU.has(k.split(":")[0])) delete (m as Record<string, unknown>)[k];
     const btc: Partial<Record<Tf, Candle[]>> = {}; const tick = new Map(ins.map((i) => [i.symbol, i.tickSize]));
@@ -83,7 +87,7 @@ export async function runAi24(now = Date.now()): Promise<Ai24Report> {
     if (!late(44_000)) { const ex = await sb.rpc("ai24_signals", { secret }); for (const s of parseSignals(ex.error ? [] : ex.data, now)) { const entry = px.get(s.symbol) ?? null, d = s.side === "long" ? 1 : -1, id = `${s.symbol}:forte`; if (!inU.has(s.symbol) || !entry || busy.has(id) || db.open.some((p) => p.symbol === s.symbol && p.setup === "forte") || d * (entry - s.stop) <= 0) continue; busy.add(id); const blocks = extCheck(s, { open: still, todayR, plan }), approved = !blocks.length, sz = approved ? sizeFor(plan, entry, s.stop) : { qty: 0, risk: 0, margin: 0 }, goal = entry + 3 * (entry - s.stop); if (!(goal > 0)) continue; still.push({ symbol: s.symbol, side: s.side, approved });
       open.push({ symbol: s.symbol, tf: "240", side: s.side, setup: "forte", entry, stop: s.stop, target: goal, rr: 3, approved, blocks, qty: sz.qty, risk_usd: sz.risk, margin_usd: sz.margin, confidence: "alta", bar_t: new Date(s.barT).toISOString(), opened_at: new Date(now).toISOString(), max_until: new Date(s.barT + (EXT_BARS + 1) * TF_MS["240"]).toISOString(), analysis: { exit: "entry", goal, ctxScore: s.score, leverage: ACCOUNT.leverage, favor: [`Movimento forte no 4h, com ${s.score} de 5 condições de contexto a favor.`], against: [], plan: { mode: plan.mode, riskPct: plan.riskPct, monthPct: Math.round(plan.monthPct * 100) / 100 } } }); } }
     rep.waiting = Object.keys(watch).length; const ov = overview(uni, btc["240"] ? trendOf(btc["240"].slice(0, -1)) : null), prev = (db.state.market ?? {}) as { ov?: Overview; summary?: { text: string; by: string; at: number } }; if (!ov.btc) ov.btc = prev.ov?.btc ?? null;
-    const market = { ov, plan, at: now, summary: prev.summary ?? null }; const ap = await sb.rpc("ai24_apply", { secret, ops: { update, open, state: [{ key: "eval", value: evald }, { key: "watch", value: watch }, { key: "coins", value: coins }, { key: "market", value: market }], run: { scanned: rep.scanned, read: rep.read, failed: rep.failed, waiting: rep.waiting, closed: rep.closed, ms: Date.now() - t0 } } });
+    const market = { ov, plan, at: now, summary: prev.summary ?? null }; const ap = await sb.rpc("ai24_apply", { secret, ops: { update, open, state: [{ key: "eval", value: evald }, { key: "watch", value: watch }, { key: "coins", value: coins }, { key: "market", value: market }, ...(stop.stopped ? [{ key: "monthStop", value: stop.id }] : [])], run: { scanned: rep.scanned, read: rep.read, failed: rep.failed, waiting: rep.waiting, closed: rep.closed, ms: Date.now() - t0 } } });
     if (ap.error) throw new Error("db_apply"); const added = (ap.data ?? []) as Row[]; rep.opened = added.length;
     // 5) aviso no celular das aprovadas e textos da IA (se faltar tempo, o próximo ciclo escreve)
     const vapid = vapidEnv(), good = added.filter((x) => x.approved);
