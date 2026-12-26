@@ -4,7 +4,10 @@ export type Closed = Pos & { saida: number; saiuEm: number; pnl: number; r: numb
 export type Acc = { caixa: number; abertas: Pos[]; fechadas: Closed[] };
 export type Watch = { id: string; moeda: string; lado: 1 | -1; quando: { tipo: string; valor: number; tf: number | null }; invalida: number | null; criada: number; expira: number; nota: string; etapa: number; estado: string; fim?: string };
 export type CallLog = { id: string; em: number; tipo: string; situacao: string; moeda?: string; lado?: 1 | -1; motivo?: string; leitura?: string; notas?: string[]; trade?: string; erro?: string };
-export type Desk = { atualizado: string | null; parada: unknown; ligada: boolean; saude: { ok: boolean; falhas: string[] } | null; contas: Record<string, Acc>; claude: { vigias: Watch[]; chamadas: CallLog[] } | null; sessoes: Record<string, string>; curva: [number, Record<string, number>][] };
+export type ScalpTrade = { lado: 1 | -1; entrada: number; saida: number; em: number; saiuEm: number; motivo: string; bruto: number; pnl: { cfd: number; bybit: number } };
+export type ScalpAcc = { inicio: number; caixa: number; topo: number; parado: boolean };
+export type Scalp = { desde: number; contas: { cfd: ScalpAcc; bybit: ScalpAcc }; aberta: { lado: 1 | -1; entrada: number; stop: number; em: number; fim: number; agora?: number } | null; fechadas: ScalpTrade[] };
+export type Desk = { scalp?: Scalp | null; atualizado: string | null; parada: unknown; ligada: boolean; saude: { ok: boolean; falhas: string[] } | null; contas: Record<string, Acc>; claude: { vigias: Watch[]; chamadas: CallLog[] } | null; sessoes: Record<string, string>; curva: [number, Record<string, number>][] };
 
 const FEE = 0.00055;
 /** Resultado de uma posição aberta se saísse no preço de agora, já com as taxas (mesma conta do motor). */
@@ -21,6 +24,8 @@ export function whenText(w: Watch, f: (n: number) => string) {
   const { tipo, valor, tf } = w.quando, dir = tipo.endsWith("acima") ? "acima de" : "abaixo de";
   return tipo.startsWith("fecha") ? `vela de ${TF[tf ?? 0] ?? "?"} fechar ${dir} ${f(valor)}` : `preço passar ${dir} ${f(valor)}`;
 }
+/** Resumo de uma conta do robô de scalp. */
+export const scalpStats = (s: Scalp, k: "cfd" | "bybit") => { const c = s.contas[k], n = s.fechadas.length, w = s.fechadas.filter((x) => x.pnl[k] > 0).length; return { ...c, pct: (c.caixa / c.inicio - 1) * 100, n, w }; };
 /** Situação geral em uma frase. Motor parado há mais de 15 min é problema e aparece como tal. */
 export function health(d: Desk, now: number): { ok: boolean; text: string } {
   const min = d.atualizado ? Math.floor((now - Date.parse(d.atualizado)) / 6e4) : null;
