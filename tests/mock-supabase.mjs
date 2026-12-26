@@ -425,6 +425,7 @@ http.createServer(async (req, res) => {
   }
   // bot simulado (espelho em memória das funções 24)
   if (u.pathname === "/rest/v1/rpc/owner_alerts") return send(200, []);
+  if (u.pathname === "/rest/v1/rpc/ai24_signals") return send(200, []);
   // calls VIP automáticas e contas no admin (a lógica SQL real é testada no PGlite, em vipauto.test.ts)
   if (["/rest/v1/rpc/vip_auto_set", "/rest/v1/rpc/vip_auto_dismiss", "/rest/v1/rpc/vip_auto_load", "/rest/v1/rpc/admin_user_accounts"].includes(u.pathname)) {
     const b = await readBody(req), sub = subOf(req); if (u.pathname.endsWith("load")) return send(200, { open: [], live: [] }); if (!sub) return send(401, { code: "28000" });

@@ -20,7 +20,7 @@ export const APPROVABLE: readonly Tf[] = ["240"];
 export const LIMITS = { maxOpen: 5, maxSameSide: 3, dailyLossR: 3 };
 
 /** Conta da IA (demo), tratada como dinheiro de verdade: mesmo risco por trade, margem limitada e freio por perda. */
-export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 1, reducedPct: 0.5, leverage: 5, maxMarginPct: 10, slowAt: -5, stopAt: -10 };
+export const ACCOUNT = { start: 1000, goalPct: [3, 5] as const, riskPct: 0.4, reducedPct: 0.2, leverage: 5, maxMarginPct: 10, slowAt: -5, stopAt: -10 };
 export interface Plan { equity: number; monthPct: number; riskPct: number; mode: "normal" | "meta batida" | "recuperando com calma" | "pausada"; note: string }
 /** Quanto arriscar agora. A meta orienta, mas estar atrás dela NÃO aumenta o risco: é assim que se quebra uma conta. Sem medo = entra em todo trade aprovado. */
 export function planFor(equity: number, monthPnl: number): Plan {
@@ -99,6 +99,22 @@ export function track(t: Track, m5: Candle[], now: number): TrackResult {
 /** Stop móvel de uma operação aberta, recalculado das velas do próprio tempo gráfico (fechadas depois da entrada). `barT` = vela que confirmou. */
 export function movingStop(o: { side: Side; stop: number; barT: number; c: Candle[] }): number {
   const c = o.c.slice(0, -1), i = c.findIndex((x) => x.t >= o.barT); if (i < 0 || c[i].t !== o.barT || c.length < 20) return o.stop; return trailStop(prep(c), i, o.side === "long" ? 1 : -1, o.stop);
+}
+
+/** Trade por movimento forte: o stop vai para a entrada quando uma vela de 4h já fechada mostrou ganho de 1x o risco. Vale a partir da vela seguinte. */
+export function entryStop(o: { side: Side; entry: number; stop: number; barT: number; c: Candle[] }): number {
+  const d = o.side === "long" ? 1 : -1, risk = Math.abs(o.entry - o.stop), done = o.c.slice(0, -1).some((x) => x.t > o.barT && d * ((d > 0 ? x.h : x.l) - o.entry) >= risk); return done ? o.entry : o.stop;
+}
+/** Sinais que chegam prontos do motor do dono: só moeda, lado, stop e nota. Confere tudo antes de usar. */
+export interface ExtSignal { symbol: string; side: Side; stop: number; score: number; barT: number }
+export const EXT_BARS = 96;
+export function parseSignals(rows: unknown, now: number): ExtSignal[] {
+  return (Array.isArray(rows) ? rows : []).map((r) => ({ symbol: String(r?.symbol ?? ""), side: r?.side as Side, stop: Number(r?.stop), score: Number(r?.score), barT: Number(r?.bar_ms) })).filter((s) => /^[A-Z0-9]{2,20}USDT$/.test(s.symbol) && (s.side === "long" || s.side === "short") && s.stop > 0 && s.score >= 4 && s.barT % TF_MS["240"] === 0 && now - (s.barT + TF_MS["240"]) >= 0 && now - (s.barT + TF_MS["240"]) <= FRESH_MS);
+}
+/** Limites da conta para um sinal pronto: os mesmos do gerente de risco. */
+export function extCheck(s: ExtSignal, ctx: { open: OpenLite[]; todayR: number; plan: Plan }): string[] {
+  const ap = ctx.open.filter((x) => x.approved), no: string[] = []; if (ap.length >= LIMITS.maxOpen) no.push(`já há ${LIMITS.maxOpen} operações aprovadas abertas`); if (ap.filter((x) => x.side === s.side).length >= LIMITS.maxSameSide) no.push(`já há ${LIMITS.maxSameSide} operações aprovadas para o mesmo lado`);
+  if (ap.some((x) => x.symbol === s.symbol)) no.push("já há operação aberta nesta moeda"); if (ctx.plan.mode === "pausada") no.push(`conta pausada: perda de ${Math.abs(ACCOUNT.stopAt)}% no mês`); if (ctx.todayR <= -LIMITS.dailyLossR) no.push(`perda do dia chegou a ${LIMITS.dailyLossR}R`); return no;
 }
 
 export interface Overview { up: number; down: number; total: number; btc: string | null; btc24: number | null; eth24: number | null; funding: number | null; mood: "alta" | "baixa" | "misto"; hot: string[]; cold: string[] }
