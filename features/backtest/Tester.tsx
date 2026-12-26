@@ -8,7 +8,7 @@ import { parseMoney } from "@/lib/calc/compound";
 export type Method = "bot" | "ia24" | "claude";
 const D = data as unknown as Record<Method, Track>;
 const INFO: Record<Method, { name: string; text: string }> = {
-  bot: { name: "Bot", text: "Opera cripto no 4h, com até 3 trades abertos. Para no mês ao ganhar 10% ou perder 15%." },
+  bot: { name: "Bot", text: "Opera cripto no 4h, com até 3 trades abertos. Para no mês ao ganhar 10% ou perder 10%." },
   ia24: { name: "IA 24h", text: "Opera as 40 criptos mais negociadas no 4h, arriscando 0,4% da conta por trade. Para no mês ao perder 5%." },
   claude: { name: "Claude", text: "Só as regras que ela segue, em 30 criptos no 4h, arriscando 1% por trade. Para no mês ao perder 10%. As decisões dela não podem ser refeitas no passado, então ao vivo o resultado será diferente." },
 };

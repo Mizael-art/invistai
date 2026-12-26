@@ -22,7 +22,7 @@ export function BotDesk({ d, now }: { d: Desk; now: number }) {
     <div className="page-h"><h1>Bot</h1><TestLink m="bot" /></div>
     <p className="mt" style={{ margin: 0 }} data-testid="bot-sim">Conta simulada: preços reais, dinheiro de teste. Nenhuma ordem vai para a corretora. Você recebe um aviso no celular quando ele abre um trade.</p>
     <p className={`note${h.ok ? "" : " warn"}`} role="status" data-testid="bot-health">{h.text}</p>
-    {a.mes?.parado && <p className="note" role="status" data-testid="bot-month">{a.mes.por === "meta do mes" ? "O mês bateu +10%. O bot guardou o ganho e volta a operar no mês que vem." : "O mês caiu 15%. O bot parou para proteger a conta e volta no mês que vem."}</p>}
+    {a.mes?.parado && <p className="note" role="status" data-testid="bot-month">{a.mes.por === "meta do mes" ? "O mês bateu +10%. O bot guardou o ganho e volta a operar no mês que vem." : "O mês caiu 10%. O bot parou para proteger a conta e volta no mês que vem."}</p>}
     <div className="cv-kpis">
       <div className="card cv-kpi"><span className="src">Saldo</span><b className="num">{usd(s.eq)}</b><small className={`src ${tone(s.eq - s.start)}`}>{pc(s.pct)} desde o início</small></div>
       <div className="card cv-kpi"><span className="src">Neste mês</span><b className={`num ${tone(m)}`}>{pc(m)}</b><small className="src">Para em +10%</small></div>
