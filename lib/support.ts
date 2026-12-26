@@ -31,6 +31,11 @@ export function mailtoHref(email: string, subject: string, body?: string): strin
   return `mailto:${email}?${q.join("&")}`;
 }
 
+/** O mesmo e-mail já aberto no Gmail do navegador, para quem não tem programa de e-mail no computador. */
+export function gmailHref(email: string, subject: string, body?: string): string {
+  return `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: email, su: subject, ...(body ? { body } : {}) })}`;
+}
+
 /** Filtro das perguntas frequentes (sem acento, sem diferenciar maiúsculas). */
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 export function filterFaq<T extends { q: string; a: string }>(items: T[], query: string): T[] {

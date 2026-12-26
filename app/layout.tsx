@@ -5,6 +5,7 @@ import "./neon.css";                                // visual novo (html[data-ui
 import { getPrefs } from "@/lib/i18n/server";
 import { Splash, SPLASH_SCRIPT } from "@/components/layout/Splash";
 import { THEME_SCRIPT } from "@/lib/theme";
+import { SelectMenu } from "@/components/ui/SelectMenu";
 
 export const metadata: Metadata = { title: "TRADEON", description: "TRADEON — Seu mercado financeiro em um só lugar. Mercados, ativos, notícias e informação com fonte e horário.", appleWebApp: { capable: true, title: "TRADEON", statusBarStyle: "black-translucent" } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#0B0B0D" }, { media: "(prefers-color-scheme: light)", color: "#F5F5F3" }] };
@@ -14,7 +15,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={lang === "pt" ? "pt-BR" : "en"} data-theme={theme} data-theme-pref={themePref} data-ui={look.ui} data-accent={look.accent} data-side={side === "c" ? "c" : undefined} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /><script dangerouslySetInnerHTML={{ __html: SPLASH_SCRIPT }} /></head>
-      <body><Splash />{children}</body>
+      <body><Splash />{children}<SelectMenu /></body>
     </html>
   );
 }
