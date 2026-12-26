@@ -9,7 +9,7 @@ const pc = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("p
 const px = (n: number) => n.toLocaleString("pt-BR", { maximumSignificantDigits: 6 });
 const when = (t: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(t);
 const tone = (n: number) => (n < 0 ? "dn" : n > 0 ? "up" : "");
-const KIND: Record<string, string> = { fixa: "Análise do horário", vigia: "Vigia disparou", radar: "Sinal no radar" };
+const KIND: Record<string, string> = { fixa: "Análise do horário", vigia: "Vigia disparou", radar: "Sinal no radar", grupo: "Ideia de grupo" };
 const NAMES: Record<string, string> = { bot: "Bot" };
 const status = (c: CallLog) => (c.situacao === "respondida" ? "Respondeu" : c.situacao === "enviada" ? "Analisando" : c.situacao === "falhou" ? "Falhou" : "Sem resposta");
 
