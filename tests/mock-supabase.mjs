@@ -315,7 +315,7 @@ http.createServer(async (req, res) => {
     return send(404, { code: "PGRST202" });
   }
   // ----- Corretoras: metadados por RLS (sem colunas cifradas); escrita/credenciais só via RPC com segredo -----
-  const BK_COLS = ["scalp_auto", "scalp_auto_at", "scalp_risk", "vip_auto", "vip_auto_at", "vip_auto_seen_at", "id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "env", "trading_enabled", "max_order_risk_usd", "max_orders_day", "max_leverage", "status", "last_error", "last_checked_at", "created_at"];
+  const BK_COLS = ["vip_auto_split", "auto_capital", "scalp_auto", "scalp_auto_at", "scalp_risk", "vip_auto", "vip_auto_at", "vip_auto_seen_at", "id", "exchange", "label", "key_hint", "permissions", "can_trade", "ip_restricted", "bots_allowed", "env", "trading_enabled", "max_order_risk_usd", "max_orders_day", "max_leverage", "status", "last_error", "last_checked_at", "created_at"];
   if (u.pathname === "/rest/v1/broker_connections") {
     const sub = subOf(req); if (!sub) return send(401, { code: "42501" });
     const cols = (u.searchParams.get("select") || "*").split(","); if (cols.some((c) => c === "*" || !BK_COLS.includes(c.trim()))) return send(403, { code: "42501", message: "permission denied for column" });
@@ -435,6 +435,10 @@ http.createServer(async (req, res) => {
     Object.assign(row, { vip_auto: b.p_on, vip_auto_seen_at: new Date().toISOString(), ...(b.p_on ? { trading_enabled: true, max_order_risk_usd: b.p_max_risk ?? row.max_order_risk_usd } : {}) }); return send(200, null);
   }
   if (u.pathname === "/rest/v1/vip_auto_trades") return send(200, []);
+  // painel Automático (a regra do banco é testada no PGlite, em automatico.test.ts)
+  if (u.pathname === "/rest/v1/rpc/auto_load") return send(200, { open: [], live: [] });
+  if (u.pathname === "/rest/v1/auto_choices") { const sub = subOf(req); return send(200, brokers.filter((x) => x.user_id === sub).flatMap((x) => (x.auto_on ?? []).map((strategy) => ({ connection_id: x.id, strategy })))); }
+  if (u.pathname === "/rest/v1/rpc/auto_set") { const b = await readBody(req), sub = subOf(req), row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" }); if (row.exchange !== "demo" && b.p_strategies.some((x) => x !== "vip")) return send(400, { code: "22023", message: "auto_real_locked" }); Object.assign(row, { vip_auto: b.p_strategies.includes("vip"), vip_auto_split: b.p_strategies.includes("vip"), auto_on: b.p_strategies.filter((x) => x !== "vip"), auto_capital: b.p_capital, trading_enabled: true }); return send(200, null); }
   // aba Scalp: robôs e trades inventados; a regra do banco (demo sim, real não) é testada no PGlite
   if (u.pathname === "/rest/v1/scalp_robots") return send(200, [{ robot: "nasdaq", since: new Date(Date.now() - 9e8).toISOString(), low: 101.4, fee: 98.7 }, { robot: "ouro", since: new Date(Date.now() - 9e8).toISOString(), low: 99.6, fee: 98.1 }]);
   if (u.pathname === "/rest/v1/scalp_signals") { const D = 864e5, mk = (i, robot, side, entry, exit, low, fee, st = "closed") => ({ id: `s${i}`, robot, symbol: robot === "ouro" ? "XAUUSDT" : "QQQUSDT", side, entry, stop: entry * 0.998, status: st, opened_at: new Date(Date.now() - i * D).toISOString(), closed_at: st === "closed" ? new Date(Date.now() - i * D + 2e7).toISOString() : null, exit_price: exit, reason: exit ? (low < 0 ? "stop" : "fechamento") : null, pnl_low: low, pnl_fee: fee }); return send(200, [mk(0, "nasdaq", "long", 679.2, null, null, null, "active"), mk(1, "ouro", "short", 3650.1, 3662.4, -1, -1.4), mk(2, "nasdaq", "long", 671.3, 676.9, 2.4, 1.1), mk(3, "ouro", "long", 3620.5, 3628.8, 0.6, -0.5), mk(4, "nasdaq", "short", 668.8, 669.9, -1, -1.4)]); }

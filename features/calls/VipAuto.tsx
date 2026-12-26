@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { secureFetch } from "@/features/security/secureFetch";
 
-export interface AutoConn { id: string; name: string; demo: boolean; ok: boolean; on: boolean; seen: boolean; maxRisk: number }
+export interface AutoConn { id: string; name: string; demo: boolean; ok: boolean; on: boolean; split?: boolean; seen: boolean; maxRisk: number }
 export interface AutoLog { id: string; symbol: string; side: string; status: string; reason: string | null; when: string }
 const ERR: Record<string, string> = { trade_permission_required: "Sua chave não permite negociar futuros. Crie outra na corretora, sem saque, e conecte de novo.", plan_required: "As calls automáticas são dos planos Pro e Max.", invalid: "Informe uma perda máxima de pelo menos 1 USDT.", "2fa_setup_required": "Para a conta real, ative antes a verificação em duas etapas em Perfil → Segurança.", "2fa_required": "Confirme o código do app autenticador para ligar na conta real.", rate_limited: "Muitas tentativas. Aguarde um minuto." };
 export const COPY_ST: Record<string, string> = { opening: "Abrindo", open: "Aberta", closing: "Fechando", closed: "Fechada", skipped: "Não copiada", error: "Erro" };
@@ -22,9 +22,9 @@ export function VipAuto({ conns, log }: { conns: AutoConn[]; log: AutoLog[] }) {
     if (!r?.ok) { setErr(ERR[j.error] ?? "Não foi possível salvar agora. Tente de novo."); return; } setAsk(false); router.refresh();
   }
   return (<>
-    <section className="card va" data-testid="vip-auto"><div className="va-t"><div><b>Calls automáticas</b><span className="src">{on ? `Ligadas na ${on.demo ? "conta demo" : on.name} · perda máxima de ${on.maxRisk} USDT por call` : "O TRADEON abre e fecha as calls por você, na conta demo ou na sua corretora."}</span></div>
+    <section className="card va" data-testid="vip-auto"><div className="va-t"><div><b>Calls automáticas</b><span className="src">{on?.split ? <>Ligadas no painel <Link href="/automatico">Automático</Link>, com 1% de risco por trade</> : on ? `Ligadas na ${on.demo ? "conta demo" : on.name} · perda máxima de ${on.maxRisk} USDT por call` : "O TRADEON abre e fecha as calls por você, na conta demo ou na sua corretora."}</span></div>
       {on ? <button type="button" className="btn s" disabled={busy} onClick={() => set(on.id, false)} data-testid="va-off">Desligar</button> : <button type="button" className="btn" onClick={() => setAsk(true)} data-testid="va-open">Ativar</button>}</div>
-      {on && err && <p className="note" role="alert">{err}</p>}<CopyLog log={log} /></section>
+      {on && err && <p className="note" role="alert">{err}</p>}{!on && <p className="src" style={{ margin: "10px 0 0" }}>Quer ligar junto o Bot, a Claude e a IA 24h? Use o painel <Link href="/automatico">Automático</Link>.</p>}<CopyLog log={log} /></section>
     {ask && <div className="modal-bg tbs-bg" onClick={(e) => { if (e.target === e.currentTarget) no(); }} onKeyDown={(e) => { if (e.key === "Escape") no(); }}><div className="tbs" role="dialog" aria-modal="true" aria-labelledby="va-h" data-testid="va-dialog">
       <h2 id="va-h">Abrir e fechar as calls VIP por você?</h2>
       {!sel ? <><p className="mt">Você ainda não tem uma conta pronta para isso. Crie a conta demo ou conecte sua corretora com uma chave que permita negociar futuros.</p><div className="row"><button type="button" className="btn s" onClick={no}>Agora não</button><Link className="btn" href="/corretora">Abrir Ativos</Link></div></> : <>

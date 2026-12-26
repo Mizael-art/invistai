@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 const ITEMS: [string, string, string][] = [
-  ["/trade", "candles", "Futuros"], ["/calls", "vip", "Calls VIP"], ["/oportunidades", "target", "Oportunidades IA"], ["/ia", "sparkle", "TRADEON IA"],
+  ["/trade", "candles", "Futuros"], ["/calls", "vip", "Calls VIP"], ["/automatico", "bolt", "Automático"], ["/ia", "sparkle", "TRADEON IA"],
   ["/claude", "sparkle", "Claude"], ["/aprender", "learn", "Aprender"], ["/ia-24h", "radar", "IA 24h"], ["/corretora", "wallet", "Ativos"],
 ];
 /** Atalhos em grade, como no app de uma corretora. */

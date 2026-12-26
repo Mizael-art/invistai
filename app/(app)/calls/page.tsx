@@ -63,9 +63,9 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
 /** Contas que servem para as calls automáticas (real e demo) e as últimas cópias. Sem corretora nem demo, o quadro ensina a começar. */
 async function vipAuto(): Promise<{ conns: AutoConn[]; log: AutoLog[] } | null> {
   const sb = await getSupabase(); if (!sb) return null;
-  const { data } = await sb.from("broker_connections").select("id,exchange,label,env,status,can_trade,permissions,trading_enabled,vip_auto,vip_auto_seen_at,max_order_risk_usd").order("created_at"); if (!Array.isArray(data)) return null;
+  const { data } = await sb.from("broker_connections").select("id,exchange,label,env,status,can_trade,permissions,trading_enabled,vip_auto,vip_auto_split,vip_auto_seen_at,max_order_risk_usd").order("created_at"); if (!Array.isArray(data)) return null;
   const { data: t } = await sb.from("vip_auto_trades").select("id,symbol,side,status,reason,created_at").not("call_id", "is", null).order("created_at", { ascending: false }).limit(5);
-  return { conns: data.map((c) => ({ id: c.id, name: `${EX_NAME[c.exchange as keyof typeof EX_NAME]}${c.env === "testnet" ? " (testnet)" : ""}`, demo: c.exchange === "demo", ok: c.status === "active" && !!c.can_trade && c.permissions?.futuresTrade === true, on: !!c.vip_auto && !!c.trading_enabled, seen: !!c.vip_auto_seen_at, maxRisk: Number(c.max_order_risk_usd) })), log: (t ?? []).map((x) => ({ id: x.id, symbol: x.symbol, side: x.side, status: x.status, reason: x.reason, when: clock(x.created_at, "pt") })) };
+  return { conns: data.map((c) => ({ id: c.id, name: `${EX_NAME[c.exchange as keyof typeof EX_NAME]}${c.env === "testnet" ? " (testnet)" : ""}`, demo: c.exchange === "demo", ok: c.status === "active" && !!c.can_trade && c.permissions?.futuresTrade === true, on: !!c.vip_auto && !!c.trading_enabled, split: !!c.vip_auto_split, seen: !!c.vip_auto_seen_at, maxRisk: Number(c.max_order_risk_usd) })), log: (t ?? []).map((x) => ({ id: x.id, symbol: x.symbol, side: x.side, status: x.status, reason: x.reason, when: clock(x.created_at, "pt") })) };
 }
 
 function Results({ st, l, lang }: { st: ReturnType<typeof callStats>; l: Record<string, string>; lang: "pt" | "en" }) {

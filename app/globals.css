@@ -2040,3 +2040,10 @@ button.bx-dd>span[aria-hidden]{font-size:0;flex:none;width:7px;height:7px;margin
 /* Datas: no iPhone o campo nativo ignora a largura e estoura o cartão */
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:46px;line-height:1.3;text-align:left}
 input[type=date]::-webkit-date-and-time-value{margin:0;min-height:1.3em;text-align:left}
+/* Painel Automático */
+.ap-l{display:grid;gap:10px}.ap-i{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px;border:1px solid var(--bd2);border-radius:var(--r)}.ap-i.on{border-color:color-mix(in srgb,var(--g) 55%,transparent);background:var(--gd)}
+.ap-i>div{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.ap-i>div>b,.ap-i>div>p{flex-basis:100%;margin:0}.ap-v{font-weight:700}
+.ap-s{position:relative;width:52px;height:44px;border:0;background:transparent;cursor:pointer;padding:0;flex:none}.ap-s:before{content:"";position:absolute;inset:7px 0;border-radius:99px;background:var(--sf2);border:1px solid var(--bd2);transition:background .15s}.ap-s i{position:absolute;top:11px;left:4px;width:22px;height:22px;border-radius:50%;background:var(--mt);transition:transform .15s,background .15s}
+.ap-s[aria-checked=true]:before{background:var(--g);border-color:var(--g)}.ap-s[aria-checked=true] i{transform:translateX(22px);background:var(--on)}.ap-s:disabled{opacity:.45;cursor:not-allowed}.ap-s:focus-visible{outline:2px solid var(--g);outline-offset:2px;border-radius:99px}
+.ap-r{margin:0;padding-left:18px;display:grid;gap:8px;color:var(--mt);font-size:14.5px;line-height:1.5}
+@media (max-width:420px){.ap-i{grid-template-columns:minmax(0,1fr) auto}.ap-i .plan-ic{display:none}}
