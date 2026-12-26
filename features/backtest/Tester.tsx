@@ -2,16 +2,17 @@
 import { useState } from "react";
 import { LineChart } from "@/components/ui/LineChart";
 import data from "@/lib/backtest/data.json";
-import { fit, lastMonths, range, runPeriod, sameLength, toDay, toIso, type Track } from "@/lib/backtest/period";
+import { combine, fit, lastMonths, range, runPeriod, sameLength, toDay, toIso, type Track } from "@/lib/backtest/period";
 import { parseMoney } from "@/lib/calc/compound";
 
-type Method = "bot" | "ia24" | "claude";
+export type Method = "bot" | "ia24" | "claude";
 const D = data as unknown as Record<Method, Track>;
 const INFO: Record<Method, { name: string; text: string }> = {
   bot: { name: "Bot", text: "Opera cripto no 4h, com até 3 trades abertos. Para no mês ao ganhar 10% ou perder 15%." },
   ia24: { name: "IA 24h", text: "Opera as 40 criptos mais negociadas no 4h, arriscando 0,4% da conta por trade. Para no mês ao perder 5%." },
   claude: { name: "Claude", text: "Só as regras que ela segue, em 30 criptos no 4h, arriscando 1% por trade. Para no mês ao perder 10%. As decisões dela não podem ser refeitas no passado, então ao vivo o resultado será diferente." },
 };
+const KEYS = Object.keys(INFO) as Method[];
 const PRE: [number, string][] = [[3, "3 meses"], [6, "6 meses"], [12, "1 ano"], [24, "2 anos"], [36, "3 anos"], [0, "Tudo"]];
 const usd = (v: number) => `${v < 0 ? "−" : ""}US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pc = (v: number, c = 1) => `${v < -0.05 ? "−" : v > 0.05 ? "+" : ""}${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: c, maximumFractionDigits: c })}%`;
@@ -19,16 +20,18 @@ const tone = (v: number) => (v < -0.05 ? "dn" : v > 0.05 ? "up" : "");
 const br = (iso: string) => iso.split("-").reverse().join("/"), mon = (k: string) => new Date(`${k}-15T12:00:00Z`).toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** Testador: escolhe o método, o período e o valor. Tudo sai do backtest, nada é projetado. */
-export function Tester({ initial = "bot" }: { initial?: Method }) {
-  const [m, setM] = useState<Method>(initial), [cap, setCap] = useState("1.000"), [pre, setPre] = useState<number | null>(12), [dates, setDates] = useState<[string, string]>(["", ""]);
-  const t = D[m], [a, b] = range(t), capital = Math.min(1e8, parseMoney(cap)) || 1000;
-  const [from, to] = pre === null ? fit(t, toDay(dates[0]), toDay(dates[1])) : pre === 0 ? [a, b] : lastMonths(t, pre), r = runPeriod(t, from, to, capital), s = sameLength(t, r.days);
+export function Tester({ initial = ["bot"] }: { initial?: Method[] }) {
+  const [ms, setMs] = useState<Method[]>(initial), [cap, setCap] = useState("1.000"), [pre, setPre] = useState<number | null>(12), [dates, setDates] = useState<[string, string]>(["", ""]);
+  const list = ms.map((k) => D[k]), t = list[0], [a, b] = range(t), capital = Math.min(1e8, parseMoney(cap)) || 1000;
+  const [from, to] = pre === null ? fit(t, toDay(dates[0]), toDay(dates[1])) : pre === 0 ? [a, b] : lastMonths(t, pre), r = runPeriod(combine(list, from, to), from, to, capital), s = sameLength(list, r.days);
+  const toggle = (k: Method) => setMs((v) => (v.includes(k) ? (v.length > 1 ? v.filter((x) => x !== k) : v) : KEYS.filter((x) => x === k || v.includes(x))));
   const pick = (i: 0 | 1, v: string) => { const n: [string, string] = pre === null ? [...dates] : [toIso(from), toIso(to)]; n[i] = v; setDates(n); setPre(null); };
   const step = Math.max(1, Math.floor(r.curve.length / 160)), adjusted = pre === null && ((dates[0] && dates[0] !== toIso(from)) || (dates[1] && dates[1] !== toIso(to)));
   return (<div className="cld" data-testid="tester">
     <div className="card">
-      <div className="field"><span className="calc-l">O que você quer testar</span><div className="seg" role="group" aria-label="Método">{(Object.keys(INFO) as Method[]).map((k) => <button key={k} type="button" className={m === k ? "on" : ""} aria-pressed={m === k} data-testid={`bt-${k}`} onClick={() => setM(k)}>{INFO[k].name}</button>)}</div></div>
-      <p className="mt" style={{ margin: "0 0 12px" }}>{INFO[m].text}</p>
+      <div className="field"><span className="calc-l">O que você quer testar (pode juntar)</span><div className="seg" role="group" aria-label="Método">{KEYS.map((k) => <button key={k} type="button" className={ms.includes(k) ? "on" : ""} aria-pressed={ms.includes(k)} data-testid={`bt-${k}`} onClick={() => toggle(k)}>{INFO[k].name}</button>)}</div></div>
+      {ms.map((k) => <p key={k} className="mt" style={{ margin: "0 0 12px" }}>{ms.length > 1 && <b>{INFO[k].name}: </b>}{INFO[k].text}</p>)}
+      {ms.length > 1 && <p className="note" data-testid="bt-split" style={{ margin: "0 0 16px" }}>O valor é dividido em {ms.length} partes iguais no começo, uma para cada. Eles usam sinais parecidos e muitas vezes perdem juntos.</p>}
       <div className="field"><span className="calc-l">Período</span><div className="seg" role="group" aria-label="Período">{PRE.map(([n, l]) => <button key={n} type="button" className={pre === n ? "on" : ""} aria-pressed={pre === n} data-testid={`bt-p${n}`} onClick={() => setPre(n)}>{l}</button>)}</div></div>
       <div className="grid g2"><div className="field"><label htmlFor="bt-from">De</label><input id="bt-from" type="date" min={toIso(a)} max={toIso(b)} value={pre === null && dates[0] ? dates[0] : toIso(from)} onChange={(e) => pick(0, e.target.value)} /></div><div className="field"><label htmlFor="bt-to">Até</label><input id="bt-to" type="date" min={toIso(a)} max={toIso(b)} value={pre === null && dates[1] ? dates[1] : toIso(to)} onChange={(e) => pick(1, e.target.value)} /></div></div>
       {adjusted && <p className="mt" role="status" data-testid="bt-fit" style={{ margin: "0 0 12px" }}>Usamos de {br(toIso(from))} a {br(toIso(to))}: há dados de {br(toIso(a))} a {br(toIso(b))}, e o mínimo são 30 dias.</p>}

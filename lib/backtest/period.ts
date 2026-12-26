@@ -19,7 +19,12 @@ export function runPeriod(t: Track, from: number, to: number, capital: number): 
   for (let i = 0, open = capital; i < curve.length - 1; ) { const key = toIso(x + i).slice(0, 7); let j = i; while (j < curve.length - 1 && toIso(x + j).slice(0, 7) === key) j++; months.push({ key, pct: (curve[j] / open - 1) * 100, end: curve[j], trades: inside.filter((q) => q[0] - i0 >= i && q[0] - i0 < j).length }); open = curve[j]; i = j; }
   const final = curve[curve.length - 1]; return { days: y - x, final, pct: (final / capital - 1) * 100, drop: drop * 100, trades: inside.length, won: inside.filter((q) => q[1] > 0).length, good: months.filter((m) => m.pct > 0.05).length, bad: months.filter((m) => m.pct < -0.05).length, months, curve };
 }
-/** Todos os períodos do mesmo tamanho, começando a cada 7 dias: mostra se a data escolhida foi sorte. */
-export function sameLength(t: Track, days: number): { n: number; worst: number; median: number; best: number; lossShare: number } | null {
-  const r: number[] = []; for (let i = 0; i + days < t.eq.length; i += 7) r.push((t.eq[i + days] / t.eq[i] - 1) * 100); if (r.length < 8) return null; r.sort((a, b) => a - b); return { n: r.length, worst: r[0], median: r[r.length >> 1], best: r[r.length - 1], lossShare: (r.filter((v) => v < 0).length / r.length) * 100 };
+/** Vários métodos ligados juntos: o dinheiro é dividido em partes iguais no começo do período e cada parte segue o seu método. Devolve uma curva só, que já começa em `from`. */
+export function combine(ts: Track[], from: number, to: number): Track {
+  if (ts.length === 1) return ts[0]; const [x, y] = fit(ts[0], from, to);
+  return { start: x, eq: Array.from({ length: y - x + 1 }, (_, i) => ts.reduce((s, t) => s + (1000 / ts.length) * (t.eq[x - t.start + i] / t.eq[x - t.start]), 0)), trades: ts.flatMap((t) => t.trades.filter((q) => q[0] + t.start >= x && q[0] + t.start < y).map((q) => [q[0] + t.start - x, q[1]])).sort((a, b) => a[0] - b[0]) };
+}
+/** Todos os períodos do mesmo tamanho, começando a cada 7 dias: mostra se a data escolhida foi sorte. Com vários métodos, divide o dinheiro em cada começo. */
+export function sameLength(t: Track | Track[], days: number): { n: number; worst: number; median: number; best: number; lossShare: number } | null {
+  const ts = Array.isArray(t) ? t : [t], r: number[] = []; for (let i = 0; i + days < ts[0].eq.length; i += 7) r.push((ts.reduce((s, z) => s + z.eq[i + days] / z.eq[i], 0) / ts.length - 1) * 100); if (r.length < 8) return null; r.sort((a, b) => a - b); return { n: r.length, worst: r[0], median: r[r.length >> 1], best: r[r.length - 1], lossShare: (r.filter((v) => v < 0).length / r.length) * 100 };
 }
