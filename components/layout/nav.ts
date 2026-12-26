@@ -6,6 +6,9 @@ export const NAV_GROUPS: { key: Key; items: NavItem[] }[] = [
   { key: "nav.sec.grow", items: [{ href: "/aprender", icon: "learn", key: "nav.learn" }, { href: "/vip", icon: "vip", key: "nav.vip" }] },
   { key: "nav.sec.account", items: [{ href: "/favoritos", icon: "star", key: "nav.favorites" }, { href: "/corretora", icon: "market", key: "nav.broker" }, { href: "/notificacoes", icon: "bell", key: "nav.notifications" }, { href: "/perfil", icon: "user", key: "nav.profile" }, { href: "/assinatura", icon: "card", key: "nav.subscription" as Key }] },
 ];
+/** Só para administradores: mesa simulada da Claude. Fica logo depois de "IA 24h". */
+const CLAUDE: NavItem = { href: "/admin/claude", icon: "sparkle", key: "nav.claude" as Key };
+export const withClaude = (items: NavItem[], admin: boolean) => (admin ? items.flatMap((n) => (n.href === "/ia-24h" ? [n, CLAUDE] : [n])) : items);
 export const SUPPORT: NavItem = { href: "/suporte", icon: "help", key: "sp.link" as Key };
 /** Barra inferior (mobile), como app de corretora: Início, Mercados, Operar (central, em destaque), IA e Ativos.
  *  As demais áreas ficam na folha "Mais", aberta pelo botão ⋯ do cabeçalho no celular. */

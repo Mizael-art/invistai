@@ -3,12 +3,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
-import { BOTTOM, BOTTOM_CENTER, MORE, isActive } from "./nav";
+import { BOTTOM, BOTTOM_CENTER, MORE, isActive, withClaude } from "./nav";
 import { applyThemePref, nextThemePref, readThemePref } from "@/lib/theme";
 
 /** Barra inferior (mobile): Início, Mercado, TRADEON AI no centro (em destaque), Calls e Aprender.
  *  A folha "Mais" (demais áreas) abre pelo botão ⋯ do cabeçalho — evento "iv:more"; nada fica inacessível no celular. */
-export function BottomNav({ labels }: { labels: Record<string, string> }) {
+export function BottomNav({ labels, admin = false }: { labels: Record<string, string>; admin?: boolean }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const first = useRef<HTMLAnchorElement>(null);
@@ -32,7 +32,7 @@ export function BottomNav({ labels }: { labels: Record<string, string> }) {
     {open && (
       <div className="more-sheet" id="more-sheet" role="dialog" aria-modal="true" aria-label={labels["nav.more"]} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         <div><div className="grab" aria-hidden="true" />
-          {MORE.map((n, i) => (
+          {withClaude(MORE, admin).map((n, i) => (
             <Link key={n.href} ref={i === 0 ? first : undefined} href={n.href} className={isActive(path, n.href) ? "on" : ""} aria-current={isActive(path, n.href) ? "page" : undefined} onClick={() => setOpen(false)}>
               <Icon name={n.icon} size={22} /><span>{labels[n.key]}</span>
             </Link>

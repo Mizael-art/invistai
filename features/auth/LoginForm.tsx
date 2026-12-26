@@ -5,7 +5,7 @@ import { loginInput } from "@/schemas/auth";
 import { ResendConfirmation } from "./ResendConfirmation";
 
 type L = Record<string, string>;
-export function LoginForm({ next, expired, confirmFailed = false, labels }: { next: string; expired: boolean; confirmFailed?: boolean; labels: L }) {
+export function LoginForm({ next, expired, confirmFailed = false, confirmEnter = false, labels }: { next: string; expired: boolean; confirmFailed?: boolean; confirmEnter?: boolean; labels: L }) {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [show, setShow] = useState(false);
   const [errs, setErrs] = useState<{ email?: string; password?: string }>({}); const [formErr, setFormErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const lock = useRef(false); const [errKind, setErrKind] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export function LoginForm({ next, expired, confirmFailed = false, labels }: { ne
     <form onSubmit={submit} noValidate aria-label={labels["au.title"]}>
       <h2>{labels["au.title"]}</h2><p className="mt">{labels["au.sub"]}</p>
       {expired && <p className="note" role="status">{labels["au.expired"]}</p>}
+      {confirmEnter && <p className="note" role="status">{labels["au.confirmEnter"]}</p>}
       {confirmFailed && <p className="note" role="alert">{labels["au.confirmFailed"]}</p>}
       <div className="field"><label htmlFor="email">{labels["au.email"]}</label>
         <input id="email" ref={emailRef} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={labels["au.emailPh"]} value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errs.email} aria-describedby={errs.email ? "email-err" : undefined} maxLength={254} />

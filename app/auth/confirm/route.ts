@@ -17,7 +17,8 @@ export async function GET(req: NextRequest) {
   if (!sb) return fail();
   try {
     const { error } = code ? await sb.auth.exchangeCodeForSession(code) : await sb.auth.verifyOtp({ type: otpTypeFor(type!), token_hash: hash });
-    if (error) return fail();
+    // Código do Supabase aberto em outro navegador: o e-mail já foi confirmado antes de chegar aqui, só não dá para abrir a sessão.
+    if (error) return code && !recovery ? NextResponse.redirect(publicUrl(req, "/login?confirm=enter")) : fail();
   } catch { return fail(); }
   if (recovery) {                                   // destino fixo: o parâmetro `next` é ignorado na recuperação
     const res = NextResponse.redirect(publicUrl(req, "/redefinir-senha"));

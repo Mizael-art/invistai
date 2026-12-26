@@ -4,10 +4,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Logo } from "@/components/ui/Logo";
-import { NAV_GROUPS, SUPPORT, isActive, type NavItem } from "./nav";
+import { NAV_GROUPS, SUPPORT, isActive, withClaude, type NavItem } from "./nav";
 
 /** Menu lateral (desktop), agrupado por intenção: Explorar · Aprenda e evolua · Minha conta. Suporte fica no rodapé. */
-export function Sidebar({ labels, unread = null }: { labels: Record<string, string>; unread?: number | null }) {
+export function Sidebar({ labels, unread = null, admin = false }: { labels: Record<string, string>; unread?: number | null; admin?: boolean }) {
   const path = usePathname();
   const [count, setCount] = useState(unread);
   useEffect(() => { setCount(unread); }, [unread]);
@@ -22,7 +22,7 @@ export function Sidebar({ labels, unread = null }: { labels: Record<string, stri
       {NAV_GROUPS.map((g) => (
         <div key={g.key} role="group" aria-label={labels[g.key]}>
           <div className="sec" aria-hidden="true">{labels[g.key]}</div>
-          {g.items.map((n) => link(n, n.href === "/notificacoes" && count ? <span className="cnt" aria-hidden="true">{count > 9 ? "9+" : count}</span> : null))}
+          {withClaude(g.items, admin).map((n) => link(n, n.href === "/notificacoes" && count ? <span className="cnt" aria-hidden="true">{count > 9 ? "9+" : count}</span> : null))}
         </div>
       ))}
       <div className="side-foot">{link(SUPPORT, null, "nav-support")}<SideToggle labels={labels} /></div>

@@ -21,14 +21,14 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const initials = user ? ((user.name ?? user.email ?? "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?") : null;
   return (
     <div className="app">
-      <Sidebar labels={labels} unread={unread} />
+      <Sidebar labels={labels} unread={unread} admin={admin} />
       <div>
         <Header lang={lang} theme={theme} user={initials ? { initials, admin } : null} unread={unread} labels={labels} />
         <Suspense fallback={<div className="tk tk-sk" />}><Ticker /></Suspense>
         {user && !user.emailConfirmed && <EmailBanner />}
         <main id="main">{children}</main>
       </div>
-      <BottomNav labels={labels} />
+      <BottomNav labels={labels} admin={admin} />
       {initials ? <><Toaster /><StepUpHost /></> : null}
       <NavTracker />
     </div>

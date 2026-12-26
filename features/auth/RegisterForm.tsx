@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { emailField } from "@/schemas/auth";
 import { isValidName, normalizeName, normalizePhone, passwordOk, passwordRules, MAX_PASSWORD } from "@/lib/validation";
+import { AutoEnter } from "./AutoEnter";
 import { ResendConfirmation } from "./ResendConfirmation";
 
 type L = Record<string, string>;
@@ -38,9 +39,9 @@ export function RegisterForm({ labels }: { labels: L }) {
   if (done) return (<div role="status" style={{ textAlign: "center" }}>
     <div className="coin" style={{ width: 72, height: 72, fontSize: 30, background: "var(--gd)", color: "var(--g)", border: "1px solid var(--g)", margin: "0 auto 12px" }}>✉</div>
     <h2>{labels["rg.ok.title"]}</h2>
-    <p>{labels["rg.ok.text"].replace("{email}", done)}</p><p className="mt">{labels["rg.ok.spam"]}</p>
+    <p>{labels["rg.ok.text"].replace("{email}", done)}</p><AutoEnter email={done} password={v.password} labels={labels} /><p className="mt">{labels["rg.ok.spam"]}</p>
     <div className="row" style={{ justifyContent: "center", margin: "12px 0" }}><ResendConfirmation email={done} initialCooldown={60} labels={{ btn: labels["rs.btn"], wait: labels["rs.wait"], busy: labels["rs.busy"], sent: labels["rs.sent"], fail: labels["rs.fail"], rate: labels["rs.rate"], notConfigured: labels["rs.notConfigured"] }} /></div>
-    <Link href="/login" className="btn" style={{ textDecoration: "none", justifyContent: "center", width: "100%" }}>{labels["rg.back"]}</Link>
+    <Link href="/login">{labels["rg.back"]}</Link>
   </div>);
 
   const field = (id: keyof typeof v, label: string, node: React.ReactNode, hint?: string) => (

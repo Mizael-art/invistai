@@ -15,6 +15,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { lang, tr } = await getPrefs();
   return (<>
     <AuthHero />
-    <div className="auth card"><LoginForm next={next} expired={first(sp.expired) === "1"} confirmFailed={first(sp.confirm) === "failed"} labels={dict[lang] as unknown as Record<string, string>} /></div>
+    <div className="auth card"><LoginForm next={next} expired={first(sp.expired) === "1"} confirmFailed={first(sp.confirm) === "failed"} confirmEnter={first(sp.confirm) === "enter"} labels={dict[lang] as unknown as Record<string, string>} /></div>
   </>);
 }
