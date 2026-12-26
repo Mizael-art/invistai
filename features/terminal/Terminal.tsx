@@ -108,7 +108,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
   return (
     <div className="tt" data-view={view} data-ai={sub === "ai"}>
       <nav className="bx-top" aria-label="Produtos">
-        <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href={`/robos?s=${symbol}`}>Robôs</a><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/calls">Calls VIP</a>
+        <span className="on">Futuros</span><button type="button" onClick={openAi}><Icon name="sparkle" size={14} />IA</button><a href="/scalp">Scalp</a><a href="/oportunidades">Oportunidades</a>{admin && <a href="/bot">Bot</a>}<a href="/calls">Calls VIP</a>
       </nav>
       <div className="bx-sym">
         <button type="button" className="bx-symbtn" onClick={() => setPicker(true)} aria-haspopup="dialog" aria-label={`Trocar contrato (atual ${symbol})`} data-testid="bx-symbtn"><Coin symbol={symbol} size={30} /><b>{symbol}<span aria-hidden> ▾</span></b><small className="mt">{name} · Perpétuo</small></button>

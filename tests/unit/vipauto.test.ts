@@ -53,7 +53,7 @@ describe("calls VIP automáticas", () => {
     const id = await publish(); await Promise.all([run(), run()]); await run(); const s = await ex("__exstate"), t = await trade(id);
     expect(s.orders).toHaveLength(1); const o = s.orders[0]; expect(o).toMatchObject({ side: "Buy", stopLoss: "62000", takeProfit: "70000", symbol: "BTCUSDT" });
     expect(+o.qty * 2000).toBeLessThanOrEqual(50); expect(+o.qty).toBeGreaterThan(0.02); expect(s.calls.some((c) => c.b.setMarginMode === "ISOLATED_MARGIN")).toBe(true);
-    expect(t.status).toBe("open"); expect(notes.some((n) => n.u === U && /Call aberta/.test(n.title))).toBe(true);
+    expect(t.status).toBe("open"); expect(notes.some((n) => n.u === U && /aberto na sua conta/.test(n.title))).toBe(true);
     await close(id); await Promise.all([run(), run()]); const z = (await ex("__exstate")).orders; expect((await trade(id)).status).toBe("closed");
     expect(Math.abs(z.reduce((a, x) => a + (x.side === "Buy" ? 1 : -1) * +x.cumExecQty, 0)), "posição zerada, sem virar para o outro lado").toBeLessThan(1e-9);
   });
@@ -80,5 +80,17 @@ describe("calls VIP automáticas", () => {
     await expect(as(U, "update public.vip_auto_trades set status = 'open'")).rejects.toThrow(); await expect(as(U, "update public.broker_connections set vip_auto = true")).rejects.toThrow();
     await expect(as(U, "select public.vip_auto_load('errado')")).rejects.toThrow(); await expect(as(U, "select public.admin_user_accounts($1, array[$2]::uuid[])", [S, F])).rejects.toThrow();
     const r = (await as(ADM, "select public.admin_user_accounts($1, array[$2]::uuid[]) as r", [S, U])) as { r: { user_id: string }[] }[]; expect(r[0].r[0].user_id).toBe(U);
+  });
+  it("scalp: só na demo; conta real é recusada; admin convida na real e só o dono liga", async () => {
+    await login(U); expect((await rpc("scalp_auto_set", { p_id: conn, p_on: true, p_max_risk: 10 })).error?.message).toContain("scalp_real_locked");
+    const { seal } = await import("@/lib/broker/vault"), demo = (await q<{ id: string }>("insert into public.broker_connections (user_id, exchange, label, key_hint, key_enc, secret_enc, permissions, can_trade, env, status) values ($1,'demo','','d',$2,$3,'{\"futuresTrade\":true}',true,'live','active') returning id", [U, seal(U, `${U}:demo`), seal("demo", `${U}:demo`)]))[0].id;
+    expect((await rpc("scalp_auto_set", { p_id: demo, p_on: true, p_max_risk: 10 })).error).toBeNull();
+    const sig = (await q<{ id: string }>("insert into public.scalp_signals (robot, symbol, side, entry, stop, opened_at) values ('nasdaq','QQQUSDT','long',600,598.8, now() + interval '1 second') returning id"))[0].id;
+    const l = (await rpc("scalp_auto_load", { secret: S })).data as { open: { conn: { id: string; max_risk: number } }[] }; expect(l.open).toHaveLength(1); expect(l.open[0].conn).toMatchObject({ id: demo, max_risk: 10 });
+    const c = { secret: S, p_conn: demo, p_call: sig, p_client: "scp-1", p_symbol: "QQQUSDT", p_side: "long", p_sl: 598.8, p_tp: null }; expect((await rpc("scalp_auto_claim", c)).data).toBeTruthy(); expect((await rpc("scalp_auto_claim", { ...c, p_client: "scp-2" })).data).toBeNull(); expect((await rpc("scalp_auto_claim", { ...c, p_conn: conn, p_client: "scp-3" })).data, "conta real nunca reserva").toBeNull();
+    await db.query("update public.vip_auto_trades set status = 'open' where client_id = 'scp-1'"); await db.query("update public.scalp_signals set status = 'closed', closed_at = now() where id = $1", [sig]); expect(((await rpc("scalp_auto_load", { secret: S })).data as { live: unknown[] }).live).toHaveLength(1);
+    await login(U); expect((await rpc("admin_vip_auto", { p_id: demo, p_on: true })).error).not.toBeNull();
+    await login(ADM); expect((await rpc("admin_vip_auto", { p_id: conn, p_on: true })).data).toMatchObject({ result: "invited" }); expect((await q<{ vip_auto: boolean; s: string | null }>("select vip_auto, vip_auto_seen_at as s from public.broker_connections where id = $1", [conn]))[0]).toEqual({ vip_auto: false, s: null });
+    expect((await rpc("admin_vip_auto", { p_id: demo, p_on: true })).data).toMatchObject({ result: "on" }); expect((await rpc("admin_vip_auto", { p_id: demo, p_on: false })).data).toMatchObject({ result: "off" });
   });
 });
