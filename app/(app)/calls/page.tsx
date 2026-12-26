@@ -14,6 +14,7 @@ import { VipAuto, type AutoConn, type AutoLog } from "@/features/calls/VipAuto";
 import { getSupabase } from "@/lib/supabase/server";
 import { clock } from "@/lib/format";
 import { EX_NAME } from "@/services/broker";
+import { VIP_AUTO_PUBLIC } from "@/lib/vipAuto";
 import { Paywall } from "@/features/calls/Paywall";
 
 export const metadata: Metadata = { title: "Calls VIP — TRADEON" };
@@ -25,7 +26,7 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>;
   const admin = await isAdmin();
   if (!can(ent.plan, "calls") && !admin) return <Paywall l={l} feature="calls" />;
-  const auto = await vipAuto();
+  const auto = VIP_AUTO_PUBLIC || admin ? await vipAuto() : null;
   const raw = await searchParams; const f = CallFilters.parse({ tab: raw.tab, symbol: raw.symbol ?? "", market: raw.market ?? "", period: raw.period ?? "" });
   const statuses = f.tab === "ativas" ? ["active"] : ["active", "closed", "canceled"];
   const calls = await listCalls({ ...f, statuses: f.tab === "ativas" ? statuses : f.tab === "historico" ? ["closed", "canceled"] : statuses });

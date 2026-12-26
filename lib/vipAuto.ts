@@ -1,4 +1,6 @@
 /** Contas das calls automáticas (sem rede): decide se entra e com que tamanho. O tamanho vem só da perda máxima escolhida pelo cliente. */
+/** Liberação em etapas: false = só administradores veem e ligam. Vira true depois do primeiro teste com uma call real do dono. */
+export const VIP_AUTO_PUBLIC = false;
 export interface AutoCall { id: string; symbol: string; direction: "long" | "short"; entry: number; stop: number; tp1: number; tp2: number | null; tp3: number | null; tp4: number | null; leverage: number | null; status: string }
 export interface SizeIn { call: AutoCall; mark: number; available: number | null; maxRisk: number; maxLeverage: number }
 export type Size = { ok: true; qty: number; leverage: number; tp: number } | { ok: false; reason: string };
