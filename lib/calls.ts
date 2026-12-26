@@ -38,6 +38,13 @@ export const CallInput = z.object({
   for (let i = 1; i < 4; i++) { if (t[i] === null) continue; if (t[i - 1] === null) ctx.addIssue({ code: "custom", path: [`tp${i + 1}`], message: "tp_sequence" }); else if (!gt(t[i]!, t[i - 1]!)) ctx.addIssue({ code: "custom", path: [`tp${i + 1}`], message: "tp_order" }); }
   if (c.leverage !== null && !["crypto_futures", "forex"].includes(c.market)) ctx.addIssue({ code: "custom", path: ["leverage"], message: "leverage_market" });
 });
+/** O que será gravado ao encerrar: preço de saída e resultado sobre a margem. null = falta informar o preço. */
+export function closePreview(c: Pick<VipCall, "direction" | "entry" | "stop" | "leverage" | "targets_hit" | "tp1" | "tp2" | "tp3" | "tp4">, reason: "stop" | "targets" | "manual", typed: number | undefined, now: number | null) {
+  const exit = typed ?? (reason === "stop" ? c.stop : reason === "targets" ? targets(c)[c.targets_hit - 1] : undefined);
+  if (!exit || !(exit > 0)) return null;
+  const pct = movePct(c, exit) * (c.leverage ?? 1), far = reason === "stop" && now !== null && (c.direction === "long" ? now > c.stop : now < c.stop);
+  return { exit, pct, far };
+}
 export type CallInputT = z.infer<typeof CallInput>;
 
 /** Estatísticas: só calls ENCERRADAS com preço de saída registrado entram em resultado. Canceladas ficam fora (e são contadas à parte).
