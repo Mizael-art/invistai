@@ -1,7 +1,7 @@
 import { Coin } from "@/components/ui/Coin";
 import { LineChart } from "@/components/ui/LineChart";
 import { AutoRefresh } from "./AutoRefresh";
-import { callsToday, coin, health, openPnl, scalpStats, sideText, stats, whenText, type CallLog, type Desk, type Scalp } from "./desk";
+import { callsToday, coin, health, openPnl, sideText, stats, whenText, type CallLog, type Desk } from "./desk";
 
 const usd = (n: number) => `${n < 0 ? "−" : ""}US$ ${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pc = (n: number) => `${n < 0 ? "−" : "+"}${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
@@ -40,18 +40,7 @@ export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
         {c.leitura && <p>{c.leitura}</p>}{c.trade && <p><b>Trade {c.trade}</b></p>}{c.erro && <p className="mt">{c.erro}</p>}{!!c.notas?.length && <ul className="cld-notes">{c.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         {d.sessoes[c.id]?.startsWith("https://claude.ai/") && <a href={d.sessoes[c.id]} target="_blank" rel="noopener noreferrer">Ver a análise completa</a>}</article>))}</section>
     {!!closed.length && <section className="card"><h2 className="cv-h">Trades fechados</h2><div className="tw"><table><thead><tr><th>Moeda</th><th>Resultado</th><th>Saída</th><th>Quando</th></tr></thead><tbody>{closed.map((x) => <tr key={`${x.moeda}${x.saiuEm}`}><td>{coin(x.moeda)} <span className="src">{sideText(x.lado)}</span></td><td className={`num ${tone(x.pnl)}`}>{usd(x.pnl)}</td><td>{x.motivo}</td><td>{when(x.saiuEm)}</td></tr>)}</tbody></table></div></section>}
-    {d.scalpB && <ScalpBox s={d.scalpB} id="b" title="Robô do Nasdaq: deixa correr" text="Só por regra, sem IA. Entra na primeira hora de Nova York (9h30 às 10h30) e sai no stop ou às 15h55. Foi a melhor versão nos testes, mas ainda é experimento." />}
-    {d.scalp && <ScalpBox s={d.scalp} id="a" title="Robô do Nasdaq: até 30 minutos" text="Mesma entrada, das 9h30 às 11h30 de Nova York, e no máximo 30 minutos em cada trade. Nos testes o ganho foi pequeno e some com taxa alta." />}
     <section className="card"><h2 className="cv-h">Robôs por regra, para comparar</h2><div className="tw"><table data-testid="cld-others"><thead><tr><th>Conta</th><th>Saldo</th><th>Total</th><th>Abertos</th><th>Fechados</th></tr></thead><tbody>{others.map(([k, a]) => { const t = stats(a); return <tr key={k}><td>{NAMES[k]}</td><td className="num">{usd(t.eq)}</td><td className={`num ${tone(t.pct)}`}>{pc(t.pct)}</td><td>{a.abertas.length}</td><td>{t.n}{t.n ? ` (${t.w} com lucro)` : ""}</td></tr>; })}</tbody></table></div><p className="src">Teste em andamento. Resultado passado, ainda mais simulado, não garante resultado futuro.</p></section>
   </div>);
 }
 
-/** Uma versão do robô de scalp, com as duas contas (custo baixo e taxa da Bybit). */
-function ScalpBox({ s, id, title, text }: { s: Scalp; id: string; title: string; text: string }) {
-  return (<section className="card" data-testid={`cld-scalp-${id}`}><h2 className="cv-h">{title}</h2><p className="mt">{text}</p>
-    <div className="cv-kpis">{([["cfd", "Com custo baixo (0,02%)"], ["bybit", "Com a taxa da Bybit (0,12%)"]] as const).map(([k, t]) => { const x = scalpStats(s, k); return <div key={k} className="card cv-kpi"><span className="src">{t}</span><b className="num">{usd(x.caixa)}</b><small className={`src ${tone(x.caixa - x.inicio)}`}>{pc(x.pct)}{x.parado ? " · parado pelo freio de 30%" : ""}</small></div>; })}
-      <div className="card cv-kpi"><span className="src">Trades</span><b className="num">{s.fechadas.length}</b><small className="src">{s.fechadas.length ? `${scalpStats(s, "cfd").w} com lucro no custo baixo` : `Desde ${when(s.desde)}`}</small></div></div>
-    {s.aberta && <p>Aberto agora: <b>{sideText(s.aberta.lado)}</b> em {px(s.aberta.entrada)}, stop {px(s.aberta.stop)}.</p>}
-    {!!s.fechadas.length && <div className="tw"><table><thead><tr><th>Quando</th><th>Lado</th><th>Custo baixo</th><th>Taxa Bybit</th><th>Saída</th></tr></thead><tbody>{s.fechadas.slice(-10).reverse().map((x) => <tr key={x.em}><td>{when(x.em)}</td><td>{sideText(x.lado)}</td><td className={`num ${tone(x.pnl.cfd)}`}>{usd(x.pnl.cfd)}</td><td className={`num ${tone(x.pnl.bybit)}`}>{usd(x.pnl.bybit)}</td><td>{x.motivo}</td></tr>)}</tbody></table></div>}
-  </section>);
-}

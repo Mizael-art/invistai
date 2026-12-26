@@ -1,4 +1,5 @@
 "use client";
+import { CTX_TEXT, type Ctx } from "@/lib/ai24/context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Coin } from "@/components/ui/Coin";
 import { Markdown } from "@/features/ai/Markdown";
@@ -7,7 +8,7 @@ import { SETUP_LABEL, TF_LABEL, type Section, type Setup, type Side } from "@/li
 
 type Tf = "60" | "240";
 interface Trade { id: string; symbol: string; tf: Tf; side: Side; setup: Setup; entry: number; stop: number; target: number; rr: number; approved: boolean; blocks: string[]; confidence: string; comment: string | null; comment_by: string | null; opened_at: string; max_until: string; status: "open" | "target" | "stop" | "expired"; last_price: number | null; best_r: number; worst_r: number; exit: number | null; r: number | null; closed_at: string | null; qty: number; risk_usd: number; margin_usd: number; pnl: number | null; trail: number | null;
-  analysis: { exit?: "trail"; goal?: string; favor?: string[]; against?: string[]; odds?: Odds; hist?: { text: string; tone: string } | null; sections?: Section[] } }
+  analysis: { exit?: "trail"; ctx?: Ctx | null; goal?: string; favor?: string[]; against?: string[]; odds?: Odds; hist?: { text: string; tone: string } | null; sections?: Section[] } }
 interface Watch { symbol: string; tf: Tf; side: Side; setup: Setup; low: number; high: number; stop: number; target: number; rr: number; confidence: string; counter: boolean; at: number }
 interface CoinR { symbol: string; tf: Tf; trend: string; regime: string; why: string; at: number }
 interface Run { id: number; ran_at: string; scanned: number; read: number; failed: number; waiting: number; opened: number; closed: number; ms: number; error: string | null }
@@ -32,6 +33,7 @@ function Card({ t, live, open, admin }: { t: Trade; live: number | null; open: b
       {t.approved && <><div><dt>Perde se bater no stop inicial</dt><dd className="mono">{n2(+t.risk_usd)} USDT</dd></div><div><dt>Margem ({ACCOUNT.leverage}x)</dt><dd className="mono">{n2(+t.margin_usd)} USDT</dd></div></>}</dl>
     {!cl && mark && <div className="bp-bar"><div className={`bp-track ${L ? "" : "s"}`}><i className="bp-ent" style={{ left: at(e) }} /><i className={`bp-now ${tone}`} style={{ left: at(mark) }} /></div></div>}
     <p className="a24-set"><b>{SETUP_LABEL[t.setup]}</b> no {TF_LABEL[t.tf]} · confiança {t.confidence}</p>
+    {a.ctx && <p className="mt a24-set" data-testid="a24-ctx">Contexto: {a.ctx.score} de 5 condições favoráveis{a.ctx.no.length ? `. Falta: ${a.ctx.no.map((k) => CTX_TEXT[k][1]).join(", ")}` : ""}.</p>}
     {!t.approved && <><p className="a24-blk">Fora da conta: {t.blocks.join("; ")}.</p>{sim !== null && <p className="mt a24-set">Se estivesse na conta, arriscando {n2((ACCOUNT.start * ACCOUNT.riskPct) / 100, 0)} USDT, {cl ? "teria dado" : "estaria em"} {sg(sim)} USDT.</p>}</>}
     {t.comment ? <div className="a24-c"><Markdown text={t.comment} /><small className="mt">Escrito por {t.comment_by}</small></div> : null}
     <details className="a24-d" open={open || undefined}><summary>Ver a análise</summary>
