@@ -58,6 +58,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
               {user.admin && <Link role="menuitem" href="/admin" onClick={() => setMenu(false)} data-testid="um-admin"><Icon name="shield" size={18} />{labels["nav.admin"]}</Link>}
               <Link role="menuitem" href="/perfil#cores" onClick={() => setMenu(false)} data-testid="um-colors"><Icon name="eye" size={18} />Cores do app</Link>
               {user.admin && <Link role="menuitem" href="/bot" onClick={() => setMenu(false)} data-testid="um-bot"><Icon name="radar" size={18} />Bot simulado</Link>}
+              {user.admin && <Link role="menuitem" href="/admin/claude" onClick={() => setMenu(false)} data-testid="um-claude"><Icon name="sparkle" size={18} />Claude</Link>}
               <Link role="menuitem" href="/suporte" onClick={() => setMenu(false)}><Icon name="help" size={18} />{labels["sp.link"]}</Link>
               <hr />
               <button type="button" role="menuitem" aria-label={labels["hdr.lang"]} onClick={toggleLang}><Icon name="globe" size={18} />{labels["hdr.langLabel"]}<span className="val">{lang === "pt" ? "Português" : "English"}</span></button>

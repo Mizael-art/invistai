@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-const ITEMS = [["/admin", "Visão geral"], ["/admin/calls", "Calls VIP"], ["/admin/ia", "Treinar IA"], ["/admin/academy", "Academy"], ["/admin/usuarios", "Usuários"]] as const;
+const ITEMS = [["/admin", "Visão geral"], ["/admin/claude", "Claude"], ["/admin/calls", "Calls VIP"], ["/admin/ia", "Treinar IA"], ["/admin/academy", "Academy"], ["/admin/usuarios", "Usuários"]] as const;
 export function AdminNav() {
   const p = usePathname(); const nav = useRef<HTMLElement>(null);
   // no celular a faixa arrasta para o lado: a aba atual sempre aparece inteira

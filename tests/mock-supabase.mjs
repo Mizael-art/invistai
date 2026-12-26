@@ -490,6 +490,16 @@ http.createServer(async (req, res) => {
   }
   // ----- Etapa 3: Calls VIP (RLS e funções admin_* simuladas; a lógica SQL real é testada no PGlite) -----
   if (u.pathname === "/rest/v1/rpc/am_admin") { const sub = subOf(req); return send(200, !!sub && admins.has(sub)); }
+  if (u.pathname === "/rest/v1/rpc/agencia_app") {   // mesa simulada da Claude: valores inventados para teste
+    const sub = subOf(req); if (!sub || !admins.has(sub)) return send(403, { code: "42501", message: "nao autorizado" });
+    const t = Date.now(), h = 36e5, pos = { moeda: "BTCUSDT", lado: 1, entrada: 100, agora: 104, stop: 96, stop0: 95, alvo: null, qtd: 1, risco: 5, setup: "Exemplo: fechou acima da zona com volume.", em: t - 5 * h, funding: 0 };
+    const conta = (caixa) => ({ caixa, abertas: [], fechadas: [] });
+    return send(200, { atualizado: new Date(t - 12e4).toISOString(), parada: null, ligada: true, saude: { ok: true, falhas: [] }, sessoes: { c2: "https://claude.ai/code/session_exemplo" },
+      contas: { mesa: { caixa: 503, abertas: [pos], fechadas: [{ ...pos, moeda: "ETHUSDT", lado: -1, saida: 97, saiuEm: t - 9 * h, pnl: 3, r: 0.6, motivo: "alvo" }] }, trader: conta(1000), conservador: conta(500), meta: conta(500), meta3: conta(500), daytrade: conta(500) },
+      claude: { vigias: [{ id: "v1", moeda: "SOLUSDT", lado: 1, quando: { tipo: "fecha_acima", valor: 210.5, tf: 60 }, invalida: 198, criada: t - h, expira: t + 20 * h, nota: "Exemplo: só interessa se fechar acima da resistência.", etapa: 2, estado: "ativa" }],
+        chamadas: [{ id: "c1", em: t - 7 * h, tipo: "fixa", situacao: "respondida", leitura: "Exemplo: mercado de lado, sem pressa.", notas: ["SOLUSDT: vigia criada"] }, { id: "c2", em: t - 5 * h, tipo: "vigia", moeda: "BTCUSDT", lado: 1, situacao: "respondida", leitura: "Exemplo: a zona segurou e o volume confirmou.", trade: "entrou", notas: [] }] },
+      curva: Array.from({ length: 48 }, (_, i) => [Math.floor((t - (48 - i) * h) / 1e3), { mesa: 500 + Math.sin(i / 6) * 3 + i / 8 }]) });
+  }
   if (u.pathname === "/rest/v1/rpc/my_plan") { const sub = subOf(req); return send(200, sub ? curPlan(sub) : "free"); }
   if (u.pathname === "/rest/v1/vip_calls" || u.pathname === "/rest/v1/vip_call_events") {
     const sub = subOf(req); if (!sub) return send(401, { code: "42501", message: "permission denied" }); if (req.method !== "GET") return send(403, { code: "42501", message: "permission denied" });

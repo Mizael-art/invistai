@@ -1993,3 +1993,10 @@ details.card>:is(form,div):not([class*=ac-]){padding:0 20px 18px}
 /* calculadora */
 .calc-l{font-size:13px;font-weight:500;color:var(--mt)}
 .calc-r{display:flex;flex-direction:column;gap:4px}.calc-r b{font-size:26px}
+/* Aba Claude (admin) */
+.cld{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}.cld>.note{margin:0}
+.cld-item{display:grid;gap:8px;padding:14px 0;border-bottom:1px solid var(--bd)}.cld-item:last-child{border-bottom:0;padding-bottom:0}.cld-item p{margin:0;overflow-wrap:anywhere}
+.cld-top{display:flex;align-items:center;gap:12px}.cld-top>div{display:grid;flex:1;min-width:0}
+.cld-lv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}.cld-lv dt{font-size:12px;color:var(--mt)}.cld-lv dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+.cld-notes{margin:0;padding-left:18px;color:var(--mt);font-size:13px}
+@media (max-width:520px){.cld-lv{grid-template-columns:repeat(2,minmax(0,1fr))}}
