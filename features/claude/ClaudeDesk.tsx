@@ -9,7 +9,7 @@ const px = (n: number) => n.toLocaleString("pt-BR", { maximumSignificantDigits: 
 const when = (t: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(t);
 const tone = (n: number) => (n < 0 ? "dn" : n > 0 ? "up" : "");
 const KIND: Record<string, string> = { fixa: "Análise do horário", vigia: "Vigia disparou", radar: "Sinal no radar" };
-const NAMES: Record<string, string> = { trader: "Trader completo", conservador: "Conservador", meta: "Meta", meta3: "Meta 3% (risco alto)", daytrade: "Day trade" };
+const NAMES: Record<string, string> = { bot: "Bot" };
 const status = (c: CallLog) => (c.situacao === "respondida" ? "Respondeu" : c.situacao === "enviada" ? "Analisando" : c.situacao === "falhou" ? "Falhou" : "Sem resposta");
 
 /** Aba Claude: como está a mesa, o que ela vigia, o que decidiu e por quê. Só leitura; tudo simulado. */
@@ -40,7 +40,7 @@ export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
         {c.leitura && <p>{c.leitura}</p>}{c.trade && <p><b>Trade {c.trade}</b></p>}{c.erro && <p className="mt">{c.erro}</p>}{!!c.notas?.length && <ul className="cld-notes">{c.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         {d.sessoes[c.id]?.startsWith("https://claude.ai/") && <a href={d.sessoes[c.id]} target="_blank" rel="noopener noreferrer">Ver a análise completa</a>}</article>))}</section>
     {!!closed.length && <section className="card"><h2 className="cv-h">Trades fechados</h2><div className="tw"><table><thead><tr><th>Moeda</th><th>Resultado</th><th>Saída</th><th>Quando</th></tr></thead><tbody>{closed.map((x) => <tr key={`${x.moeda}${x.saiuEm}`}><td>{coin(x.moeda)} <span className="src">{sideText(x.lado)}</span></td><td className={`num ${tone(x.pnl)}`}>{usd(x.pnl)}</td><td>{x.motivo}</td><td>{when(x.saiuEm)}</td></tr>)}</tbody></table></div></section>}
-    <section className="card"><h2 className="cv-h">Robôs por regra, para comparar</h2><div className="tw"><table data-testid="cld-others"><thead><tr><th>Conta</th><th>Saldo</th><th>Total</th><th>Abertos</th><th>Fechados</th></tr></thead><tbody>{others.map(([k, a]) => { const t = stats(a); return <tr key={k}><td>{NAMES[k]}</td><td className="num">{usd(t.eq)}</td><td className={`num ${tone(t.pct)}`}>{pc(t.pct)}</td><td>{a.abertas.length}</td><td>{t.n}{t.n ? ` (${t.w} com lucro)` : ""}</td></tr>; })}</tbody></table></div><p className="src">Teste em andamento. Resultado passado, ainda mais simulado, não garante resultado futuro.</p></section>
+    <section className="card"><h2 className="cv-h">O bot, para comparar</h2><div className="tw"><table data-testid="cld-others"><thead><tr><th>Conta</th><th>Saldo</th><th>Total</th><th>Abertos</th><th>Fechados</th></tr></thead><tbody>{others.map(([k, a]) => { const t = stats(a); return <tr key={k}><td>{NAMES[k]}</td><td className="num">{usd(t.eq)}</td><td className={`num ${tone(t.pct)}`}>{pc(t.pct)}</td><td>{a.abertas.length}</td><td>{t.n}{t.n ? ` (${t.w} com lucro)` : ""}</td></tr>; })}</tbody></table></div><p className="src">Teste em andamento. Resultado passado, ainda mais simulado, não garante resultado futuro.</p></section>
   </div>);
 }
 

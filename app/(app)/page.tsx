@@ -25,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       <Link href="/mercado" className="hb-search" aria-label="Buscar mercados"><span aria-hidden>⌕</span> Buscar contrato · BTC, SOL, XRP…</Link>
       <div className="hb-top">
         <Suspense fallback={<div className="sk" style={{ height: 170, borderRadius: 18 }} />}><HomeAccount lang={lang} /></Suspense>
-        <QuickGrid extra={admin ? ["/bot", "radar", "Bot simulado"] : undefined} />
+        <QuickGrid extra={admin ? ["/bot", "radar", "Bot"] : undefined} />
       </div>
       <Suspense fallback={<div className="sk" style={{ height: 76, borderRadius: 20 }} />}><VipCalls /></Suspense>
       <AiBanner />

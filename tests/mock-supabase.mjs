@@ -424,24 +424,7 @@ http.createServer(async (req, res) => {
     const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (mx || x.status !== "open") && (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
   }
   // bot simulado (espelho em memória das funções 24)
-  if (u.pathname === "/rest/v1/rpc/bot_load" || u.pathname === "/rest/v1/rpc/bot_apply") {
-    const b = await readBody(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
-    const B = (globalThis.__bot ||= { accounts: new Map(), pos: new Map(), events: [], equity: [], state: {} });
-    if (u.pathname.endsWith("bot_load")) return send(200, { accounts: [...B.accounts.values()], open: [...B.pos.values()].filter((p) => p.status === "open"), state: B.state });
-    const o = b.ops ?? {};
-    for (const a of o.accounts ?? []) B.accounts.set(a.id, { ...(B.accounts.get(a.id) ?? {}), ...a });
-    for (const p of o.open ?? []) if (![...B.pos.values()].some((x) => x.status === "open" && x.account_id === p.account_id && x.strategy_id === p.strategy_id && x.symbol === p.symbol)) B.pos.set(p.id, { ...p, status: "open", initial_stop: p.stop, target: p.target === "" ? null : p.target, closed_at: null, exit: null, pnl: null, r: null, reason: null });
-    for (const x of o.update ?? []) { const p = B.pos.get(x.id); if (p && p.status === "open") Object.assign(p, Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== null))); }
-    for (const e of o.events ?? []) B.events.unshift({ id: B.events.length + 1, at: new Date().toISOString(), ...e });
-    for (const e of o.equity ?? []) B.equity.push([e.account_id, e.at, e.equity]);
-    for (const st of o.state ?? []) B.state[st.key] = st.value;
-    return send(200, null);
-  }
-  if (u.pathname === "/rest/v1/rpc/bot_view") {
-    const sub = subOf(req); if (!sub || !admins.has(sub)) return send(403, { code: "42501", message: "forbidden" });
-    const B = (globalThis.__bot ||= { accounts: new Map(), pos: new Map(), events: [], equity: [], state: {} });
-    return send(200, { accounts: [...B.accounts.values()], positions: [...B.pos.values()].reverse(), events: B.events.slice(0, 120), equity: B.equity, state: Object.fromEntries(Object.entries(B.state).filter(([k]) => k.startsWith("meta:"))) });
-  }
+  if (u.pathname === "/rest/v1/rpc/owner_alerts") return send(200, []);
   // calls VIP automáticas e contas no admin (a lógica SQL real é testada no PGlite, em vipauto.test.ts)
   if (["/rest/v1/rpc/vip_auto_set", "/rest/v1/rpc/vip_auto_dismiss", "/rest/v1/rpc/vip_auto_load", "/rest/v1/rpc/admin_user_accounts"].includes(u.pathname)) {
     const b = await readBody(req), sub = subOf(req); if (u.pathname.endsWith("load")) return send(200, { open: [], live: [] }); if (!sub) return send(401, { code: "28000" });
@@ -510,7 +493,7 @@ http.createServer(async (req, res) => {
     const t = Date.now(), h = 36e5, pos = { moeda: "BTCUSDT", lado: 1, entrada: 100, agora: 104, stop: 96, stop0: 95, alvo: null, qtd: 1, risco: 5, setup: "Exemplo: fechou acima da zona com volume.", em: t - 5 * h, funding: 0 };
     const conta = (caixa) => ({ caixa, abertas: [], fechadas: [] });
     return send(200, { scalpB: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100, topo: 100, parado: false }, bybit: { inicio: 100, caixa: 100, topo: 100, parado: false } }, aberta: null, fechadas: [] }, scalp: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100.8, topo: 101, parado: false }, bybit: { inicio: 100, caixa: 98.9, topo: 100, parado: false } }, aberta: null, fechadas: [{ lado: 1, entrada: 600, saida: 601, em: t - 20 * h, saiuEm: t - 19.5 * h, motivo: "tempo", bruto: 0.0017, pnl: { cfd: 0.8, bybit: -1.1 } }] }, atualizado: new Date(t - 12e4).toISOString(), parada: null, ligada: true, saude: { ok: true, falhas: [] }, sessoes: { c2: "https://claude.ai/code/session_exemplo" },
-      contas: { mesa: { caixa: 503, abertas: [pos], fechadas: [{ ...pos, moeda: "ETHUSDT", lado: -1, saida: 97, saiuEm: t - 9 * h, pnl: 3, r: 0.6, motivo: "alvo" }] }, trader: conta(1000), conservador: conta(500), meta: conta(500), meta3: conta(500), daytrade: conta(500) },
+      contas: { mesa: { caixa: 503, abertas: [pos], fechadas: [{ ...pos, moeda: "ETHUSDT", lado: -1, saida: 97, saiuEm: t - 9 * h, pnl: 3, r: 0.6, motivo: "alvo" }] }, bot: { caixa: 1012, mes: { id: "2026-12", inicio: 1000, parado: false }, abertas: [{ ...pos, moeda: "SOLUSDT", margem: 50, alav: 5, qtd: 2.5 }], fechadas: [{ ...pos, moeda: "AVAXUSDT", lado: -1, saida: 95, saiuEm: t - 30 * h, pnl: 12, r: 2.4, motivo: "stop movel" }] } },
       claude: { vigias: [{ id: "v1", moeda: "SOLUSDT", lado: 1, quando: { tipo: "fecha_acima", valor: 210.5, tf: 60 }, invalida: 198, criada: t - h, expira: t + 20 * h, nota: "Exemplo: só interessa se fechar acima da resistência.", etapa: 2, estado: "ativa" }],
         chamadas: [{ id: "c1", em: t - 7 * h, tipo: "fixa", situacao: "respondida", leitura: "Exemplo: mercado de lado, sem pressa.", notas: ["SOLUSDT: vigia criada"] }, { id: "c2", em: t - 5 * h, tipo: "vigia", moeda: "BTCUSDT", lado: 1, situacao: "respondida", leitura: "Exemplo: a zona segurou e o volume confirmou.", trade: "entrou", notas: [] }] },
       curva: Array.from({ length: 48 }, (_, i) => [Math.floor((t - (48 - i) * h) / 1e3), { mesa: 500 + Math.sin(i / 6) * 3 + i / 8 }]) });

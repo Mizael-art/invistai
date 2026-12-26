@@ -40,7 +40,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
         <a className="tt-tool" href="/scalp"><b>Scalp</b><span>Robô do Nasdaq, com histórico aberto.</span></a>
         <a className="tt-tool" href="/oportunidades"><b>Oportunidades IA</b><span>A IA procura o melhor trade entre todos os contratos.</span></a>
         <a className="tt-tool" href="/ia-24h"><b>IA 24h</b><span>Analisa o mercado sozinha e registra cada operação.</span></a>
-        {admin && <a className="tt-tool" href="/bot"><b>Bot simulado</b><span>Estratégias validadas operando em simulação 24h.</span></a>}
+        {admin && <a className="tt-tool" href="/bot"><b>Bot</b><span>Um bot só, operando 24h em conta simulada.</span></a>}
       </div>}
       {tab !== "tools" && <>
       {!conn && <div className="tt-empty">Conecte sua corretora em <a href="/corretora">Ativos</a> (ou use a conta demo) para ver posições e ordens aqui.</div>}
