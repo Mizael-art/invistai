@@ -12,15 +12,13 @@ import { instruments, klines } from "@/lib/futures/server";
 import { isInterval, type Candle, type IntervalKey } from "@/lib/futures/market";
 import { answerLocal, HTF, keepKnownNumbers, readChart, TF_LABEL, type ChartRead } from "@/lib/trading/chartRead";
 import { history, historyText, replay, type History } from "@/lib/trading/chartHistory";
-import { CLAUDE_ID, claudeLabel, claudeReady, runClaude } from "@/lib/ai/claude";
-import { claudeClaim, claudeDone, claudeRefund, claudeSpend, type Credits } from "@/services/claude";
 import { llmChain, modelId, modelLabel, runText, withChain, type LlmEnv } from "@/lib/ai/llm";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 const Body = z.object({
   symbol: z.string().regex(/^[A-Z0-9]{2,20}USDT$/), interval: z.string().refine(isInterval),
-  comment: z.boolean().optional(), ticket: z.string().max(64).optional(), spend: z.string().uuid().optional(), question: z.string().trim().min(1).max(500).optional(), model: z.string().max(120).optional(), asOf: z.number().int().positive().optional(),
+  comment: z.boolean().optional(), ticket: z.string().max(64).optional(), question: z.string().trim().min(1).max(500).optional(), model: z.string().max(120).optional(), asOf: z.number().int().positive().optional(),
   history: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(3000) })).max(8).optional(),
 }).strict();
 const LIMIT = 600;
@@ -56,7 +54,6 @@ REGRAS
 - Diga também o que pode dar errado. Nunca prometa ganho, nunca incentive aumentar a mão ou a alavancagem. "Aguardar" é resposta válida.
 - Você não envia ordens. A decisão é do usuário. Só trate deste gráfico e de trading; recuse outros assuntos com uma frase.`;
 
-const COMMENT_CLAUDE = "Faça a análise completa deste gráfico para o dono da conta, em até 12 frases curtas, separadas em: **O que o gráfico mostra**, **O que eu faria** (operar ou esperar, com os níveis da leitura) e **O que pode dar errado**. Seja honesto quando não houver entrada boa.";
 /** Bilhete da análise: o parecer escrito (comment) só sai para uma análise que já foi descontada da cota. */
 const ticketOf = (user: string, symbol: string, interval: string, asOf: unknown) => { const k = process.env.BILLING_DB_SECRET; return k ? createHmac("sha256", k).update(`chart:${user}:${symbol}:${interval}:${asOf}`).digest("hex").slice(0, 40) : null; };
 /** IA do gráfico (todos os planos, com cota por dia). Sem pergunta: devolve a leitura para desenhar e gasta 1 análise. Com pergunta: responde sobre essa leitura e gasta 1 mensagem. Não envia ordens. */
@@ -64,32 +61,18 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const p = Body.safeParse(await req.json().catch(() => null)); if (!p.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  const { symbol, history: turns = [], asOf, comment } = p.data, question = comment ? (p.data.model === CLAUDE_ID ? COMMENT_CLAUDE : COMMENT) : p.data.question, interval = p.data.interval as IntervalKey, claude = p.data.model === CLAUDE_ID;
-  if (claude && !claudeReady()) return NextResponse.json({ error: "claude_off" }, { status: 503 });
+  const { symbol, history: turns = [], asOf, comment } = p.data, question = comment ? COMMENT : p.data.question, interval = p.data.interval as IntervalKey;
   if (!rateLimit(`chart:${ent.user.id}`, Number(process.env.OPP_RATE_PER_MIN) || 12, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const admin = await isAdmin();
-  if (comment) { const t = ticketOf(ent.user.id, symbol, interval, claude ? `${asOf}:${p.data.spend}` : asOf); if (!t || p.data.ticket !== t) return NextResponse.json({ answer: null }); }
-  if (!question && !admin && !claude) { const q = await analysisQuota(); if (!q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (q.remaining === 0) return NextResponse.json({ error: "analysis_quota", quota: q }, { status: 402 }); }
+  if (comment) { const t = ticketOf(ent.user.id, symbol, interval, asOf); if (!t || p.data.ticket !== t) return NextResponse.json({ answer: null }); }
+  if (!question && !admin) { const q = await analysisQuota(); if (!q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (q.remaining === 0) return NextResponse.json({ error: "analysis_quota", quota: q }, { status: 402 }); }
   let r: ChartRead | null;
   try { r = await read(symbol, interval, question ? asOf : undefined); } catch { return NextResponse.json({ error: "unavailable" }, { status: 503 }); }
   if (!r) return NextResponse.json({ error: "insufficient_data" }, { status: 422 });
   const hist = await test(r);
-  // Claude: a análise custa 15 créditos, reservados aqui e usados no parecer; não gasta a análise do dia
-  if (!question && claude) { const s = await claudeSpend("analysis"); if (!s.ok) return NextResponse.json({ error: s.reason === "unavailable" ? "unavailable" : `claude_${s.reason}`, credits: s.credits }, { status: s.reason === "unavailable" ? 503 : 402 });
-    return NextResponse.json({ read: r, history: hist, quota: null, spend: s.id, credits: s.credits, ticket: ticketOf(ent.user.id, symbol, interval, `${r.asOf}:${s.id}`) }, { headers: { "cache-control": "no-store" } }); }
   if (!question) { const t = admin ? null : await takeAnalysis(); if (t && !t.ok) return NextResponse.json({ error: t.quota ? "analysis_quota" : "unavailable", quota: t.quota }, { status: t.quota ? 402 : 503 });
     return NextResponse.json({ read: r, history: hist, quota: t?.quota ?? null, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
   // cada pergunta vale 1 mensagem, na mesma conta do chat
-  if (claude) {
-    let id = p.data.spend ?? "", credits: Credits | null = null;
-    if (comment) { if (!id || !(await claudeClaim(id))) return NextResponse.json({ answer: null }); } else { const s = await claudeSpend("chat"); if (!s.ok) return NextResponse.json({ error: s.reason === "unavailable" ? "unavailable" : `claude_${s.reason}`, credits: s.credits }, { status: s.reason === "unavailable" ? 503 : 402 }); id = s.id; }
-    const s1 = await getSupabase(), key = process.env.BILLING_DB_SECRET, [training, hits] = s1 ? await Promise.all([loadTraining(s1, key).catch(() => null), kbSearch(s1, key, question, 3).catch(() => [])]) : [null, []];
-    try {
-      const a = await runClaude({ system: `${system(r, hist)}${trainingFor({ baseUrl: "", trechos: true }, training, hits)}${comment ? "\n\nEsta é uma análise completa: use até 12 frases curtas, mesmo que a regra acima peça menos." : "\n\nEsta é uma pergunta rápida sobre o gráfico: siga o método, mas não use o formato longo de análise completa."}`, turns: [...turns, { role: "user", content: question }], timeoutMs: 45_000 });
-      const text = keepKnownNumbers(a.text, r); if (!text) { credits = await claudeRefund(id); return NextResponse.json(comment ? { answer: null, credits } : { error: "claude_failed", credits }, { status: comment ? 200 : 502 }); }
-      credits = await claudeDone(id, a); return NextResponse.json({ answer: text, by: claudeLabel(), switched: false, credits }, { headers: { "cache-control": "no-store" } });
-    } catch (e) { console.error("[claude] grafico", (e as Error).message); credits = await claudeRefund(id, e).catch(() => null); return comment ? NextResponse.json({ answer: null, failed: true, credits }) : NextResponse.json({ error: "claude_failed", credits }, { status: 502 }); }
-  }
   if (!comment && !admin) { const s0 = await getSupabase(), { data, error } = s0 ? await s0.rpc("ai_try_consume") : { data: null, error: true }, q = (Array.isArray(data) ? data[0] : data) as { allowed: boolean } | null; if (error || !q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (!q.allowed) return NextResponse.json({ error: "message_quota" }, { status: 402 }); }
 
   // Sem nenhuma IA disponível (ou a pedido), a resposta sai da própria leitura: não gasta token e nunca acaba.

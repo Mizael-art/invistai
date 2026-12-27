@@ -2047,8 +2047,6 @@ input[type=date]::-webkit-date-and-time-value{margin:0;min-height:1.3em;text-ali
 .ap-s[aria-checked=true]:before{background:var(--g);border-color:var(--g)}.ap-s[aria-checked=true] i{transform:translateX(22px);background:var(--on)}.ap-s:disabled{opacity:.45;cursor:not-allowed}.ap-s:focus-visible{outline:2px solid var(--g);outline-offset:2px;border-radius:99px}
 .ap-r{margin:0;padding-left:18px;display:grid;gap:8px;color:var(--mt);font-size:14.5px;line-height:1.5}
 @media (max-width:420px){.ap-i{grid-template-columns:minmax(0,1fr) auto}.ap-i .plan-ic{display:none}}
-/* Claude Credits no seletor de IA */
-.aip-cr{display:flex;justify-content:space-between;gap:12px;padding:2px 12px 8px 38px;font-size:13px;color:var(--mt)}.aip-cr b{color:var(--tx);font-variant-numeric:tabular-nums}.aip-left{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--gd);color:var(--tx)}
 /* Escolha de moeda dentro de uma janela */
 .cf-b{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--bd);border-radius:14px;background:var(--sf2);color:var(--tx);font:inherit;cursor:pointer}.cf-b svg:last-child{margin-left:auto}.cf-b:hover{border-color:var(--bd2)}.cf-b:disabled{opacity:.6;cursor:not-allowed}.cf-w{position:relative;z-index:120}.cf-w .tt-pick,.cf-w .tt-scrim{z-index:121}
 /* Robô de preço médio */
