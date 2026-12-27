@@ -37,13 +37,13 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
   const toggleLang = async () => { const cur = getCookie("iv_lang") === "en" ? "en" : getCookie("iv_lang") === "pt" ? "pt" : lang; const n = cur === "pt" ? "en" : "pt"; setCookie("iv_lang", n); await saveToAccount({ lang: n }); window.location.reload(); };
   return (
     <header className="hdr">
+      <button type="button" className={`ic hdr-more${moreOn ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="more-sheet" aria-label={labels["nav.more"]} data-testid="bn-more" onClick={() => window.dispatchEvent(new Event("iv:more"))}><Icon name="menu" size={20} /></button>
       <Link href="/" className="logo h" style={{ margin: 0 }} aria-label="TRADEON — Início"><Logo /></Link>
       <GlobalSearch labels={{ placeholder: labels["hdr.search"], label: labels["gs.label"], clear: labels["gs.clear"], open: labels["gs.open"], close: labels["gs.close"], searching: labels["gs.searching"], min: labels["gs.min"], empty: labels["gs.empty"], assets: labels["gs.assets"], markets: labels["gs.markets"], pending: labels["mk.pendingTag"], errCrypto: labels["gs.errCrypto"], errRate: labels["gs.errRate"], errAll: labels["gs.errAll"], retry: labels["err.retry"] }} />
       <span style={{ flex: 1 }} />
       {!user && <>
       <button className="ic hdr-pref" onClick={toggleLang} aria-label={labels["hdr.lang"]} title={labels["hdr.lang"]} style={{ fontWeight: 600, fontSize: 12.5, gap: 6, display: "inline-flex", alignItems: "center" }}><span className="hide-m" style={{ display: "inline-flex" }}><Icon name="globe" size={17} /></span>{lang.toUpperCase()}</button>
       <button className="ic hdr-pref" onClick={toggleTheme} aria-label={`${labels["hdr.theme"]}: ${tpLabel(tp)}`} title={`${labels["hdr.themeLabel"]}: ${tpLabel(tp)}`} data-testid="theme-toggle">{themeIc(17)}</button></>}
-      <button type="button" className={`ic hdr-more${moreOn ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="more-sheet" aria-label={labels["nav.more"]} data-testid="bn-more" onClick={() => window.dispatchEvent(new Event("iv:more"))}><Icon name="more" size={18} /></button>
       <Link href="/notificacoes" className="ic" data-testid="bell" aria-label={unread ? labels["hdr.bellUnread"].replace("{n}", String(unread)) : labels["hdr.bell"]} style={{ display: "grid", placeItems: "center", position: "relative" }}><Icon name="bell" size={18} />{unread ? <span className="bgd" data-testid="bell-count" aria-hidden="true">{badgeText(unread)}</span> : null}</Link>
       {user
         ? <span className="um">

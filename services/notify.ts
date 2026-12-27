@@ -4,14 +4,14 @@ import { sendPush, vapidEnv } from "@/lib/push/send";
 import type { DEvent } from "@/lib/demo/engine";
 
 /** Notificações de trade, como nas corretoras: grava na central (sino) e envia push para os aparelhos do usuário. Nunca derruba o fluxo que chamou. */
-export interface Note { kind: string; category: "market" | "account"; title: string; message: string; target?: string | null }
+export interface Note { kind: string; category: "market" | "account"; title: string; message: string; target?: string | null; tag?: string }
 export async function notify(userId: string, n: Note): Promise<void> {
   const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) return;
   await sb.rpc("notify_user", { secret, p_user: userId, p_kind: n.kind, p_category: n.category, p_title: n.title, p_message: n.message, p_target: n.target ?? null });
   const v = vapidEnv(); if (!v) return;
   const { data } = await sb.rpc("push_list", { secret, p_user: userId });
   await Promise.all(((data ?? []) as { endpoint: string; p256dh: string; auth: string }[]).map(async (s) => {
-    const r = await sendPush(s, { title: n.title, body: n.message, url: n.target ?? "/notificacoes", tag: n.kind }, v);
+    const r = await sendPush(s, { title: n.title, body: n.message, url: n.target ?? "/notificacoes", tag: n.tag ?? n.kind }, v);
     if (r === "gone") await sb.rpc("finder_push_gone", { secret, p_endpoint: s.endpoint });
   }));
 }

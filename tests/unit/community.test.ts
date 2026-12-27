@@ -1,0 +1,108 @@
+/** Comunidade: regras no Postgres real (quem lê, quem apaga, avisos) e o filtro contra golpe. */
+import { beforeAll, describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import { checkPhoto, checkText, dayResults, notice, tier } from "@/lib/community";
+
+let db: PGlite; const S = "segredo-de-teste-segredo-de-teste-1234", id = (n: number) => `00000000-0000-4000-8000-0000000000${n}`, [A, B, C, D, ADM] = [11, 12, 13, 14, 15].map(id); let G = "";
+type Msg = { id: number; nick: string; body: string; gone: boolean; mine: boolean; reply: { nick: string } | null }; type Room = { id: string; kind: string; name: string; unread: number; invite: string | null; notify: string };
+const como = async <T,>(u: string | null, sql: string, p: unknown[] = []) => { await db.exec(`set role ${u ? "authenticated" : "anon"}`); await db.query("select set_config('request.jwt.claim.sub', $1, false)", [u ?? ""]); try { return (await db.query<{ r: T }>(sql, p)).rows[0]?.r as T; } finally { await db.exec("reset role"); } };
+const salas = (u: string) => como<{ mine: Room[]; open: { id: string }[] }>(u, "select public.community_rooms() as r"), le = async (u: string, r: string) => (await como<{ items: Msg[] }>(u, "select public.community_read($1,null,null) as r", [r])).items;
+const manda = (u: string, r: string, t: string, reply: number | null = null, s = S) => como<{ id: number; notify: { user: string; kind: string }[] }>(u, "select public.community_send($1,$2,$3,$4) as r", [s, r, t, reply]);
+const longe = () => db.exec("update public.community_members set seen_at = null"), folga = () => db.exec("update public.community_messages set created_at = created_at - interval '5 minutes'");
+beforeAll(async () => {
+  db = new PGlite(); await db.exec(readFileSync(path.join(process.cwd(), "tests/db/supabase-shim.sql"), "utf8")); const M = path.join(process.cwd(), "supabase/migrations"); for (const f of readdirSync(M).filter((x) => x.endsWith(".sql")).sort()) await db.exec(readFileSync(path.join(M, f), "utf8"));
+  await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
+  for (const u of [A, B, C, D, ADM]) await db.query("insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values ($1,$2,'h','{}')", [u, `${u}@t.com`]); await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
+  for (const [u, n] of [[A, "ana"], [B, "Beto.1"], [C, "caio"], [ADM, "equipe_tradeon"]]) await como(u, "select public.community_join($1) as r", [n]); G = (await salas(A)).mine[0].id;
+}, 90_000);
+
+describe("entrada", () => {
+  it("apelido único, sem nome de equipe; sem apelido ou sem login não entra", async () => {
+    await expect(como(D, "select public.community_join('ANA') as r")).rejects.toThrow("taken"); await expect(como(D, "select public.community_join('suporte_tradeon') as r")).rejects.toThrow("reserved_nick"); await expect(como(D, "select public.community_join('a b') as r")).rejects.toThrow("bad_nick");
+    await expect(salas(D)).rejects.toThrow("no_nick"); await expect(como(null, "select public.community_rooms() as r")).rejects.toThrow(); await expect(como(A, "select body as r from public.community_messages")).rejects.toThrow(); await expect(como(A, "select public._cm_in($1,$2) as r", [G, A])).rejects.toThrow();
+  });
+});
+describe("conversa global", () => {
+  it("mensagem aparece para todos; no global só avisa quem foi citado ou respondido", async () => {
+    const m = await manda(A, G, "bom dia"); expect(m.notify).toEqual([]); expect((await salas(B)).mine[0].unread).toBe(1); expect(await le(B, G)).toMatchObject([{ nick: "ana", body: "bom dia", mine: false }]); expect((await salas(B)).mine[0].unread).toBe(0);
+    await longe(); expect((await manda(B, G, "oi @ANA", null)).notify).toEqual([{ user: A, kind: "mention" }]); expect((await manda(C, G, "também acho", m.id)).notify).toEqual([{ user: A, kind: "reply" }]); expect((await manda(C, G, "email@anacleto")).notify).toEqual([]);
+    expect((await le(A, G)).at(-2)!.reply).toMatchObject({ nick: "ana" });
+  });
+  it("quem está com a conversa aberta não recebe aviso; ler limpa o sino", async () => {
+    await db.query("insert into public.notifications (user_id, kind, category, title, message, target) values ($1,'community_mention','account','t','m',$2)", [A, `/comunidade?g=${G}`]); await le(A, G);
+    expect((await manda(B, G, "@ana viu?")).notify).toEqual([]); expect((await db.query("select 1 from public.notifications where user_id = $1 and kind = 'community_mention' and read_at is null", [A])).rows).toHaveLength(0);
+  });
+  it("exige o segredo do servidor, segura repetição e enxurrada", async () => {
+    await folga(); await expect(manda(A, G, "x", null, "errado")).rejects.toThrow(); await manda(A, G, "m0"); await expect(manda(A, G, "m0")).rejects.toThrow("repeated"); for (let i = 1; i < 8; i++) await manda(A, G, `m${i}`); await expect(manda(A, G, "m8")).rejects.toThrow("slow_down"); await folga();
+  });
+});
+describe("grupos", () => {
+  let P = "", convite = "";
+  it("grupo fechado só pelo convite; quem está fora não lê nem escreve", async () => {
+    P = await como<string>(A, "select public.community_create('Turma do ouro','só amigos',false) as r"); convite = (await salas(A)).mine.find((x) => x.id === P)!.invite!; expect((await salas(B)).open).toEqual([]);
+    await expect(le(B, P)).rejects.toThrow("not_found"); await expect(manda(B, P, "oi")).rejects.toThrow("not_found"); await expect(como(B, "select public.community_enter($1,null) as r", [P])).rejects.toThrow("not_found"); expect(await como(B, "select public.community_enter(null,$1) as r", [convite])).toBe(P); expect((await salas(B)).mine[0].kind).toBe("global");
+  });
+  it("no grupo avisa uma vez até a pessoa ler, não a cada mensagem; silenciado não avisa", async () => {
+    await longe(); expect((await manda(A, P, "um")).notify).toEqual([{ user: B, kind: "new" }]); expect((await manda(A, P, "dois")).notify).toEqual([]); await le(B, P); await longe(); expect((await manda(A, P, "três")).notify).toHaveLength(1);
+    await le(B, P); await longe(); await como(B, "select public.community_notify($1,'none') as r", [P]); expect((await manda(A, P, "@Beto.1 quatro")).notify).toEqual([]); await como(B, "select public.community_notify($1,'all') as r", [P]);
+  });
+  it("dono apaga e remove; removido não volta nem com convite; membro comum não apaga de outro", async () => {
+    const m = await manda(B, P, "propaganda"), a = await manda(A, P, "regra do grupo"); await expect(como(B, "select public.community_delete($1) as r", [a.id])).rejects.toThrow("not_found"); await expect(como(B, "select public.community_kick($1) as r", [a.id])).rejects.toThrow("not_found");
+    await como(A, "select public.community_delete($1) as r", [m.id]); expect((await le(A, P)).find((x) => x.id === m.id)).toMatchObject({ gone: true, body: "" }); await como(A, "select public.community_kick($1) as r", [m.id]); await expect(le(B, P)).rejects.toThrow("not_found"); await expect(como(B, "select public.community_enter(null,$1) as r", [convite])).rejects.toThrow("removed");
+    await como(B, "select public.community_leave($1) as r", [P]); await expect(como(B, "select public.community_enter(null,$1) as r", [convite])).rejects.toThrow("removed");
+  });
+  it("dono que sai passa o grupo; sem ninguém o grupo acaba; nome com link não passa", async () => {
+    await como(C, "select public.community_enter(null,$1) as r", [convite]); await como(A, "select public.community_leave($1) as r", [P]); expect((await salas(C)).mine.find((x) => x.id === P)).toMatchObject({ owner: true }); await como(C, "select public.community_leave($1) as r", [P]); expect((await db.query("select 1 from public.community_rooms where id = $1", [P])).rows).toHaveLength(0);
+    await expect(como(A, "select public.community_create('TRADEON oficial','',true) as r")).rejects.toThrow("bad_name"); await expect(como(C, "select public.community_leave($1) as r", [G])).rejects.toThrow("invalid");
+  });
+});
+describe("proteção", () => {
+  it("3 denúncias escondem; administrador vê a fila e decide; bloquear some só para quem bloqueou", async () => {
+    await folga(); const m = await manda(B, G, "mensagem ruim"); await como(D, "select public.community_join('duda') as r"); for (const u of [A, C]) await como(u, "select public.community_report($1,'spam') as r", [m.id]); await como(A, "select public.community_report($1,'spam') as r", [m.id]); expect((await le(A, G)).find((x) => x.id === m.id)!.gone).toBe(false);
+    await como(D, "select public.community_report($1,'golpe') as r", [m.id]); expect((await le(A, G)).find((x) => x.id === m.id)).toMatchObject({ gone: true, body: "" }); await expect(como(A, "select public.community_queue() as r")).rejects.toThrow(); expect(await como(ADM, "select public.community_queue() as r")).toMatchObject([{ id: m.id, n: 3, hidden: true }]);
+    await como(ADM, "select public.community_review($1,true) as r", [m.id]); expect((await le(A, G)).find((x) => x.id === m.id)!.gone).toBe(false); await como(A, "select public.community_block($1) as r", [m.id]); expect((await le(A, G)).some((x) => x.nick === "Beto.1")).toBe(false); expect((await le(C, G)).some((x) => x.nick === "Beto.1")).toBe(true);
+    await longe(); expect((await manda(B, G, "ei @ana")).notify).toEqual([]);
+  });
+  it("suspenso não lê nem escreve; só administrador suspende", async () => { const m = await manda(B, G, "outra"); await expect(como(A, "select public.community_ban($1,7) as r", [m.id])).rejects.toThrow(); await como(ADM, "select public.community_ban($1,7) as r", [m.id]); await expect(manda(B, G, "voltei")).rejects.toThrow("banned"); await como(ADM, "select public.community_ban($1,0) as r", [m.id]); await expect(manda(B, G, "voltei")).resolves.toBeTruthy(); });
+});
+describe("perfil, patente e ranking", () => {
+  const CA = id(31), CB = id(32), CC = id(33), CD = id(34), dia = async (k: number) => (await db.query<{ d: string }>("select (public._br_today() - $1::int)::text as d", [k])).rows[0].d;
+  const salva = async (u: string, c: string, src: string, l: [number, number, number, number][], s = S, tr: object[] = []) => como(u, "select public.community_results_save($1,$2,$3,$4,$5) as r", [s, src, c, JSON.stringify(await Promise.all(l.map(async ([k, pnl, base, n]) => ({ day: await dia(k), pnl, base, n })))), JSON.stringify(tr)]);
+  type Rk = { top: { nick: string; pct: number; n: number; pos: number }[]; me: { pos: number } | null }; const rank = (u: string, d = 7, src = "real") => como<Rk>(u, "select public.community_rank($1,$2) as r", [src, d]), perfil = (u: string, n: string) => como<Record<string, unknown> & { results: { real: { d7: { pct: number; n: number } | null } } | null }>(u, "select public.community_profile($1) as r", [n]);
+  beforeAll(async () => { await db.exec("set session_replication_role = replica"); for (const [c, u] of [[CA, A], [CB, B], [CC, C], [CD, D]]) await db.query("insert into public.broker_connections (id, user_id, exchange, label, env, key_enc, secret_enc, key_hint) values ($1,$2,'bybit','','live','x','y','z')", [c, u]); await db.exec("set session_replication_role = origin"); });
+  it("ranking só em %, com 3 trades ou mais e perfil aberto; dias se acumulam", async () => {
+    await salva(A, CA, "real", [[0, 50, 1000, 2], [1, 100, 1000, 2]]); await salva(B, CB, "real", [[0, 300, 1000, 5]]); await salva(C, CC, "real", [[0, 900, 1000, 2]]); await salva(D, CD, "demo", [[0, 100, 1000, 4]]);
+    const r = await rank(A); expect(r.top.map((x) => [x.pos, x.nick, Number(x.pct), x.n])).toEqual([[1, "Beto.1", 30, 5], [2, "ana", 15.5, 4]]); expect(r.me!.pos).toBe(2); expect(JSON.stringify(r)).not.toMatch(/pnl|base|user_id/); expect((await rank(A, 7, "demo")).top.map((x) => x.nick)).toEqual(["duda"]); await expect(rank(A, 5)).rejects.toThrow("invalid");
+  });
+  it("sacar depois, mandar menos trades ou usar a conta de outro não muda o resultado; conta pequena não entra", async () => {
+    await salva(A, CA, "real", [[0, 50, 60, 2]]); expect(Number((await rank(A)).top[1].pct)).toBe(15.5); await salva(A, CA, "real", [[1, 999, 1000, 1]]); expect(Number((await rank(A)).top[1].pct)).toBe(15.5); await salva(A, CB, "real", [[2, 999, 1000, 9]]); expect((await rank(A)).top[1].n).toBe(4); await expect(salva(A, CA, "real", [[0, 1, 1, 1]], "errado")).rejects.toThrow();
+    await salva(C, CC, "real", [[3, 40, 45, 9]]); expect((await rank(A)).top).toHaveLength(2); await expect(como(A, "select pnl as r from public.community_results")).rejects.toThrow(); await expect(como(A, "select pct as r from public._cm_pct('real',7)")).rejects.toThrow();
+  });
+  it("perfil fechado sai da busca e do ranking e esconde resultado; o dono continua vendo", async () => {
+    const busca = async (u: string, q: string) => (await como<{ nick: string }[]>(u, "select public.community_search($1) as r", [q])).map((x) => x.nick); expect(await busca(A, "bet")).toEqual(["Beto.1"]); expect(Number((await perfil(A, "beto.1")).results!.real.d7!.pct)).toBe(30);
+    await como(B, "select public.community_profile_set($1,'opero ouro',true) as r", [S]); expect(await busca(A, "bet")).toEqual([]); expect((await rank(A)).top.map((x) => x.nick)).toEqual(["ana"]); expect(await perfil(A, "Beto.1")).toMatchObject({ open: false, private: true, results: null, bio: "" }); expect(await perfil(B, "Beto.1")).toMatchObject({ open: true, me: true, bio: "opero ouro" }); expect(await perfil(ADM, "ana")).toMatchObject({ plan: "free", days: 1, staff: false });
+  });
+  it("foto: grava com versão nova, some ao apagar; administrador limpa perfil denunciado", async () => {
+    const poe = (b: string | null) => como<number>(A, "select public.community_photo_set($1,$2) as r", [S, b]), v = await poe("/9j/2Q=="); expect(await poe("/9j/2Q==")).toBeGreaterThan(v); expect(await como(C, "select public.community_photo('ANA') as r")).toBe("/9j/2Q=="); await como(C, "select public.community_report_person('ana','ofensa') as r"); await expect(como(C, "select public.community_people_queue() as r")).rejects.toThrow();
+    expect(await como(ADM, "select public.community_people_queue() as r")).toMatchObject([{ nick: "ana", n: 1 }]); await como(ADM, "select public.community_review_person('ana',false) as r"); expect(await como(C, "select public.community_photo('ana') as r")).toBeNull(); expect(await como(ADM, "select public.community_people_queue() as r")).toEqual([]);
+  });
+  it("melhores trades em % da conta, sem repetir e sem perfil fechado", async () => {
+    const t = (n: number, pnl: number, symbol = "BTCUSDT") => ({ at: new Date(Date.now() - n * 1000).toISOString(), symbol, side: "long", pnl }), d = await dia(0), a1 = [t(5, 42), t(9, -10), t(12, 7, "ruim<b>")].map((x) => ({ ...x, day: d })); await salva(A, CA, "real", [[0, 50, 1000, 3]], S, a1); await salva(A, CA, "real", [[0, 50, 1000, 3]], S, a1); await salva(B, CB, "real", [[0, 300, 1000, 5]], S, [{ ...t(3, 200), day: d }]);
+    const b = await como<object[]>(A, "select public.community_best('real',7) as r"); expect(b).toHaveLength(1); expect(b[0]).toMatchObject({ nick: "ana", symbol: "BTCUSDT", side: "long", pct: 4.2, pos: 1 }); expect(JSON.stringify(b)).not.toMatch(/pnl|user_id/);
+  });
+  it("patentes por dias de uso", () => { expect([0, 1, 7, 29, 30, 400].map((d) => tier(d).name)).toEqual(["Novato", "Novato", "Analista", "Estrategista", "Trader", "Lenda"]); expect(tier(21).next).toEqual({ name: "Trader", left: 9, pct: 0 }); expect(tier(999).next).toBeNull(); });
+  it("resultado do dia usa a conta no começo do dia; saque grande não infla", () => {
+    const now = Date.parse("2026-12-26T15:00:00Z"), t = (d: string) => `${d}T12:00:00Z`; expect(dayResults({ equityUsd: 1200, unrealizedPnlUsd: 50, closedPnl: [{ pnl: 50, time: t("2026-12-26") }, { pnl: 100, time: t("2026-12-25") }, { pnl: 9, time: t("2026-12-01") }] }, now)).toEqual([{ day: "2026-12-26", pnl: 50, base: 1100, n: 1 }, { day: "2026-12-25", pnl: 100, base: 1000, n: 1 }]);
+    expect(dayResults({ equityUsd: 110, unrealizedPnlUsd: 0, closedPnl: [{ pnl: 100, time: t("2026-12-26") }] }, now)[0].base).toBe(55); expect(dayResults({ equityUsd: null, unrealizedPnlUsd: 0, closedPnl: [] }, now)).toEqual([]);
+  });
+  it("foto aceita: só JPEG quadrado e sem dados escondidos", () => {
+    const j = (w: number, h: number, extra: number[] = []) => new Uint8Array([0xff, 0xd8, ...extra, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, ...Array(300).fill(0), 0xff, 0xd9]); expect(checkPhoto(j(256, 256))).toBe(true); expect(checkPhoto(j(256, 200))).toBe(false); expect(checkPhoto(j(256, 256, [0xff, 0xe1, 0, 4, 1, 1]))).toBe(false); expect(checkPhoto(j(4000, 4000))).toBe(false); expect(checkPhoto(new TextEncoder().encode("<svg onload=alert(1)>".repeat(20)))).toBe(false);
+  });
+});
+describe("filtro do texto", () => {
+  it.each([["veja https://golpe.xyz/a", "link"], ["entra em lucro.vip agora", "link"], ["me chama no whatsapp", "contact"], ["fala comigo 11 91234-5678 rápido 5511", "contact"], ["+55 (11) 91234-5678", "contact"], ["me manda sua seed", "secret"], ["aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3f", "secret"], ["   ", "empty"], ["a".repeat(1001), "long"]])("barra: %s", (t, e) => { expect(checkText(t)).toEqual({ ok: false, error: e }); });
+  it.each(["BTC em 65.099,05 e ETH 3.254,95", "comprei a 0.00001234 e saí 0.00002345", "stop em 49.299, alvo 52.000 e 54.000", "quem usa a seed phrase guarda em papel", "convite https://tradeon-coral.vercel.app/comunidade?c=abc", "o Telegram caiu hoje", "alvos 65000 66000 67000", "perdi 3%... faz parte. Amanhã tem mais!"])("deixa: %s", (t) => { expect(checkText(t)).toMatchObject({ ok: true }); });
+  it("endereço parecido com o nosso não passa; aviso curto e claro", () => { expect(checkText("https://tradeon-coral.vercel.app.golpe.com/x")).toMatchObject({ ok: false }); expect(notice("mention", "ana", "Global", "oi")).toEqual({ title: "ana citou você em Global", message: "ana: oi" }); });
+});

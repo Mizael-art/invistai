@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 interface Item { id: string; kind: string; title: string; message: string; target: string | null }
 export function Toaster() {
   const [items, setItems] = useState<Item[]>([]); const after = useRef(new Date().toISOString()); const seen = useRef(new Set<string>()); const router = useRouter();
+  // dia de uso, para a patente da comunidade (uma vez por dia neste aparelho; o banco não conta repetido)
+  useEffect(() => { try { const d = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }); if (localStorage.getItem("iv:cm-day") === d) return; void fetch("/api/comunidade", { method: "POST", headers: { "content-type": "application/json" }, body: '{"do":"day"}' }).then((r) => { if (r.ok) localStorage.setItem("iv:cm-day", d); }).catch(() => null); } catch { /* sem armazenamento */ } }, []);
   useEffect(() => {
     let stop = false;
     const tick = async () => {

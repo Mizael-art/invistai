@@ -1,0 +1,31 @@
+/** Comunidade: filtro do texto (sem rede). Barra o que golpista usa: link, telefone, convite para fora do app e pedido de senha ou chave. */
+export type TextError = "empty" | "long" | "link" | "contact" | "secret";
+const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|io|me|app|xyz|top|vip|site|online|link|info|club|shop|live|pro|gg|br|co|cc|biz|store)(?:\/\S*)?(?=$|[\s.,;!?)])/i, OURS = /\bhttps:\/\/tradeon-coral\.vercel\.app(?=[/\s?#]|$)\S*/gi;
+const PHONE = /(?<![\d.,])(?:\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?![\d.,]\d|\d)|\+\d[\d\s().-]{8,}\d/, APPS = /\b(?:t\.?me\/|wa\.?me\/|discord\.gg|chat\.whatsapp|whats?app|zap\s?zap|telegram)\b/i, CALL = /\b(?:me chama|chama no|chamar? (?:no|pelo)|manda|entra|entre|grupo|canal|contato|fale comigo|add)\b/i;
+const SECRET = /\b(?:seed|frase de recupera|chave privada|private key|api[\s_-]?secret|sua senha|c[oó]digo (?:do|de) (?:sms|2fa|autenticador))/i, KEYLIKE = /\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{32,}\b/;
+export function checkText(raw: string): { ok: true; text: string } | { ok: false; error: TextError } {
+  const text = raw.replace(/[\u0000-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").replace(/\n{3,}/g, "\n\n").trim(); if (!text) return { ok: false, error: "empty" }; if (text.length > 1000) return { ok: false, error: "long" };
+  const t = text.replace(OURS, " "); if (SECRET.test(t) && /\b(?:manda|envia|passa|me d[aáeê]|informa|digita|preciso)\w*/i.test(t) || KEYLIKE.test(t)) return { ok: false, error: "secret" }; if (LINK.test(t)) return { ok: false, error: "link" };
+  if (PHONE.test(t)) return { ok: false, error: "contact" }; if (APPS.test(t) && CALL.test(t)) return { ok: false, error: "contact" }; return { ok: true, text };
+}
+export const ROOM_ERR: Record<string, string> = { empty: "Escreva uma mensagem.", long: "A mensagem passou de 1.000 letras.", link: "Links não são permitidos, para proteger contra golpes.", contact: "Não coloque telefone nem convite para outro app. Isso protege contra golpes.", secret: "Nunca peça nem mostre senha, código ou chave.", slow_down: "Calma: espere um minuto para mandar mais.", repeated: "Você acabou de mandar essa mensagem.", banned: "Você está suspenso da comunidade.", bad_nick: "Use de 3 a 20 letras, números, ponto ou _.", reserved_nick: "Esse apelido é reservado para a equipe.", taken: "Esse apelido já existe.", bad_name: "Escolha outro nome, de 3 a 40 letras.", too_many: "Você já criou 5 grupos.", not_found: "Não encontrado. Talvez você não faça mais parte deste grupo.", removed: "Você foi removido deste grupo.", full: "Este grupo está cheio.", bad_photo: "Não foi possível usar essa imagem. Tente outra.", rate_limited: "Muitos pedidos. Aguarde um minuto.", unauthorized: "Sua sessão terminou. Entre de novo." };
+export const roomErr = (e?: string) => ROOM_ERR[e ?? ""] ?? "Não foi possível agora. Tente de novo.";
+/** Aviso que chega ao celular e ao sino. */
+export function notice(kind: "reply" | "mention" | "new", nick: string, room: string, body: string) { const b = body.replace(/\s+/g, " ").slice(0, 120); return { title: kind === "reply" ? `${nick} respondeu você em ${room}` : kind === "mention" ? `${nick} citou você em ${room}` : `Novas mensagens em ${room}`, message: `${nick}: ${b}` }; }
+
+/** Patentes: contam os dias em que a pessoa abriu o app (somados, sem perder por faltar um dia). Não dependem de lucro, para não premiar risco. */
+export const TIERS = [[1, "Novato"], [3, "Observador"], [7, "Analista"], [14, "Operador"], [21, "Estrategista"], [30, "Trader"], [60, "Gestor"], [120, "Mestre"], [365, "Lenda"]] as const;
+export function tier(days: number) { let i = 0; TIERS.forEach(([d], k) => { if (days >= d) i = k; }); const nx = TIERS[i + 1]; return { level: i + 1, name: TIERS[i][1] as string, next: nx ? { name: nx[1] as string, left: nx[0] - days, pct: Math.round(((Math.max(days, 1) - TIERS[i][0]) / (nx[0] - TIERS[i][0])) * 100) } : null }; }
+/** Resultado por dia (horário de Brasília) a partir do histórico da corretora: base = conta no começo do dia, andando para trás a partir do saldo de agora. */
+export function dayResults(s: { equityUsd: number | null; unrealizedPnlUsd: number | null; closedPnl: { pnl: number; time: string }[] }, now = Date.now()): { day: string; pnl: number; base: number; n: number }[] {
+  if (s.equityUsd === null || !(s.equityUsd > 0)) return []; const br = (t: number) => new Date(t - 3 * 36e5).toISOString().slice(0, 10), from = br(now - 7 * 864e5), m = new Map<string, { pnl: number; n: number }>();
+  for (const x of s.closedPnl) { const t = Date.parse(x.time); if (!Number.isFinite(t) || !Number.isFinite(x.pnl)) continue; const d = br(t); if (d < from) continue; const c = m.get(d) ?? { pnl: 0, n: 0 }; c.pnl += x.pnl; c.n++; m.set(d, c); }
+  let end = s.equityUsd - (s.unrealizedPnlUsd ?? 0); return [...m].sort((a, b) => b[0].localeCompare(a[0])).map(([day, c]) => { const base = Math.max(end - c.pnl, s.equityUsd! * 0.5); end -= c.pnl; return { day, pnl: c.pnl, base, n: c.n }; });
+}
+/** Os trades fechados da semana, para o banco calcular o % de cada um sobre a conta do dia. */
+export function weekTrades(l: { pnl: number; time: string; symbol: string; side: "long" | "short" }[], now = Date.now()) { return l.flatMap((x) => { const t = Date.parse(x.time); return Number.isFinite(t) && Number.isFinite(x.pnl) && t > now - 7 * 864e5 ? [{ at: new Date(t).toISOString(), day: new Date(t - 3 * 36e5).toISOString().slice(0, 10), symbol: x.symbol, side: x.side, pnl: x.pnl }] : []; }).slice(0, 200); }
+/** Foto: só JPEG pequeno, quadrado, sem dados escondidos (local, aparelho). O navegador já manda redesenhada; aqui se confere. */
+export function checkPhoto(b: Uint8Array): boolean {
+  if (b.length < 200 || b.length > 90_000 || b[0] !== 0xff || b[1] !== 0xd8 || b[b.length - 2] !== 0xff || b[b.length - 1] !== 0xd9) return false; let i = 2;
+  while (i + 9 < b.length) { if (b[i] !== 0xff) return false; const k = b[i + 1], len = b[i + 2] * 256 + b[i + 3]; if (k === 0xe1 || k === 0xed) return false; if (k >= 0xc0 && k <= 0xc3) { const h = b[i + 5] * 256 + b[i + 6], w = b[i + 7] * 256 + b[i + 8]; return w === h && w >= 64 && w <= 512; } if (len < 2) return false; i += 2 + len; } return false;
+}

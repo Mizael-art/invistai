@@ -1,3 +1,6 @@
+import { after } from "next/server";
+import { dayResults, weekTrades } from "@/lib/community";
+import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
 import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } from "@/lib/broker";
 import { open } from "@/lib/broker/vault";
@@ -44,6 +47,11 @@ export async function botsAllowed(plan: PlanId, admin: () => Promise<boolean>, c
 export const aad = (userId: string, ex: Exchange) => `${userId}:${ex}`;
 interface CredRow { exchange: Exchange; env: Env; key_enc: string; secret_enc: string; trading_enabled: boolean; max_order_risk_usd: number | string; max_orders_day: number; max_leverage: number; status: string; can_trade: boolean }
 export const decrypt = (userId: string, row: Pick<CredRow, "key_enc" | "secret_enc" | "exchange" | "env">): Creds => ({ apiKey: open(row.key_enc, aad(userId, row.exchange)), apiSecret: open(row.secret_enc, aad(userId, row.exchange)), env: row.env ?? "live" });
+/** Guarda o resultado por dia para o perfil da comunidade (só de quem participa; o banco confere). Depois da resposta, no máximo a cada 5 minutos. */
+function saveResults(userId: string, id: string, row: { exchange: string; env?: string }, snap: AccountSnapshot) {
+  const secret = process.env.BILLING_DB_SECRET, days = dayResults(snap); if (!secret || !days.length || !rateLimit(`cm:res:${userId}:${id}`, 1, 300_000)) return;
+  try { after(async () => { try { const sb = await getSupabase(); await sb?.rpc("community_results_save", { secret, p_source: row.exchange === "demo" || row.env === "testnet" ? "demo" : "real", p_conn: id, p_days: days, p_trades: weekTrades(snap.closedPnl) }); } catch { /* o saldo não depende disto */ } }); } catch { /* fora de um pedido */ }
+}
 export async function loadSnapshot(userId: string, id: string): Promise<{ ok: true; data: AccountSnapshot } | { ok: false; code: string }> {
   const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) return { ok: false, code: "unavailable" };
   const { data, error } = await sb.rpc("broker_credentials", { secret, p_id: id }); const row = Array.isArray(data) ? data[0] : null;
@@ -53,6 +61,7 @@ export async function loadSnapshot(userId: string, id: string): Promise<{ ok: tr
   try {
     const snap = await accountSnapshot(row.exchange, creds);
     await sb.rpc("broker_mark", { secret, p_id: id, p_status: "active", p_permissions: snap.permissions, p_error: null });
+    saveResults(userId, id, row, snap);
     return { ok: true, data: snap };
   } catch (e) {
     const code = e instanceof BrokerError ? e.code : "unavailable";

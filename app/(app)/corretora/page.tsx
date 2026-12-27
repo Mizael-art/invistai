@@ -13,6 +13,9 @@ import { AccountSwitch } from "@/features/broker/AccountSwitch";
 import { TradingSettings } from "@/features/broker/TradingSettings";
 import { OrdersTable } from "@/features/broker/OrdersTable";
 import { BrokerCard } from "@/features/broker/BrokerCard";
+import { Tabs } from "@/components/ui/Tabs";
+import { BalanceBox } from "@/features/home/BalanceBox";
+import { weekCurve } from "@/lib/broker/curve";
 import { can } from "@/lib/plans";
 import { vaultReady } from "@/lib/broker/vault";
 import { Paywall } from "@/features/calls/Paywall";
@@ -38,14 +41,14 @@ export default async function Corretora({ searchParams }: { searchParams: Promis
   const admin = await isAdmin(); const acct = await activeAccount(ent.plan, admin); const info = await acctInfo(ent.user.id, acct);
   const sw = <div className="acct-bar" data-testid="acct-bar"><AccountSwitch info={info} />{acct.mode === "demo" && <span className="demo-flag">DEMO · saldo fictício, preços reais</span>}</div>;
   if (acct.mode === "demo" && acct.demo) return (<>
-    <div className="page-h"><div><h1>Ativos</h1><p className="mt" style={{ margin: "6px 0 0" }}>Conta demo: tudo igual à conta real, com o saldo que você definiu.</p></div></div>
+    <div className="page-h"><div><h1>Carteira</h1><p className="mt" style={{ margin: "6px 0 0" }}>Conta demo: tudo igual à conta real, com o saldo que você definiu.</p></div></div>
     {sw}<Suspense key={acct.demo.id} fallback={<div className="card"><p className="mt">Carregando a conta demo…</p></div>}><Account conn={acct.demo} userId={ent.user.id} lang={lang} holder={ent.user.name?.trim() || null} /></Suspense></>);
   if (!acct.realAllowed) return (<>{sw}<Paywall l={l} feature="broker_api" />
     {!acct.demo && <p className="note" data-testid="demo-hint">Quer treinar antes? Toque em <b>Conta real</b> acima → <b>Criar conta demo</b> e opere com saldo fictício, grátis.</p>}</>);
   const conns = acct.real; const sel = (await searchParams).c;
   const cur = conns.find((c) => c.id === sel) ?? conns[0] ?? null;
   return (<>
-    <div className="page-h"><div><h1>Minha corretora</h1><p className="mt" style={{ margin: "6px 0 0" }}>Saldos, P&L, posições, ordens e histórico direto da sua conta. Envio de ordens só se você ligar, com seus limites.</p></div></div>
+    <div className="page-h"><div><h1>Carteira</h1><p className="mt" style={{ margin: "6px 0 0" }}>Seu saldo, seus trades e seu histórico, direto da corretora.</p></div></div>
     {sw}
     {!vaultReady() && <p className="note" role="alert">Conexão com corretoras ainda não configurada no servidor (chave do cofre ausente).</p>}
     {conns.length > 0 && <nav className="ctabs" aria-label="Conexões" data-testid="bk-tabs">{conns.map((c) => <Link key={c.id} href={`/corretora?c=${c.id}`} className={cur?.id === c.id ? "on" : ""}>{NAME[c.exchange]}{c.label ? ` · ${c.label}` : ""}{c.env === "testnet" ? " · testnet" : ""}{c.status === "invalid" ? " ⚠" : ""}</Link>)}<Link href="/corretora?c=new" className={sel === "new" ? "on" : ""}>+ Conectar</Link></nav>}
@@ -70,32 +73,26 @@ async function Account({ conn, userId, lang, holder }: { conn: Conn; userId: str
   if (!r.ok) return <>{head}<p className="note" role="alert" data-testid="bk-snap-err">{ERR[r.code] ?? ERR.unavailable}</p>{trading}<OrdersTable orders={orders} /></>;
   const s = r.data;
   return (<div className="bk" data-testid="bk-account">
-    {head}
-    <div className="cv-kpis" data-testid="bk-kpis">
-      <div className="card cv-kpi"><span className="src">Patrimônio</span><b className="num" data-testid="bk-equity">{usd(s.equityUsd)}</b></div>
-      <div className="card cv-kpi"><span className="src">Disponível</span><b className="num">{usd(s.availableUsd)}</b></div>
-      <div className="card cv-kpi"><span className="src">P&L não realizado</span><span className="num bk-big" data-testid="bk-upnl">{pnl(s.unrealizedPnlUsd, " US$")}</span></div>
-      <div className="card cv-kpi"><span className="src">P&L realizado (7 dias)</span><span className="num bk-big" data-testid="bk-rpnl">{pnl(s.realizedPnl7dUsd, " US$")}</span></div>
-    </div>
-    {trading}
+    <div className="wl-page"><BalanceBox page connected exchange={conn.exchange === "demo" ? "TRADEON Demo" : NAME[conn.exchange]} exId={conn.exchange} env={conn.env} equity={s.equityUsd} available={s.availableUsd} upnl={s.unrealizedPnlUsd} realized7d={s.realizedPnl7dUsd} curve={weekCurve(s)} positions={s.positions.length} orders={s.openOrders.length} />{head}</div>
     {s.errors.length > 0 && <p className="note" role="status" data-testid="bk-partial">Algumas seções não puderam ser lidas agora: {[...new Set(s.errors.map((e) => SEC[e.section] ?? e.section))].join(", ")}.</p>}
-    <section className="card"><h2 className="cv-h">Posições abertas ({s.positions.length})</h2>{s.positions.length === 0 ? <p className="mt">Nenhuma posição aberta.</p> :
+    <Tabs label="Detalhes da conta" testid="bk-tabs2" items={[
+      { id: "pos", name: "Posições", n: s.positions.length, body: <section className="card">{s.positions.length === 0 ? <p className="mt">Nenhuma posição aberta.</p> :
       <div className="tw"><table data-testid="bk-positions"><thead><tr><th>Ativo</th><th>Lado</th><th>Tamanho</th><th>Entrada</th><th>Marca</th><th>P&L</th><th className="hs">Liq.</th></tr></thead>
         <tbody>{s.positions.map((p) => <tr key={p.symbol + p.side}><td><b className="coin-l"><Coin symbol={p.symbol} size={22} />{p.symbol}</b><div className="src">{p.market}{p.leverage ? ` · ${p.leverage}x` : ""}</div></td><td><span className={`cv-dir ${p.side}`}>{p.side === "long" ? "LONG" : "SHORT"}</span></td>
-          <td className="num">{qty(p.size)}</td><td className="num">{px(p.entry)}</td><td className="num">{px(p.mark)}</td><td className="num">{pnl(p.pnl)}{p.pnlPct !== null && <div className="src">{p.pnlPct > 0 ? "+" : ""}{p.pnlPct.toFixed(2)}%</div>}</td><td className="num hs">{px(p.liq)}</td></tr>)}</tbody></table></div>}</section>
-    <OrdersTable orders={orders} />
-    <section className="card"><h2 className="cv-h">Saldos</h2>{s.balances.length === 0 ? <p className="mt">Sem saldo.</p> :
-      <div className="tw"><table data-testid="bk-balances"><thead><tr><th>Ativo</th><th>Total</th><th>Disponível</th><th>Valor (US$)</th></tr></thead>
-        <tbody>{s.balances.slice(0, 30).map((b) => <tr key={b.account + b.asset}><td><b>{b.asset}</b><div className="src">{b.account}</div></td><td className="num">{qty(b.total)}</td><td className="num">{qty(b.free)}</td><td className="num">{usd(b.usdValue)}</td></tr>)}</tbody></table></div>}</section>
-    <section className="card"><h2 className="cv-h">Ordens abertas ({s.openOrders.length})</h2>{s.openOrders.length === 0 ? <p className="mt">Nenhuma ordem aberta.</p> :
+          <td className="num">{qty(p.size)}</td><td className="num">{px(p.entry)}</td><td className="num">{px(p.mark)}</td><td className="num">{pnl(p.pnl)}{p.pnlPct !== null && <div className="src">{p.pnlPct > 0 ? "+" : ""}{p.pnlPct.toFixed(2)}%</div>}</td><td className="num hs">{px(p.liq)}</td></tr>)}</tbody></table></div>}</section> },
+      { id: "ord", name: "Ordens", n: s.openOrders.length, body: <><section className="card">{s.openOrders.length === 0 ? <p className="mt">Nenhuma ordem aberta.</p> :
       <div className="tw"><table data-testid="bk-orders"><thead><tr><th>Ativo</th><th>Lado</th><th>Tipo</th><th>Preço</th><th>Qtd.</th><th className="hs">Criada</th></tr></thead>
-        <tbody>{s.openOrders.map((o) => <tr key={o.id}><td><b className="coin-l"><Coin symbol={o.symbol} size={22} />{o.symbol}</b>{o.reduceOnly && <div className="src">reduzir posição</div>}</td><td className={o.side === "buy" ? "up" : "dn"}>{o.side === "buy" ? "Compra" : "Venda"}</td><td>{o.type}</td><td className="num">{px(o.price)}</td><td className="num">{qty(o.qty)}</td><td className="src hs">{clock(o.createdAt, lang)}</td></tr>)}</tbody></table></div>}</section>
-    <section className="card"><h2 className="cv-h">P&L realizado — últimos 7 dias</h2>{s.closedPnl.length === 0 ? <p className="mt">Nenhuma posição encerrada no período.</p> :
+        <tbody>{s.openOrders.map((o) => <tr key={o.id}><td><b className="coin-l"><Coin symbol={o.symbol} size={22} />{o.symbol}</b>{o.reduceOnly && <div className="src">reduzir posição</div>}</td><td className={o.side === "buy" ? "up" : "dn"}>{o.side === "buy" ? "Compra" : "Venda"}</td><td>{o.type}</td><td className="num">{px(o.price)}</td><td className="num">{qty(o.qty)}</td><td className="src hs">{clock(o.createdAt, lang)}</td></tr>)}</tbody></table></div>}</section><OrdersTable orders={orders} /></> },
+      { id: "his", name: "Histórico", body: <><h2 className="cv-h">Resultado dos últimos 7 dias</h2><section className="card">{s.closedPnl.length === 0 ? <p className="mt">Nenhuma posição encerrada no período.</p> :
       <div className="tw"><table data-testid="bk-closed"><thead><tr><th>Ativo</th><th>Entrada → Saída</th><th>P&L (US$)</th><th>Quando</th></tr></thead>
-        <tbody>{s.closedPnl.slice(0, 50).map((c, i) => <tr key={i}><td><b className="coin-l"><Coin symbol={c.symbol} size={22} />{c.symbol}</b></td><td className="num">{c.entry !== null ? `${px(c.entry)} → ${px(c.exit)}` : "—"}</td><td className="num">{pnl(c.pnl)}</td><td className="src">{clock(c.time, lang)}</td></tr>)}</tbody></table></div>}</section>
-    <section className="card"><h2 className="cv-h">Histórico de trades</h2>{s.trades.length === 0 ? <p className="mt">Nenhuma execução recente.</p> :
+        <tbody>{s.closedPnl.slice(0, 50).map((c, i) => <tr key={i}><td><b className="coin-l"><Coin symbol={c.symbol} size={22} />{c.symbol}</b></td><td className="num">{c.entry !== null ? `${px(c.entry)} → ${px(c.exit)}` : "—"}</td><td className="num">{pnl(c.pnl)}</td><td className="src">{clock(c.time, lang)}</td></tr>)}</tbody></table></div>}</section><h2 className="cv-h">Execuções</h2><section className="card">{s.trades.length === 0 ? <p className="mt">Nenhuma execução recente.</p> :
       <div className="tw"><table data-testid="bk-trades"><thead><tr><th>Ativo</th><th>Lado</th><th>Preço</th><th>Qtd.</th><th className="hs">Taxa</th><th>Quando</th></tr></thead>
-        <tbody>{s.trades.map((t) => <tr key={t.id + t.market}><td><b className="coin-l"><Coin symbol={t.symbol} size={22} />{t.symbol}</b><div className="src">{t.market}</div></td><td className={t.side === "buy" ? "up" : "dn"}>{t.side === "buy" ? "Compra" : "Venda"}</td><td className="num">{px(t.price)}</td><td className="num">{qty(t.qty)}</td><td className="num hs">{t.fee !== null ? `${qty(t.fee)} ${t.feeAsset ?? ""}` : "—"}</td><td className="src">{clock(t.time, lang)}</td></tr>)}</tbody></table></div>}</section>
+        <tbody>{s.trades.map((t) => <tr key={t.id + t.market}><td><b className="coin-l"><Coin symbol={t.symbol} size={22} />{t.symbol}</b><div className="src">{t.market}</div></td><td className={t.side === "buy" ? "up" : "dn"}>{t.side === "buy" ? "Compra" : "Venda"}</td><td className="num">{px(t.price)}</td><td className="num">{qty(t.qty)}</td><td className="num hs">{t.fee !== null ? `${qty(t.fee)} ${t.feeAsset ?? ""}` : "—"}</td><td className="src">{clock(t.time, lang)}</td></tr>)}</tbody></table></div>}</section></> },
+      { id: "sal", name: "Moedas", body: <section className="card">{s.balances.length === 0 ? <p className="mt">Sem saldo.</p> :
+      <div className="tw"><table data-testid="bk-balances"><thead><tr><th>Ativo</th><th>Total</th><th>Disponível</th><th>Valor (US$)</th></tr></thead>
+        <tbody>{s.balances.slice(0, 30).map((b) => <tr key={b.account + b.asset}><td><b>{b.asset}</b><div className="src">{b.account}</div></td><td className="num">{qty(b.total)}</td><td className="num">{qty(b.free)}</td><td className="num">{usd(b.usdValue)}</td></tr>)}</tbody></table></div>}</section> },
+      { id: "env", name: "Envio de ordens", body: trading },
+    ]} />
     <p className="src">{s.exchange === "demo" ? "Conta demo: saldo fictício, execução simulada com preços reais (taxas e slippage como na corretora)" : `Fonte: API oficial da ${NAME[s.exchange]}`} · consultado em {clock(s.fetchedAt, lang)} · valores em US$ conforme a corretora. A TRADEON nunca saca nem transfere fundos; ordens só com o envio ligado e a sua confirmação.</p>
   </div>);
 }

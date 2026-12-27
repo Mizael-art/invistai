@@ -29,5 +29,5 @@ export default async function IA({ searchParams }: { searchParams: Promise<Recor
   }
   const c = typeof sp.c === "string" ? sp.c : null;
   const [convs, conv, quota] = await Promise.all([listConversations(), c ? getConversation(c) : Promise.resolve(null), aiQuota()]);
-  return <AiChat key={conv?.conv.id ?? "new"} lang={lang} l={l} configured={!!llmEnv()} billingConfigured={!!stripeEnv()} quota={quota} convs={convs} conv={conv ? { id: conv.conv.id, messages: conv.messages } : null} ask={conv ? null : ask} />;
+  return <AiChat key={conv?.conv.id ?? "new"} lang={lang} l={l} configured={!!llmEnv()} billingConfigured={!!stripeEnv()} quota={quota} convs={convs} conv={conv ? { id: conv.conv.id, messages: conv.messages } : null} ask={conv ? null : ask} name={ent.user.name?.trim().split(/\s+/)[0] ?? null} />;
 }
