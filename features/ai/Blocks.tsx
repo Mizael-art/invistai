@@ -13,6 +13,7 @@ export function px(n: number | null, cur: string, lang: Lang) {
   const s = new Intl.NumberFormat(lang === "pt" ? "pt-BR" : "en-US", { minimumFractionDigits: n >= 1000 ? 2 : 2, maximumFractionDigits: d }).format(n);
   return FIAT.has(cur) ? `${cur === "USD" ? "US$" : cur === "BRL" ? "R$" : cur} ${s}` : `${s} ${cur}`;
 }
+const nb = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 8 });
 const VCLS: Record<string, string> = { alta: "", baixa: "r", aguardar: "a", insuficiente: "v" };
 const TREND: Record<string, string> = { up: "▲", down: "▼", range: "◆" };
 function Src({ b, l, lang }: { b: { source: string; asOf: string }; l: L; lang: Lang }) { return <p className="src ai-src">{l["ai.source"]}: {b.source} · {clock(b.asOf, lang)}</p>; }
@@ -29,9 +30,9 @@ export function Blocks({ blocks, l, lang }: { blocks: Block[]; l: L; lang: Lang 
       case "bot": return <section key={i} className="ai-card" data-testid="ai-bot" aria-label="Robô sugerido"><IdeaCard r={b.idea} /></section>;
       case "setups": return (<section key={i} className="ai-card" data-testid="ai-setups" aria-label="Oportunidades">
         <div className="row sp"><b>Oportunidades · {b.mode}</b><a className="lnk" href="/oportunidades">Abrir e confirmar →</a></div>
-        {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <ul className="ai-setups">{b.items.map((o) => (
+        {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <>{b.items.some((o) => o.fallback) && <p className="note warn" data-testid="ai-fb"><b>Nenhum trade passou nos critérios agora.</b> Este é o melhor que encontrei, mas é mais fraco que o normal. Se entrar, use risco menor.</p>}<ul className="ai-setups">{b.items.map((o) => (
           <li key={o.rank}><b>{o.rank}. {o.display}</b> <span className={`dirb ${o.side}`}>{o.side === "long" ? "Long" : "Short"}</span> <span className="src">{o.setup}</span>
-            <div className="num src">Entrada {o.entry} · Stop {o.stop} · Alvos {o.targets.join(" / ")} · R:R {o.rr} · {o.qty} un. · risco {o.lossAtStop} USDT{o.leverage > 1 ? ` · ${o.leverage}x` : ""} · {o.status === "pronta" ? "pronta" : "aguardando entrada"}</div></li>))}</ul>}
+            <div className="num src">Entrada {nb(o.entry)} · Stop {nb(o.stop)} · Alvos {o.targets.map(nb).join(" / ")} · R:R {nb(o.rr)} · {nb(o.qty)} un. · risco {nb(o.lossAtStop)} USDT{o.leverage > 1 ? ` · ${o.leverage}x` : ""} · {o.status === "pronta" ? "pronta" : "aguardando entrada"}</div></li>))}</ul></>}
         <Src b={b} l={l} lang={lang} /></section>);
       case "account": return (<section key={i} className="ai-card" data-testid="ai-account" aria-label="Conta">
         <div className="row sp"><b>{b.exchange}</b><a className="lnk" href="/corretora">Ver conta →</a></div>

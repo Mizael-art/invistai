@@ -209,7 +209,7 @@ export async function findOpportunities(req0: Request, now = Date.now()): Promis
       const sg = fallbackSetup(h.candles, m.candles, tf3, req.mode, req.market, now); return sg ? { u, sg, closedAt: new Date(closed(m.candles, tf3[1], now).slice(-1)[0].t + TF_MS[tf3[1]]).toISOString() } : null;
     }))).flatMap((r) => (r.status === "fulfilled" && r.value ? [r.value] : [])).sort((a, b) => b.sg.strength - a.sg.strength || b.u.quoteVolume - a.u.quoteVolume);
     for (const c of cand) { const o = build(c.u, c.sg, c.closedAt, true); if (o) { top.push({ ...o, rank: 1 }); break; } }
-    if (top.length) warnings.unshift("Nenhum setup confirmado passou nos critérios agora. Abaixo está o melhor trade disponível para este estilo — mais fraco que o normal.");
+    if (top.length) warnings.unshift("Nenhum trade passou nos critérios agora. Este é o melhor que encontrei, mas é mais fraco que o normal. Se entrar, use risco menor.");
   }
   if (req.mode === "hold" && top.length) warnings.push("Hold em futuros: a posição paga ou recebe funding a cada 8h. Confira a taxa no terminal antes de entrar.");
   return { request: req, opportunities: top, scanned: uni.length, eligible, discarded, generatedAt: new Date(now).toISOString(), source: "Binance (dados públicos)", warnings, disclaimer: DISCLAIMER };

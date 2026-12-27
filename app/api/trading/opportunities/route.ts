@@ -33,11 +33,15 @@ export async function POST(req: Request) {
   const { understood, ...request } = parsed;
   // O usuário escolhe só o estilo: risco por trade e alavancagem são definidos aqui, dentro dos limites da corretora dele.
   const conn = (await activeAccount(ent.plan, await isAdmin())).conns.find((c) => c.status === "active" && c.trading_enabled) ?? null;
-  if (form.riskUsd === undefined && !/\d+(?:[.,]\d+)?\s*(?:usdt|usd|d[oó]lares|\$)/i.test(text ?? "")) request.riskUsd = conn ? Math.max(1, Math.floor(Number(conn.max_order_risk_usd) * 0.95 * 100) / 100) : 10;
+  const riscoDito = form.riskUsd !== undefined || /\d+(?:[.,]\d+)?\s*(?:usdt|usd|d[oó]lares|\$)/i.test(text ?? "");
+  if (!riscoDito) request.riskUsd = conn ? Math.max(1, Math.floor(Number(conn.max_order_risk_usd) * 0.95 * 100) / 100) : 10;
   if (form.maxLeverage === undefined && !/\d+\s*x\b/i.test(text ?? "")) request.maxLeverage = Math.min(MODE_LEVERAGE[request.mode], conn?.max_leverage ?? 50);
-  request.market = "futures"; if (request.mode === "hold") request.maxLeverage = 1;
+  request.market = "futures"; request.allowFallback ??= true;   // pediu um trade, recebe um: sem setup aprovado, vem o melhor disponível, marcado
+  if (request.mode === "hold") request.maxLeverage = 1;
   // Com corretora conectada, o saldo disponível vira o capital: a IA escolhe a menor alavancagem que cabe nele.
   if (conn && form.capitalUsd === undefined && !request.capitalUsd) { const snap = await loadSnapshot(ent.user.id, conn.id).catch(() => null); if (snap?.ok && snap.data.availableUsd && snap.data.availableUsd > 0) request.capitalUsd = snap.data.availableUsd; }
+  // Risco automático: até 2% do saldo livre. O limite da corretora é teto, não sugestão (na demo ele é de US$ 1.000).
+  if (conn && !riscoDito && request.capitalUsd) request.riskUsd = Math.max(1, Math.min(request.riskUsd, Math.floor(request.capitalUsd * 0.02 * 100) / 100));
   try {
     const r = await findOpportunities(request);
     const t = admin ? null : await spendCredits("analysis"); if (t && !t.ok) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });

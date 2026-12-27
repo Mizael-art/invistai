@@ -125,16 +125,15 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
       {err && <p className="note" role="alert" data-testid="ai-err">{err}</p>}
       <div className="ai-foot">
         <form className="ai-form" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+          <ModelPicker m={ai} en={lang === "en"} />
           <label htmlFor="ai-in" className="sr">{l["ai.placeholder"]}</label>
           <textarea id="ai-in" ref={ta} rows={1} maxLength={2000} value={text} placeholder={l["ai.placeholder"]}
             onChange={(e) => { setText(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${Math.min(e.target.scrollHeight, 180)}px`; }} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(text); } }} data-testid="ai-input" />
-          <div className="ai-row2"><ModelPicker m={ai} en={lang === "en"} />
           <button type="submit" className="btn ai-send" aria-label={l["ai.send"]} disabled={busy || !text.trim()} data-testid="ai-send">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" /></svg></button></div>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" /></svg></button>
         </form>
-        {credits && <div className="ai-quota" data-testid="ai-quota"><div className="row sp"><span>{l["ai.freeQuota"].replace("{left}", credits.left.toLocaleString("pt-BR")).replace("{limit}", String(credits.dayMax))}{credits.weekMax !== null && <> · {l["ai.unlimited"].replace("{left}", credits.weekLeft!.toLocaleString("pt-BR")).replace("{limit}", credits.weekMax.toLocaleString("pt-BR"))}</>}</span>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>
-              <div className="ai-bar"><i style={{ width: `${Math.min(100, (credits.left / credits.dayMax) * 100)}%` }} /></div></div>}
-        <p className="src ai-disc">{l["ai.disclaimer"]}</p>
+        <div className="ai-meta">{credits && <div className="ai-quota" data-testid="ai-quota"><span>{credits.left.toLocaleString("pt-BR")} {lang === "en" ? "credits today" : "créditos hoje"}</span><div className="ai-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, (credits.left / credits.dayMax) * 100)}%` }} /></div>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>}
+          <p className="ai-disc" title={l["ai.disclaimer"]}>{lang === "en" ? "Not investment advice." : "Não é recomendação de investimento."}</p></div>
       </div>
     </section>
     {lock && <UpgradeModal l={l} why={credits ? creditsOut(credits, "message", lang === "en") : ""} plan={credits?.plan} billingConfigured={p.billingConfigured} onClose={() => setLock(false)} />}

@@ -29,7 +29,7 @@ export function Opportunities({ conns }: { conns: ConnLite[]; defaultCapital?: n
   }
   async function refresh(op: Opportunity) {
     setBusyId(op.id);
-    try { const j = await run({ symbols: [op.symbol.replace(/USDT$/, "")], mode: op.mode });
+    try { const j = await run({ symbols: [op.symbol.replace(/USDT$/, "")], mode: op.mode, allowFallback: op.fallback });
       setRes((r) => r && { ...r, opportunities: r.opportunities.map((o) => (o.id === op.id ? j.opportunities[0] ? { ...j.opportunities[0], rank: o.rank } : o : o)) }); }
     catch { /* mantém o cartão */ }
     setBusyId(null);
@@ -41,7 +41,7 @@ export function Opportunities({ conns }: { conns: ConnLite[]; defaultCapital?: n
       <div className="op-modes" role="radiogroup" aria-label="Estilo de operação">{MODES.map(([m, l, d]) => (
         <button key={m} type="button" role="radio" aria-checked={mode === m} className={`op-m${mode === m ? " on" : ""}`} onClick={() => setMode(m)} disabled={state === "loading"}><b>{l}</b><small>{d}</small></button>))}</div>
       <button className="btn op-go" type="button" onClick={() => submit()} disabled={state === "loading"} aria-busy={state === "loading"} data-testid="op-run">{state === "loading" ? "A IA está montando o trade…" : "Encontrar trade"}</button>
-      <p className="src" style={{ margin: 0 }}>A IA escolhe o ativo e define entrada, stop, alvos, alavancagem e tamanho. Risco por trade: {send ? `até ${Math.floor(send.maxRiskUsd)} USDT (seu limite na ${send.exchange === "bybit" ? "Bybit" : "Binance"})` : "10 USDT"}. Nada é enviado sem você confirmar.</p>
+      <p className="src" style={{ margin: 0 }}>A IA escolhe o ativo e define entrada, stop, alvos, alavancagem e tamanho. Risco por trade: {send ? `até 2% do saldo livre, no máximo ${Math.floor(send.maxRiskUsd)} USDT` : "10 USDT"}. Nada é enviado sem você confirmar.</p>
     </div>
     {state === "loading" && <div className="card op-load" role="status"><div className="sk" style={{ height: 14, width: "60%" }} /><p className="mt">Lendo velas fechadas, livro de ofertas e regras dos contratos… isso leva alguns segundos.</p></div>}
     {state === "error" && <p className="note" role="alert" data-testid="op-err">{err}</p>}
