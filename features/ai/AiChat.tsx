@@ -104,7 +104,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
     <section className="ai-main" aria-label="TRADEON AI">
       <div className="ai-head">
         <button type="button" className="ic ai-menu-btn" aria-expanded={menu} aria-label={l["ai.history"]} onClick={() => setMenu((v) => !v)}>☰</button>
-        <h1>TRADEON <span>AI</span></h1>
+        <h1>Tradeon<span>AI</span></h1>
         <button type="button" className="ic ai-plus" aria-label={l["ai.new"]} onClick={newChat}><Icon name="plus" size={19} /></button>
       </div>
       {!p.configured && <p className="note" role="status" data-testid="ai-off">{l["ai.notConfigured"]}</p>}

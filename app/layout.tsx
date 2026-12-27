@@ -9,7 +9,7 @@ import { Splash, SPLASH_SCRIPT } from "@/components/layout/Splash";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { SelectMenu } from "@/components/ui/SelectMenu";
 
-export const metadata: Metadata = { title: "TRADEON", description: "TRADEON — Seu mercado financeiro em um só lugar. Mercados, ativos, notícias e informação com fonte e horário.", appleWebApp: { capable: true, title: "TRADEON", statusBarStyle: "black-translucent" } };
+export const metadata: Metadata = { title: "TradeonAI", description: "TRADEON — Seu mercado financeiro em um só lugar. Mercados, ativos, notícias e informação com fonte e horário.", appleWebApp: { capable: true, title: "TradeonAI", statusBarStyle: "black-translucent" } };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: dark)", color: "#080A09" }, { media: "(prefers-color-scheme: light)", color: "#FFFFFF" }] };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

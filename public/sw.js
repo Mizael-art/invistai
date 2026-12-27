@@ -6,7 +6,7 @@ self.addEventListener("push", (e) => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { title: "TRADEON", body: e.data ? e.data.text() : "" }; }
   const url = typeof d.url === "string" && d.url.startsWith("/") && !d.url.startsWith("//") ? d.url : "/achador";
   e.waitUntil(self.registration.showNotification(d.title || "TRADEON", {
-    body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", data: { url },
+    body: d.body || "", tag: d.tag || undefined, renotify: !!d.tag, icon: "/icons/tradeonai-192.png", badge: "/icons/tradeonai-badge-96.png", data: { url },
   }));
 });
 self.addEventListener("notificationclick", (e) => {

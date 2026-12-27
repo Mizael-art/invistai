@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/ui/Icon";
+import { LogoMark } from "@/components/ui/Logo";
 
 /** Abre a apresentação de novo (botão do Aprender). */
 export const TOUR_EVENT = "iv:tour";
@@ -26,7 +27,7 @@ export function Welcome({ auto, name }: { auto: boolean; name: string | null }) 
     document.addEventListener("keydown", k); return () => { document.removeEventListener("keydown", k); if (de?.isConnected) de.focus({ preventScroll: true }); }; }, [open, i, end]);
   if (!open || typeof document === "undefined") return null; const s = i < 0 ? null : STEPS[i], last = i === STEPS.length - 1, first = name?.trim().split(/\s+/)[0];
   return createPortal(<div className="modal-bg wz-bg"><div ref={box} className="wz" role="dialog" aria-modal="true" aria-labelledby="wz-h" tabIndex={-1} data-testid="welcome">
-    {!s ? <div className="wz-q"><span className="wz-logo" aria-hidden="true"><Icon name="sparkle" size={34} /></span><h2 id="wz-h">{first ? `Boas-vindas, ${first}!` : "Boas-vindas!"}</h2><p>Você já conhece o TRADEON?</p>
+    {!s ? <div className="wz-q"><span className="wz-logo lg" aria-hidden="true"><LogoMark size={40} /></span><h2 id="wz-h">{first ? `Boas-vindas, ${first}!` : "Boas-vindas!"}</h2><p>Você já conhece o TRADEON?</p>
         <button type="button" className="btn" onClick={() => setI(0)} data-testid="wl-show">Não, me mostre como funciona</button><button type="button" className="btn s" onClick={() => end("pulou")} data-testid="wl-skip">Sim, pular o tutorial</button><small>Leva cerca de 1 minuto. Depois ele fica em Aprender.</small></div>
       : <><div className="wz-img"><img key={s.img} src={`/aprender/${s.img}.webp`} alt="" /></div>
         <div className="wz-b"><h2 id="wz-h" aria-live="polite">{s.title}</h2><p>{s.text}</p>{s.list && <ul>{s.list.map((x) => <li key={x}>{x}</li>)}</ul>}

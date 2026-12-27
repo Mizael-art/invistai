@@ -18,7 +18,7 @@ export function Sidebar({ labels, unread = null, admin = false }: { labels: Reco
     </Link>);
   return (
     <aside aria-label="Navegação principal">
-      <Link href="/" className="logo" aria-label="TRADEON — Início"><Logo /></Link>
+      <Link href="/" className="logo" aria-label="TradeonAI — Início"><Logo /></Link>
       {NAV_GROUPS.map((g) => (
         <div key={g.key} role="group" aria-label={labels[g.key]}>
           <div className="sec" aria-hidden="true">{labels[g.key]}</div>

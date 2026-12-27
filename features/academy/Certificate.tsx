@@ -1,3 +1,4 @@
+import { Logo } from "@/components/ui/Logo";
 import QRCode from "qrcode";
 
 /** Certificado de conclusão (visual). O documento de verdade é o registro no banco: a validação pública confere pelo código. */
@@ -7,7 +8,7 @@ export async function CertificateView({ name, course, hours, issuedAt, completed
   return (
     <div className={`ac-cert ${revoked ? "revoked" : ""}`} data-testid="certificate">
       <div className="ac-cert-geo" aria-hidden="true"><span /><span /><span /></div>
-      <div className="ac-cert-top"><span className="ac-cert-logo">TRADEON<b>.</b></span><span className="ac-cert-acad">ACADEMY</span></div>
+      <div className="ac-cert-top"><Logo /><span className="ac-cert-acad">ACADEMY</span></div>
       <p className="ac-cert-kicker">TRADEON ACADEMY — CERTIFICATE OF COMPLETION</p>
       <h2 className="ac-cert-title">CERTIFICATE OF COMPLETION</h2>
       <p className="ac-cert-text">Certificamos que</p>

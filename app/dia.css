@@ -46,7 +46,7 @@
 [data-ui=dia] aside[aria-label="Navegação principal"]{display:none}
 .tn{display:none}
 :root[data-ui=dia][data-theme] header.hdr{background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
-[data-ui=dia] .lg{font-weight:800}
+
 @media(min-width:900px){
   [data-ui=dia] header.hdr{padding:14px clamp(20px,3vw,48px);gap:12px}
   [data-ui=dia] header.hdr .logo.h{display:block!important}

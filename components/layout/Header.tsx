@@ -39,7 +39,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels, c
   return (
     <header className="hdr">
       <button type="button" className={`ic hdr-more${moreOn ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="more-sheet" aria-label={labels["nav.more"]} data-testid="bn-more" onClick={() => window.dispatchEvent(new Event("iv:more"))}><Icon name="menu" size={20} /></button>
-      <Link href="/" className="logo h" style={{ margin: 0 }} aria-label="TRADEON — Início"><Logo /></Link>
+      <Link href="/" className="logo h" style={{ margin: 0 }} aria-label="TradeonAI — Início"><Logo /></Link>
       <nav className="tn" aria-label="Menu do topo">{TOP.map((n) => <Link key={n.href} href={n.href} className={isActive(path, n.href) ? "on" : ""} aria-current={isActive(path, n.href) ? "page" : undefined}>{labels[n.key]}</Link>)}</nav>
       <GlobalSearch labels={{ placeholder: labels["hdr.search"], label: labels["gs.label"], clear: labels["gs.clear"], open: labels["gs.open"], close: labels["gs.close"], searching: labels["gs.searching"], min: labels["gs.min"], empty: labels["gs.empty"], assets: labels["gs.assets"], markets: labels["gs.markets"], pending: labels["mk.pendingTag"], errCrypto: labels["gs.errCrypto"], errRate: labels["gs.errRate"], errAll: labels["gs.errAll"], retry: labels["err.retry"] }} />
       <span style={{ flex: 1 }} />

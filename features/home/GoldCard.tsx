@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/ui/Logo";
+import { Logo } from "@/components/ui/Logo";
 import { getEntitlements } from "@/services/subscription";
 import type { Lang } from "@/lib/format";
 
@@ -10,11 +10,11 @@ export async function GoldCard({ lang, name }: { lang: Lang; name: string | null
   const pt = lang === "pt";
   return (
     <Link href={plan === "max" ? "/calls" : "/vip"} className="gold" data-testid="gold-card" aria-label={plan === "max" ? (pt ? "Abrir Calls VIP" : "Open VIP Calls") : (pt ? "Conhecer o VIP" : "Discover VIP")}>
-      <div className="gold-top"><span className="gold-brand"><LogoMark size={20} />TRADEON</span>
+      <div className="gold-top"><span className="gold-brand"><Logo /></span>
         <span className="gold-st">{vip ? `● ${plan.toUpperCase()}` : (pt ? "● CONHEÇA O VIP" : "● DISCOVER VIP")}</span></div>
       <div><span className="gold-k">{pt ? "Conta exclusiva" : "Exclusive account"}</span><b className="gold-n">{name ?? "—"}</b></div>
       <div className="gold-bot"><div><span className="gold-k">{pt ? "Acesso" : "Access"}</span><span>{plan === "max" ? "Calls VIP · IA 24h · Radar" : vip ? (pt ? "Corretora · Robôs · IA" : "Exchange · Bots · AI") : (pt ? "Corretora, robôs e IA no Pro. Calls VIP no Max" : "Exchange, bots and AI on Pro. VIP Calls on Max")}</span></div>
-        <span className="gold-wm">TRADE<i>ON</i></span></div>
+        <span className="gold-wm">Tradeon<i>AI</i></span></div>
     </Link>
   );
 }

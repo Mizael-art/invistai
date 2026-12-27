@@ -36,25 +36,25 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 58.41,
+    "y": 60.55,
     "label": "Conta real (sua corretora)"
    },
    {
     "n": 2,
     "x": 6.41,
-    "y": 80.81,
+    "y": 82.94,
     "label": "Saldo da demo que você quer"
    },
    {
     "n": 3,
     "x": 6.41,
-    "y": 86.02,
+    "y": 88.15,
     "label": "Atalhos de saldo"
    },
    {
     "n": 4,
     "x": 6.41,
-    "y": 91.47,
+    "y": 93.6,
     "label": "Criar e usar a demo"
    }
   ]
@@ -89,14 +89,14 @@
    },
    {
     "n": 5,
-    "x": 65.28,
+    "x": 69.03,
     "y": 2,
     "label": "Avisos (sino)"
    },
    {
     "n": 6,
-    "x": 38.92,
-    "y": 92.8,
+    "x": 39.74,
+    "y": 94.93,
     "label": "IA TRADEON"
    }
   ]
@@ -150,7 +150,7 @@
    {
     "n": 5,
     "x": 3.4,
-    "y": 85.31,
+    "y": 87.44,
     "label": "Atalhos Long e Short"
    }
   ]
@@ -258,25 +258,25 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 41.62,
+    "y": 43.75,
     "label": "Alvo: fecha no lucro"
    },
    {
     "n": 2,
     "x": 3.4,
-    "y": 59.49,
+    "y": 61.63,
     "label": "Quanto você ganharia no alvo"
    },
    {
     "n": 3,
     "x": 3.4,
-    "y": 66.05,
+    "y": 68.19,
     "label": "Stop: limita o prejuízo"
    },
    {
     "n": 4,
     "x": 3.4,
-    "y": 93.01,
+    "y": 95.14,
     "label": "Confirmar"
    }
   ]
@@ -342,25 +342,25 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 28.05,
+    "y": 30.19,
     "label": "Tipo de robô"
    },
    {
     "n": 2,
     "x": 3.4,
-    "y": 50,
+    "y": 52.14,
     "label": "Conta (demo ou real)"
    },
    {
     "n": 3,
     "x": 3.4,
-    "y": 60.49,
+    "y": 62.62,
     "label": "Direção"
    },
    {
     "n": 4,
     "x": 3.4,
-    "y": 92.51,
+    "y": 94.64,
     "label": "Preencher a faixa sozinho"
    }
   ]
@@ -492,31 +492,31 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 92.8,
+    "y": 94.93,
     "label": "Início: resumo da conta"
    },
    {
     "n": 2,
-    "x": 19.33,
-    "y": 92.8,
+    "x": 19.74,
+    "y": 94.93,
     "label": "Mercados: a lista completa"
    },
    {
     "n": 3,
-    "x": 38.92,
-    "y": 92.8,
+    "x": 39.74,
+    "y": 94.93,
     "label": "IA: pergunte o que quiser"
    },
    {
     "n": 4,
-    "x": 58.51,
-    "y": 92.8,
+    "x": 59.74,
+    "y": 94.93,
     "label": "Operar: gráfico e ordens"
    },
    {
     "n": 5,
-    "x": 78.1,
-    "y": 92.8,
+    "x": 79.74,
+    "y": 94.93,
     "label": "Ativos: saldo, posições e histórico"
    }
   ]
@@ -912,31 +912,31 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 37.86,
+    "y": 39.99,
     "label": "Conta: demo ou real"
    },
    {
     "n": 2,
     "x": 3.4,
-    "y": 50.92,
+    "y": 53.05,
     "label": "Quanto investir"
    },
    {
     "n": 3,
     "x": 3.4,
-    "y": 59.22,
+    "y": 61.35,
     "label": "Valor sugerido"
    },
    {
     "n": 4,
-    "x": 64.36,
-    "y": 69.45,
+    "x": 66.41,
+    "y": 71.58,
     "label": "Perda se bater no stop"
    },
    {
     "n": 5,
     "x": 3.4,
-    "y": 77.61,
+    "y": 79.74,
     "label": "Ver as configurações"
    }
   ]
