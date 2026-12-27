@@ -1,6 +1,6 @@
 /** Comunidade: filtro do texto (sem rede). Barra o que golpista usa: link, telefone, convite para fora do app e pedido de senha ou chave. */
 export type TextError = "empty" | "long" | "link" | "contact" | "secret";
-const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|io|me|app|xyz|top|vip|site|online|link|info|club|shop|live|pro|gg|br|co|cc|biz|store)(?:\/\S*)?(?=$|[\s.,;!?)])/i, OURS = /\bhttps:\/\/tradeon-coral\.vercel\.app(?=[/\s?#]|$)\S*/gi;
+const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]{2,}\.(?:com|net|org|io|me|app|xyz|top|vip|site|online|link|info|club|shop|live|pro|gg|br|co|cc|biz|store)(?:\/\S*)?(?=$|[\s.,;!?)])/i, OURS = /\bhttps:\/\/(?:tradeon-coral\.vercel\.app|(?:www\.)?tradeonaiapp\.com\.br)(?=[/\s?#]|$)\S*/gi;
 const PHONE = /(?<![\d.,])(?:\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}(?![\d.,]\d|\d)|\+\d[\d\s().-]{8,}\d/, APPS = /\b(?:t\.?me\/|wa\.?me\/|discord\.gg|chat\.whatsapp|whats?app|zap\s?zap|telegram)\b/i, CALL = /\b(?:me chama|chama no|chamar? (?:no|pelo)|manda|entra|entre|grupo|canal|contato|fale comigo|add)\b/i;
 const SECRET = /\b(?:seed|frase de recupera|chave privada|private key|api[\s_-]?secret|sua senha|c[oó]digo (?:do|de) (?:sms|2fa|autenticador))/i, KEYLIKE = /\b(?=[A-Za-z0-9]*\d)(?=[A-Za-z0-9]*[a-z])(?=[A-Za-z0-9]*[A-Z])[A-Za-z0-9]{32,}\b/;
 export function checkText(raw: string): { ok: true; text: string } | { ok: false; error: TextError } {
