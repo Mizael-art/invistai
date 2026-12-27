@@ -1,13 +1,15 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ACCENTS, applyAccent, applyThemePref, applyUi, readAccent, readThemePref, readUi, type Accent, type ThemePref, type Ui } from "@/lib/theme";
+import { ACCENTS, applyAccent, applyThemePref, applyUi, lookOf, readAccent, readThemePref, readUi, type Accent, type Look, type ThemePref, type Ui } from "@/lib/theme";
 
 type L = Record<string, string>;
+const LOOKS: [Look, string, string, string][] = [["dia", "Dia verde", "Day green", "Limpo, cartões verdes"], ["diapb", "Dia preto e branco", "Day black & white", "Limpo, cartões pretos"], ["neon", "Neon", "Neon", "Escuro com brilho"], ["classic", "Clássico", "Classic", "Preto e dourado"]];
 /** Tema (Escuro, Claro ou Sistema) aplica na hora; Escuro/Claro também ficam salvos na conta. Idioma recarrega para aplicar. */
 export function AppPrefs({ theme, lang, labels }: { theme: "dark" | "light" | "system"; lang: "pt" | "en"; labels: L }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ok, setOk] = useState<string | null>(null);
   const [tp, setTp] = useState<ThemePref>(theme);
-  const [ac, setAc] = useState<Accent>("neon"); const [ui, setUi] = useState<Ui>("neon");
+  const [ac, setAc] = useState<Accent>("neon"); const [ui, setUi] = useState<Ui>("dia"); const router = useRouter(); const look = lookOf(ui, ac);
   useEffect(() => { setTp(readThemePref()); setAc(readAccent()); setUi(readUi()); }, []);
   async function put(body: { theme?: string; lang?: string }) {
     const r = await fetch("/api/preferences/app", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -32,7 +34,7 @@ export function AppPrefs({ theme, lang, labels }: { theme: "dark" | "light" | "s
   return (<section aria-label={labels["pf.prefs"]}><h2>{labels["pf.prefs"]}</h2>
     {seg(labels["pf.theme"], [["dark", labels["pf.dark"]], ["light", labels["pf.light"]], ["system", labels["pf.system"]]], tp, "theme", (v) => setTheme(v as ThemePref))}
     <div className="field" id="visual"><span id="seg-ui" style={{ fontSize: 13, color: "var(--mt)" }}>{lang === "en" ? "App style" : "Visual do app"}</span>
-      <div className="seg" role="group" aria-labelledby="seg-ui" data-testid="ui-style">{([["neon", lang === "en" ? "New (neon)" : "Novo (neon)"], ["classic", lang === "en" ? "Classic" : "Clássico"]] as [Ui, string][]).map(([v, l]) => (<button key={v} type="button" className={ui === v ? "on" : ""} aria-pressed={ui === v} data-ui-opt={v} onClick={() => { setAc(applyUi(v)); setUi(v); }}>{l}</button>))}</div></div>
+      <div className="vis" role="group" aria-labelledby="seg-ui" data-testid="ui-style">{LOOKS.map(([v, pt, en, sub]) => (<button key={v} type="button" className={`vis-${v}`} aria-pressed={look === v} data-ui-opt={v} onClick={() => { setAc(applyUi(v)); setUi(readUi()); router.refresh(); }}><i aria-hidden="true"><u /><u /><u /></i><b>{lang === "en" ? en : pt}</b>{lang !== "en" && <small>{sub}</small>}</button>))}</div></div>
     <div className="field" id="cores"><span id="seg-accent" style={{ fontSize: 13, color: "var(--mt)" }}>Cor do app</span>
       <div className="pal" role="group" aria-labelledby="seg-accent" data-testid="palette">{ACCENTS.map((a) => (<button key={a.id} type="button" aria-pressed={ac === a.id} onClick={() => { applyAccent(a.id); setAc(a.id); }} style={{ ["--c" as string]: a.color }} data-accent={a.id}><i />{a.label}</button>))}</div></div>
     {seg(labels["pf.lang"], [["pt", labels["pf.pt"]], ["en", labels["pf.en"]]], lang, "lang", setLang)}

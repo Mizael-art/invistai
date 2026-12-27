@@ -18,7 +18,7 @@ function Curve({ v }: { v: number[] }) {
 /** Saldo do Início e da Carteira: valor grande, quanto está livre e quanto está em trade, resultado e atalhos. Tem botão de ocultar
  *  valores (lembrado neste aparelho). Valores vêm da corretora; nada é inventado. */
 export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "bybit" | "binance" | "demo"; env?: string; label?: string; keyHint?: string; holder?: string | null; tradingEnabled?: boolean;
-  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string; acct?: AcctInfo | null; curve?: number[]; positions?: number; orders?: number; page?: boolean }) {
+  equity: number | null; available: number | null; upnl: number | null; realized7d: number | null; updated?: string; error?: string | null; href?: string; acct?: AcctInfo | null; curve?: number[]; positions?: number; orders?: number; page?: boolean; seg?: boolean }) {
   const [hide, setHide] = useState(false);
   useEffect(() => { try { setHide(localStorage.getItem(K) === "1"); } catch { /* */ } }, []);
   const toggle = () => setHide((h) => { try { localStorage.setItem(K, h ? "0" : "1"); } catch { /* */ } return !h; });
@@ -28,8 +28,8 @@ export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "b
   const acts = <nav className="wl-acts" aria-label="Atalhos da carteira">{ACTS.map(([h, i, t], k) => <Link key={h} href={h} className={k ? "" : "on"}><i><Icon name={i} size={22} /></i><span>{t}</span></Link>)}</nav>;
   if (!p.connected) return (
     <section className="bal-wrap" aria-label="Seu saldo" data-testid="bal">
-      {p.acct && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
-      <div className="wl"><span className="wl-k">Saldo total</span><p className="wl-v off"><b>Conecte sua corretora</b></p>
+      {p.acct && !p.seg && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
+      <div className="wl">{p.acct && p.seg && <AccountSwitch info={p.acct} seg />}<span className="wl-k">Saldo total</span><p className="wl-v off"><b>Conecte sua corretora</b></p>
         <p className="wl-t">Veja saldo, resultado e posições da sua Bybit ou Binance aqui. A chave nunca tem permissão de saque.</p>
         <div className="bal-act"><Link href="/corretora?c=new" className="btn">Conectar corretora</Link><Link href="/trade" className="btn s">Ver o gráfico</Link></div></div>
       {p.acct && !p.acct.demo.exists && <p className="src">Ou toque em <b>Conta real</b> acima e crie uma <b>conta demo</b> para operar com saldo fictício.</p>}
@@ -39,8 +39,9 @@ export function BalanceBox(p: { connected: boolean; exchange?: string; exId?: "b
   const pc = (v: number) => (hide ? "••" : `${v.toLocaleString("pt-BR", { maximumFractionDigits: v > 0 && v < 10 ? 1 : 0 })}%`), T = p.page ? "bk" : "bal";
   return (
     <section className="bal-wrap" aria-label="Seu saldo" data-testid="bal">
-      {p.acct && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
+      {p.acct && !p.seg && <div className="acct-bar"><AccountSwitch info={p.acct} /></div>}
       <div className="wl" data-testid={p.page ? "bk-kpis" : undefined}>
+        {p.acct && p.seg && <AccountSwitch info={p.acct} seg />}
         <div className="wl-top"><span className="wl-k">Saldo total{eye}</span><span className={`wl-b ${p.exId === "demo" ? "demo" : p.env === "testnet" ? "demo" : ""}`}><i className={p.error ? "off" : ""} />{p.error ? "Sem leitura agora" : p.exId === "demo" ? "DEMO" : p.env === "testnet" ? "TESTNET" : p.exchange}</span></div>
         <p className="wl-v num" data-testid={`${T}-equity`}><small>US$</small> <b>{hide ? "••••" : int}</b>{!hide && dec !== undefined && dec !== "" && <span>,{dec}</span>}</p>
         <div className="wl-r"><span>Em aberto <b className={`num ${tone(p.upnl)}`} data-testid={`${T}-upnl`}>{m(p.upnl, true)}</b></span><span>Últimos 7 dias <b className={`num ${tone(p.realized7d)}`} data-testid={`${T}-rpnl`}>{m(p.realized7d, true)}</b></span></div>

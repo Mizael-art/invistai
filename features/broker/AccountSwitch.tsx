@@ -9,7 +9,7 @@ export interface AcctInfo { mode: "real" | "demo"; realLabel: string | null; rea
 const usd = (v: number | null) => (v == null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`);
 const setCookie = (m: "real" | "demo") => { document.cookie = `iv_acct=${m}; path=/; max-age=31536000; samesite=lax`; };
 
-export function AccountSwitch({ info, compact = false }: { info: AcctInfo; compact?: boolean }) {
+export function AccountSwitch({ info, compact = false, seg = false }: { info: AcctInfo; compact?: boolean; seg?: boolean }) {
   const [open, setOpen] = useState(false); const [bal, setBal] = useState(String(info.demo.start ?? 10000)); const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null); const [confirmReset, setConfirmReset] = useState(false); 
   const go = (m: "real" | "demo") => { setCookie(m); setOpen(false); window.location.reload(); };
@@ -37,6 +37,11 @@ export function AccountSwitch({ info, compact = false }: { info: AcctInfo; compa
         {msg && <p className="note warn" role="alert">{msg}</p>}
       </div>
     </div></div>);
+  // visual "Dia": dois botões lado a lado. Tocar na outra conta troca; tocar na que está em uso (ou criar a demo) abre a folha.
+  if (seg) return (<>
+    <div className="acct-seg" role="group" aria-label="Conta em uso" data-testid="acct-seg">{(["demo", "real"] as const).map((m) => <button key={m} type="button" aria-pressed={info.mode === m} onClick={() => (info.mode !== m && (m === "real" || info.demo.exists) ? go(m) : setOpen(true))} data-testid={`seg-${m}`}>{m === "demo" ? "Conta demo" : "Conta real"}{info.mode === m && <Icon name="chevronDown" size={14} />}</button>)}</div>
+    {open && typeof document !== "undefined" && createPortal(sheet, document.body)}
+  </>);
   return (<>
     <button className={`acct-chip ${info.mode}${compact ? " sm" : ""}`} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="acct-switch">
       <span className="acct-dot" />{label}{compact && <span className="sr-only">{info.mode === "demo" ? " — conta demo" : " — conta real"}</span>}<Icon name="chevronDown" size={14} /></button>

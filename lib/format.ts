@@ -33,3 +33,9 @@ export function compactMoney(n: number, l: Lang, cur = "USD") {
   return new Intl.NumberFormat(loc(l), { style: "currency", currency: cur, notation: "compact", maximumFractionDigits: 2 }).format(n);
 }
 export function compactNum(n: number, l: Lang) { return new Intl.NumberFormat(loc(l), { notation: "compact", maximumFractionDigits: 2 }).format(n); }
+/** Hora e minuto no fuso do app. */
+export const hourOf = (iso: string, l: Lang) => new Intl.DateTimeFormat(loc(l), { hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(new Date(iso));
+const dayKey = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(d);
+/** O instante caiu no mesmo dia de agora, no fuso do app? */
+export const sameDay = (iso: string, now = new Date()) => dayKey(new Date(iso)) === dayKey(now);
+export const hourNow = (now = new Date()) => Number(new Intl.DateTimeFormat("en-US", { hour: "2-digit", hourCycle: "h23", timeZone: TIME_ZONE }).format(now));

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/inter";            // Inter servida pelo próprio app (sem Google Fonts em tempo de execução)
+import "@fontsource-variable/figtree";         // letra do visual "Dia"
 import "./globals.css";
 import "./neon.css";                                // visual novo (html[data-ui=neon]); o clássico continua em globals.css
+import "./dia.css";                                 // visual padrão (html[data-ui=dia]): limpo, com cartões arredondados e menu no topo
 import { getPrefs } from "@/lib/i18n/server";
 import { Splash, SPLASH_SCRIPT } from "@/components/layout/Splash";
 import { THEME_SCRIPT } from "@/lib/theme";

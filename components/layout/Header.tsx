@@ -7,7 +7,7 @@ import { LogoutButton } from "@/features/auth/LogoutButton";
 import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { badgeText } from "@/lib/notifications";
 import { usePathname } from "next/navigation";
-import { MORE, isActive } from "./nav";
+import { MORE, TOP, isActive } from "./nav";
 import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/lib/theme";
 
 /** Idioma vem de cookie lido no servidor (recarrega ao trocar). Tema troca na hora: Escuro → Claro → Sistema. */
@@ -39,6 +39,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
     <header className="hdr">
       <button type="button" className={`ic hdr-more${moreOn ? " on" : ""}`} aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="more-sheet" aria-label={labels["nav.more"]} data-testid="bn-more" onClick={() => window.dispatchEvent(new Event("iv:more"))}><Icon name="menu" size={20} /></button>
       <Link href="/" className="logo h" style={{ margin: 0 }} aria-label="TRADEON — Início"><Logo /></Link>
+      <nav className="tn" aria-label="Menu do topo">{TOP.map((n) => <Link key={n.href} href={n.href} className={isActive(path, n.href) ? "on" : ""} aria-current={isActive(path, n.href) ? "page" : undefined}>{labels[n.key]}</Link>)}</nav>
       <GlobalSearch labels={{ placeholder: labels["hdr.search"], label: labels["gs.label"], clear: labels["gs.clear"], open: labels["gs.open"], close: labels["gs.close"], searching: labels["gs.searching"], min: labels["gs.min"], empty: labels["gs.empty"], assets: labels["gs.assets"], markets: labels["gs.markets"], pending: labels["mk.pendingTag"], errCrypto: labels["gs.errCrypto"], errRate: labels["gs.errRate"], errAll: labels["gs.errAll"], retry: labels["err.retry"] }} />
       <span style={{ flex: 1 }} />
       {!user && <>
@@ -56,7 +57,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
               <Link role="menuitem" href="/favoritos" onClick={() => setMenu(false)}><Icon name="star" size={18} />{labels["nav.favorites"]}</Link>
               <Link role="menuitem" href="/assinatura" onClick={() => setMenu(false)}><Icon name="card" size={18} />{labels["nav.subscription"]}</Link>
               {user.admin && <Link role="menuitem" href="/admin" onClick={() => setMenu(false)} data-testid="um-admin"><Icon name="shield" size={18} />{labels["nav.admin"]}</Link>}
-              <Link role="menuitem" href="/perfil#cores" onClick={() => setMenu(false)} data-testid="um-colors"><Icon name="eye" size={18} />Cores do app</Link>
+              <Link role="menuitem" href="/perfil#visual" onClick={() => setMenu(false)} data-testid="um-colors"><Icon name="eye" size={18} />Visual do app</Link>
               {user.admin && <Link role="menuitem" href="/bot" onClick={() => setMenu(false)} data-testid="um-bot"><Icon name="radar" size={18} />Bot</Link>}
               <Link role="menuitem" href="/claude" onClick={() => setMenu(false)} data-testid="um-claude"><Icon name="sparkle" size={18} />Claude</Link>
               <Link role="menuitem" href="/suporte" onClick={() => setMenu(false)}><Icon name="help" size={18} />{labels["sp.link"]}</Link>

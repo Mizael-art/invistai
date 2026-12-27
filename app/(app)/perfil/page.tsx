@@ -33,7 +33,7 @@ export default async function Perfil() {
           {user.createdAt && <span className="src">{tr("pf.since", { date: clock(user.createdAt, lang).split(",")[0] })}</span>}</div></div>
       {!user.emailConfirmed && <ResendConfirmation labels={{ btn: labels["rs.btn"], wait: labels["rs.wait"], busy: labels["rs.busy"], sent: labels["rs.sent"], fail: labels["rs.fail"], rate: labels["rs.rate"], notConfigured: labels["rs.notConfigured"] }} />}
     </div>
-    <div className="grid g2">
+    <div className="grid g2 pfg">
       <div className="card"><ProfileForm name={name} phone={profile.phone ?? ""} email={user.email ?? ""} labels={labels} /></div>
       <div className="card"><AppPrefs theme={themePref} lang={lang} labels={labels} /></div>
       <SecurityCard />

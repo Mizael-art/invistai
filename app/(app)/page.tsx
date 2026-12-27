@@ -10,6 +10,7 @@ import { QuickGrid } from "@/features/home/QuickGrid";
 import { VipCalls } from "@/features/home/VipCalls";
 import { AiBanner } from "@/features/home/AiBanner";
 import { Journey } from "@/features/home/Journey";
+import { HomeDay } from "@/features/home/HomeDay";
 import { HomeRank } from "@/features/community/People";
 import { getSupabase } from "@/lib/supabase/server";
 import { MarketList } from "@/features/futures/MarketList";
@@ -17,10 +18,11 @@ import { MarketList } from "@/features/futures/MarketList";
 /** Início no estilo de app de corretora: busca, patrimônio (com ocultar valores), atalhos, mercados de futuros ao vivo, calls e notícias. */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams; const confirmed = sp.email_confirmed === "1";
-  const { lang, tr } = await getPrefs(); const pt = lang === "pt";
+  const { lang, tr, look } = await getPrefs(); const pt = lang === "pt";
   const admin = await isAdmin().catch(() => false);
   const user = await getSessionUser(); const first = user?.name?.trim().split(/\s+/)[0];
   const sb = user ? await getSupabase() : null; const cm = sb ? (await sb.rpc("community_me")).data as { nick: string | null } | null : null;
+  if (look.ui === "dia") return <HomeDay first={first} logged={!!user} joined={!!cm?.nick} confirmed={confirmed} />;
   return (
     <div className="hm">
       <div className="hm-m">
