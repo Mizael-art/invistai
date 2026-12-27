@@ -27,7 +27,7 @@ export function StepUpHost() {
         {err && <p className="note warn" role="alert">{err}</p>}
         <div className="row"><button className="btn s" onClick={() => close(false)} disabled={busy}>Cancelar</button><button className="btn" disabled={busy || code.length !== 6} onClick={() => send(code)}>{busy ? "Conferindo…" : "Confirmar"}</button></div>
       </>) : (<>
-        <p className="mt">Para operar na <b>conta real</b>, o TRADEON exige a verificação em duas etapas: além da senha, um código do app autenticador no seu celular. Leva 1 minuto. A conta demo continua liberada.</p>
+        <p className="mt">Para operar na <b>conta real</b> ou usar o painel do administrador, o TRADEON exige a verificação em duas etapas: além da senha, um código do app autenticador no seu celular. Leva 1 minuto. A conta demo continua liberada.</p>
         <div className="row"><button className="btn s" onClick={() => close(false)}>Agora não</button><Link className="btn" href="/perfil#seguranca" onClick={() => close(false)}>Ativar agora</Link></div>
       </>)}
     </div></div>);

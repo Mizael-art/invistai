@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { resendInput } from "@/schemas/auth";
 import { getSupabase } from "@/lib/supabase/server";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { sameOrigin } from "@/lib/originCheck";
 import { mapSignUpError } from "@/lib/authErrors";
 import { appBase } from "@/lib/publicUrl";
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   if (!email) { const { data } = await sb.auth.getUser(); email = data.user?.email ?? undefined; }       // usuário logado e não confirmado
   if (!email) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!rateLimit(`resend:${ip}:${email}`, 1, 60_000) || !rateLimit(`resend-h:${email}`, 5, 3_600_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`resend:${ip}:${email}`, 1, 60_000], [`resend-h:${email}`, 5, 3_600_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   try {
     const { error } = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${appBase(req)}/auth/confirm?next=%2F` } });
     if (error) { const m = mapSignUpError(error); return NextResponse.json({ error: m.kind }, { status: m.status }); }

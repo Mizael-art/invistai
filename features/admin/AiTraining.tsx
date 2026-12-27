@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { AdminTraining } from "@/services/calls";
@@ -6,7 +7,7 @@ import type { AdminTraining } from "@/services/calls";
 type Probe = { configured: boolean; host?: string; model?: string; ok?: boolean; status?: number; latencyMs?: number; error?: string | null; models?: string[] };
 const ERR: Record<string, string> = { admin_required: "Sua conta não é administradora.", empty_document: "O documento está vazio.", document_too_large: "Documento grande demais (máx. ~400 trechos). Divida em partes.", invalid: "Dados inválidos." };
 async function post(body: object) {
-  const r = await fetch("/api/admin/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const r = await secureFetch("/api/admin/ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({})); return { ok: r.ok, j };
 }
 /** Painel "Treinar IA": instruções, base de conhecimento (arquivos .txt/.md ou texto colado), exemplos, prévia da busca e teste de conexão. */
@@ -35,7 +36,7 @@ export function AiTraining({ t }: { t: AdminTraining }) {
   return (<div className="adm-ai">
     {msg && <p className="note" role={msg.ok ? "status" : "alert"} data-testid="ai-train-msg">{msg.text}</p>}
     <section className="card"><div className="row sp"><h2 className="cv-h">Conexão</h2><button type="button" className="btn s" disabled={busy} data-testid="ai-probe"
-      onClick={async () => { setBusy(true); const r = await fetch("/api/admin/ai/test", { method: "POST" }); setBusy(false); if (r.ok) setProbe(await r.json()); else setMsg({ ok: false, text: "Não foi possível testar." }); }}>Testar conexão</button></div>
+      onClick={async () => { setBusy(true); const r = await secureFetch("/api/admin/ai/test", { method: "POST" }); setBusy(false); if (r.ok) setProbe(await r.json()); else setMsg({ ok: false, text: "Não foi possível testar." }); }}>Testar conexão</button></div>
       <p className="src">A chave fica só no servidor (variáveis da Vercel). O teste faz uma chamada mínima e lista os modelos que a chave pode usar.</p>
       {probe && <div style={{ display: "grid", gap: 8, marginTop: 8 }}><P p={probe.primary} label="Principal" /><P p={probe.fallback} label="Reserva" /></div>}
     </section>

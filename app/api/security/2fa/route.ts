@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { getSessionUser } from "@/services/session";
 import { logAction, setDeviceCookie, tfaCheck, tfaEnabled, tfaSetup } from "@/services/security";
 import { cookies, headers } from "next/headers";
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const u = await getSessionUser(); if (!u) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid", message: "Digite os 6 números do app." }, { status: 400 });
-  if (!rateLimit(`2fa:${u.id}`, 8, 5 * 60_000)) return NextResponse.json({ error: "rate_limited", message: "Muitas tentativas. Aguarde 5 minutos." }, { status: 429 });
+  if (!(await allow([`2fa:${u.id}`, 8, 5 * 60_000]))) return NextResponse.json({ error: "rate_limited", message: "Muitas tentativas. Aguarde 5 minutos." }, { status: 429 });
   if (b.data.action === "setup") { const r = await tfaSetup(u.id, u.email ?? "conta"); return "error" in r ? NextResponse.json({ error: r.error, message: MSG[r.error] }, { status: 400 }) : NextResponse.json({ ...r, qr: await QRCode.toString(r.url, { type: "svg", margin: 1, width: 200, color: { dark: "#000000", light: "#ffffff" } }) }, { headers: { "cache-control": "no-store" } }); }
   const r = await tfaCheck(u.id, b.data.code, b.data.action);
   await logAction(u.id, `2fa_${b.data.action}`, { ok: r.ok, detail: r.ok ? null : "código incorreto" });

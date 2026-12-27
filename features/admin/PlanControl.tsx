@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useState } from "react";
 
 const DUR = [["", "Sem prazo"], ["7", "7 dias"], ["30", "30 dias"], ["90", "90 dias"], ["365", "1 ano"]] as const;
@@ -11,7 +12,7 @@ export function PlanControl({ id, email, grant, paid }: { id: string; email: str
       : `Liberar o plano ${plan.toUpperCase()} para ${email} ${days ? `por ${DUR.find((d) => d[0] === days)?.[1]}` : "sem prazo"}? Sem cobrança — fica registrado na auditoria.`;
     if (!window.confirm(msg)) return;
     setBusy(true); setErr(null);
-    const r = await fetch(`/api/admin/users/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plan === "free" ? { plan } : { plan, days: days ? Number(days) : null }) });
+    const r = await secureFetch(`/api/admin/users/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(plan === "free" ? { plan } : { plan, days: days ? Number(days) : null }) });
     setBusy(false); if (r.ok) { setDays(""); window.location.reload(); } else setErr("Não foi possível alterar.");
   }
   return (<div className="adm-plan" data-testid="adm-plan">

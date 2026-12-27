@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useState } from "react";
 import { callContract } from "@/lib/callView";
 import { closePreview, targets, type VipCall } from "@/lib/calls";
@@ -12,7 +13,7 @@ export function CallActions({ c }: { c: VipCall }) {
   async function act(body: Record<string, unknown>, confirmMsg?: string) {
     if (confirmMsg && !window.confirm(confirmMsg)) return;
     setBusy(true); setErr(null);
-    const r = await fetch(`/api/admin/calls/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await secureFetch(`/api/admin/calls/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({})); setBusy(false);
     if (!r.ok) { setErr(ERR[j.error] ?? "Não foi possível concluir a ação."); return; }
     setNote(""); setExit(""); window.location.reload();

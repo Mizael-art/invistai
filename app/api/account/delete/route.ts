@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { getSupabase } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { stepUp, tfaEnabled } from "@/services/security";
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   const sb = await getSupabase(), env = getSupabaseEnv(), secret = process.env.BILLING_DB_SECRET; if (!sb || !env || !secret) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const { data: { user } } = await sb.auth.getUser(); if (!user?.email) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
-  if (!rateLimit(`account-delete:${user.id}`, 5, 10 * 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`account-delete:${user.id}`, 5, 10 * 60_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   // confere a senha num cliente à parte, sem trocar a sessão do navegador
   const probe = createClient(env.url, env.anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: again, error } = await probe.auth.signInWithPassword({ email: user.email, password: b.data.password });

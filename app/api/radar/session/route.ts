@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loginInput } from "@/schemas/auth";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { mapAuthError } from "@/lib/authErrors";
 import { appBase } from "@/lib/publicUrl";
 import { licensePayload, tokenClient } from "@/services/radar";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const { email, password } = parsed.data;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!rateLimit(`th-login-ip:${ip}`, 20, 60_000) || !rateLimit(`th-login:${ip}:${email}`, 6, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`th-login-ip:${ip}`, 20, 60_000], [`th-login:${ip}:${email}`, 6, 60_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = tokenClient();
   if (!sb) return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
   try {

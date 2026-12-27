@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { registerInput } from "@/schemas/auth";
 import { getSupabase } from "@/lib/supabase/server";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { sameOrigin } from "@/lib/originCheck";
 import { mapSignUpError } from "@/lib/authErrors";
 import { TERMS_VERSION } from "@/lib/legal";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const { name, email, phone, password } = parsed.data, ref = parsed.data.ref?.replace(/[^A-Za-z0-9]/g, "").toUpperCase() || null;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const ipMax = Number(process.env.REGISTER_RATE_IP_PER_HOUR) || 10;   // configurável (testes usam valor alto)
-  if (!rateLimit(`reg-ip:${ip}`, ipMax, 3_600_000) || !rateLimit(`reg:${email}`, 3, 3_600_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`reg-ip:${ip}`, ipMax, 3_600_000], [`reg:${email}`, 3, 3_600_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = await getSupabase();
   if (!sb) return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
   if (ref) { const secret = process.env.BILLING_DB_SECRET, r = secret ? await sb.rpc("referral_exists", { secret, p_code: ref }) : null; if (r && !r.error && r.data === false) return NextResponse.json({ error: "bad_ref" }, { status: 400 }); }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { loginInput } from "@/schemas/auth";
 import { getSupabase } from "@/lib/supabase/server";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { sameOrigin } from "@/lib/originCheck";
 import { mapAuthError } from "@/lib/authErrors";
 import { getProfile } from "@/services/profile";
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const { email, password } = parsed.data;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!rateLimit(`login-ip:${ip}`, 30, 60_000) || !rateLimit(`login:${ip}:${email}`, 8, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`login-ip:${ip}`, 30, 60_000], [`login:${ip}:${email}`, 8, 60_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = await getSupabase();
   if (!sb) return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
   try {

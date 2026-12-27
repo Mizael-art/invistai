@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { resetInput } from "@/schemas/auth";
 import { getSupabase } from "@/lib/supabase/server";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { sameOrigin } from "@/lib/originCheck";
 import { mapResetError } from "@/lib/authErrors";
 import { RECOVERY_COOKIE } from "@/lib/recovery";
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const parsed = resetInput.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "invalid_input" }, { status: 400 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  if (!rateLimit(`reset:${ip}`, 10, 15 * 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`reset:${ip}`, 10, 15 * 60_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = await getSupabase();
   if (!sb) return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
   const jar = await cookies();

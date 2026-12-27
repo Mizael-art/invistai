@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Coin } from "@/components/ui/Coin";
@@ -50,7 +51,7 @@ export function QuickCall({ initial }: { initial: string }) {
     if (!CallInput.safeParse(call).success) { setErr(base.length > 12 ? "O nome deste contrato é longo demais para uma call. Use o modo manual." : ERR.invalid_call); return; }
     setBusy(true); setErr(null); ls.set(AN, analyst.trim());
     try {
-      const r = await fetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call, publish }) }); const j = await r.json().catch(() => ({}));
+      const r = await secureFetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call, publish }) }); const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(ERR[j.error] ?? "Não foi possível salvar."); setBusy(false); return; }
       // navegação completa: push + refresh do Next às vezes não concluía e a tela ficava parada com a call já publicada
       window.location.assign(`/admin/calls/${j.id}?ok=${publish ? "published" : "draft"}`);

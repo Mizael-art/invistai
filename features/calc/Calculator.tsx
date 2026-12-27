@@ -28,7 +28,7 @@ export function Calculator() {
     <p className="note"><b>É uma simulação, não uma previsão.</b> O percentual é uma hipótese que você escolheu: o VIP não tem rendimento garantido e o TRADEON não promete resultado. Na prática os meses variam, podem vir várias perdas seguidas e maiores que estas, e você pode perder o que colocou. Taxas, impostos e a assinatura não estão descontados.</p>
     <section className="card" aria-labelledby="calc-h"><div className="row sp"><h2 id="calc-h">Mês a mês, em {tempo(months)}</h2>
       <div className="seg" role="group" aria-label="Cenário da tabela" style={{ width: "auto" }}><button type="button" className={view === "real" ? "on" : ""} aria-pressed={view === "real"} onClick={() => setView("real")}>Com meses ruins</button><button type="button" className={view === "ideal" ? "on" : ""} aria-pressed={view === "ideal"} onClick={() => setView("ideal")}>Só meses bons</button></div></div>
-      <div className="tw"><table data-testid="calc-table"><thead><tr><th>Mês</th><th>Rendeu</th><th>Resultado</th><th>Aporte</th><th>Saldo</th></tr></thead><tbody>
+      <div className="tw" tabIndex={0} role="region" aria-label="Tabela da simulação mês a mês"><table data-testid="calc-table"><thead><tr><th>Mês</th><th>Rendeu</th><th>Resultado</th><th>Aporte</th><th>Saldo</th></tr></thead><tbody>
         {t.rows.map((r) => <tr key={r.month}><td>{r.month}</td><td className={`num ${r.ratePct < 0 ? "dn" : "up"}`}>{r.ratePct < 0 ? "−" : "+"}{Math.abs(r.ratePct)}%</td><td className={`num ${r.result < 0 ? "dn" : "up"}`}>{sign(r.result)}</td><td className="num">{brl(r.deposit)}</td><td className="num"><b>{brl(r.end)}</b></td></tr>)}
       </tbody></table></div></section>
   </>);

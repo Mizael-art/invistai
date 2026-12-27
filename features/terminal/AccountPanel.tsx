@@ -30,7 +30,7 @@ export function AccountPanel({ conn, snap, loading, error, onRefresh, onSymbol, 
   const tabs: [Tab, string, number | null][] = [["ord", "Ordens", ord.length], ["pos", "Posições", pos.length], ["tools", "Ferramentas", null], ["olog", "Histórico de ordens", null], ["hist", "P&L fechado", null], ["fills", "Execuções", null]];
   return (
     <section className="tt-acc bxa" aria-label="Conta na corretora">
-      <div className="bxa-tabs" role="tablist">{tabs.map(([k, l, n]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{snap && n !== null ? `(${n})` : ""}</button>)}
+      <div className="bxa-tabs"><div role="tablist" style={{ display: "contents" }}>{tabs.map(([k, l, n]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)}>{l}{snap && n !== null ? `(${n})` : ""}</button>)}</div>
         <button type="button" className="bxa-ref" onClick={onRefresh} disabled={loading || !conn} aria-busy={loading} aria-label={loading ? "Atualizando" : "Atualizar"} title={snap ? `Atualizado ${new Date(snap.fetchedAt).toLocaleTimeString("pt-BR")}` : undefined}>⟳</button></div>
       {tab !== "tools" && conn && <div className="bxa-bar"><label className="bxa-all"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Todos os mercados</label>
         {tab === "pos" && pos.length > 1 && <span className="mt">P&L total <b className={`mono ${totalPnl >= 0 ? "up" : "dn"}`}>{sgn(totalPnl)}{f(totalPnl)}</b></span>}

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { forgotInput } from "@/schemas/auth";
 import { getSupabase } from "@/lib/supabase/server";
-import { rateLimit } from "@/lib/rateLimit";
+import { allow } from "@/lib/rateLimitShared";
 import { sameOrigin } from "@/lib/originCheck";
 import { mapSignUpError } from "@/lib/authErrors";
 import { appBase } from "@/lib/publicUrl";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const { email } = parsed.data;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
   const ipMax = Number(process.env.FORGOT_RATE_IP_PER_HOUR) || 10;
-  if (!rateLimit(`forgot-ip:${ip}`, ipMax, 3_600_000) || !rateLimit(`forgot:${email}`, 3, 3_600_000) || !rateLimit(`forgot-min:${ip}:${email}`, 1, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
+  if (!(await allow([`forgot-ip:${ip}`, ipMax, 3_600_000], [`forgot-min:${ip}:${email}`, 1, 60_000], [`forgot:${email}`, 3, 3_600_000]))) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const sb = await getSupabase();
   if (!sb) return NextResponse.json({ error: "auth_not_configured" }, { status: 503 });
   try {

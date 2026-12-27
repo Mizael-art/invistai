@@ -1,4 +1,5 @@
 "use client";
+import { secureFetch } from "@/features/security/secureFetch";
 import { useMemo, useState } from "react";
 import { CALL_MARKETS, CallInput, type VipCall } from "@/lib/calls";
 
@@ -22,8 +23,8 @@ export function CallForm({ call }: { call?: VipCall }) {
   async function save(publish: boolean) {
     if (!parsed.success) { setErr("Corrija os campos destacados."); return; }
     setBusy(true); setErr(null);
-    const r = editing ? await fetch(`/api/admin/calls/${call!.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) })
-      : await fetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: parsed.data, publish }) });
+    const r = editing ? await secureFetch(`/api/admin/calls/${call!.id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(parsed.data) })
+      : await secureFetch("/api/admin/calls", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ call: parsed.data, publish }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { setBusy(false); setErr(ERR[j.error] ?? (j.error === "invalid_call" ? "Corrija os campos destacados." : "Não foi possível salvar.")); return; }
     window.location.assign(`/admin/calls/${editing ? call!.id : j.id}?ok=${editing ? "saved" : publish ? "published" : "draft"}`);   // o botão segue desligado até a tela trocar: não publica duas vezes
