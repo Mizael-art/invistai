@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
 
+export type MethodOn = { demo: boolean; real: boolean } | null;
 export type MethodId = "bot" | "ia24" | "claude";
 const INFO: Record<MethodId, { name: string; icon: string; how: string }> = {
   bot: { name: "Bot TRADEON", icon: "bot", how: "Segue a tendência no gráfico de 4 horas. Entra só nos melhores sinais, então pode passar dias sem operar." },
@@ -21,7 +22,7 @@ function Line({ v }: { v: number[] }) {
 }
 const nf = (n: number) => Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 /** Cartão de cada método: se está funcionando, quanto tem, como foi e o que ele faz, em uma olhada. */
-export function MethodCard({ id, ok, checked, equity, start, curve, stats, copy }: { id: MethodId; ok: boolean; checked: string; equity: number; start: number; curve?: number[]; stats: { k: string; v: string; s?: string; tone?: "up" | "dn" | "" }[]; copy: boolean }) {
+export function MethodCard({ id, ok, checked, equity, start, curve, stats, copy, on = null }: { id: MethodId; ok: boolean; checked: string; equity: number; start: number; curve?: number[]; stats: { k: string; v: string; s?: string; tone?: "up" | "dn" | "" }[]; copy: boolean; /** onde já está ligado */ on?: MethodOn }) {
   const m = INFO[id], diff = equity - start, pct = start ? (diff / start) * 100 : 0, [int, dec] = nf(equity).split(","), flat = Math.abs(pct) < 0.005;
   return (<section className={`mt-c ${id}`} data-testid={`method-${id}`}><Art id={id} />
     <header><i><Icon name={m.icon} size={26} /></i><div><h1>{m.name}</h1><p className={ok ? "mt-s" : "mt-s off"} data-testid={`${id}-health`}><u />{checked}</p></div></header>
@@ -29,6 +30,6 @@ export function MethodCard({ id, ok, checked, equity, start, curve, stats, copy 
     {curve && <Line v={curve} />}
     <dl>{stats.map((x) => <div key={x.k}><dt>{x.k}</dt><dd className={`num ${x.tone ?? ""}`}>{x.v}</dd>{x.s && <small>{x.s}</small>}</div>)}</dl>
     <p className="mt-h">{m.how}</p>
-    <div className="mt-a">{copy && <Link href="/automatico" className="on">Ligar na demo</Link>}<Link href={`/testar?m=${id}`} data-testid="test-link">Ver no passado</Link></div>
+    <div className="mt-a">{copy && (on?.demo || on?.real ? <Link href="/automatico" className="lig" aria-label={`Ligado na ${on.demo ? "demo" : "conta real"}. Ver ou desligar`} data-testid="method-on"><Icon name="check" size={18} />Ligado na {on.demo ? "demo" : "conta real"}</Link> : <Link href="/automatico" className="on" data-testid="method-off">Ligar na demo</Link>)}<Link href={`/testar?m=${id}`} data-testid="test-link">Ver no passado</Link></div>
   </section>);
 }

@@ -2,6 +2,7 @@ import type { Block } from "@/lib/ai/tools";
 import { clock, pct, type Lang } from "@/lib/format";
 import { LineChart } from "@/components/ui/LineChart";
 import { Chg } from "@/components/ui/Chg";
+import { IdeaCard } from "@/features/tradebots/IdeaCard";
 
 /** Cartões visuais montados a partir dos dados REAIS que as ferramentas retornaram (não do texto do modelo). */
 type L = Record<string, string>;
@@ -25,6 +26,7 @@ export function Blocks({ blocks, l, lang }: { blocks: Block[]; l: L; lang: Lang 
   if (!blocks?.length) return null;
   return (<div className="ai-blocks">{blocks.map((b, i) => {
     switch (b.type) {
+      case "bot": return <section key={i} className="ai-card" data-testid="ai-bot" aria-label="Robô sugerido"><IdeaCard r={b.idea} /></section>;
       case "setups": return (<section key={i} className="ai-card" data-testid="ai-setups" aria-label="Oportunidades">
         <div className="row sp"><b>Oportunidades · {b.mode}</b><a className="lnk" href="/oportunidades">Abrir e confirmar →</a></div>
         {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <ul className="ai-setups">{b.items.map((o) => (

@@ -12,6 +12,8 @@ import { aiCredits, getEntitlements, spendCredits } from "@/services/subscriptio
 import { can, COST, creditsOut } from "@/lib/plans";
 import { activeAccount, loadSnapshot } from "@/services/broker";
 import { isAdmin } from "@/services/calls";
+import { botIdea } from "@/services/botIdea";
+import { IDEA_PROOF, type IdeaResult } from "@/lib/tradebots/idea";
 
 /** Ferramentas do backend expostas ao modelo. Toda informação de mercado vem daqui (dados reais, com fonte e horário);
  *  o modelo só interpreta. Cada execução devolve `result` (JSON compacto para o modelo) e `blocks` (cartões para a interface). */
@@ -24,7 +26,8 @@ export type Block =
   | { type: "news"; items: { title: string; source: string; url: string; publishedAt: string }[]; source: string; asOf: string }
   | { type: "overview"; items: { symbol: string; name: string; price: number; changePct24h: number | null; currency: string }[]; source: string; asOf: string }
   | { type: "setups"; mode: string; items: { rank: number; display: string; side: "long" | "short"; setup: string; entry: number; stop: number; targets: number[]; rr: number; qty: number; lossAtStop: number; leverage: number; status: string; score: number }[]; scanned: number; source: string; asOf: string }
-  | { type: "account"; exchange: string; equity: number | null; available: number | null; upnl: number | null; rpnl7d: number | null; positions: { symbol: string; side: string; size: number; entry: number; pnl: number | null }[]; openOrders: number; source: string; asOf: string };
+  | { type: "account"; exchange: string; equity: number | null; available: number | null; upnl: number | null; rpnl7d: number | null; positions: { symbol: string; side: string; size: number; entry: number; pnl: number | null }[]; openOrders: number; source: string; asOf: string }
+  | { type: "bot"; idea: IdeaResult };
 export interface ToolCtx { userId: string; lang: "pt" | "en"; kb?: (q: string) => Promise<{ title: string; source: string | null; content: string }[]> }
 export interface ToolOut { result: unknown; blocks: Block[] }
 
@@ -45,6 +48,7 @@ export const TOOL_SCHEMAS = {
   find_trade_setups: z.object({ mode: z.enum(["scalp", "day", "swing", "hold"]).default("day"), market: z.enum(["futures", "spot"]).default("futures"), symbols: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,12}$/)).max(10).optional(),
     risk_usdt: z.number().positive().max(100000).default(10), capital_usdt: z.number().positive().optional(), max_leverage: z.number().int().min(1).max(50).default(5), min_rr: z.number().min(1).max(10).optional() }),
   get_broker_account: z.object({}),
+  suggest_trade_bot: z.object({ method: z.enum(["dca", "mart", "grid", "combo"]).optional(), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,16}$/).optional(), side: z.enum(["long", "short"]).optional() }),
 };
 export type ToolName = keyof typeof TOOL_SCHEMAS;
 const CLASS_DESC = "Classe do ativo: crypto (cripto, padrão), forex (pares de moedas, ex.: USD/BRL, EUR/USD — só diário). stock_br, stock_intl, fii e etf ainda não têm fonte integrada.";
@@ -61,6 +65,7 @@ export const TOOL_DEFS: { name: ToolName; description: string; parameters: Recor
   { name: "search_knowledge_base", description: "Busca na base de conhecimento da TRADEON (métodos, playbooks, gestão de risco, glossário e materiais da equipe). Use para conceitos, metodologia e regras da casa.", parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } },
   { name: "find_trade_setups", description: "IA de oportunidades: examina o mercado (velas fechadas, livro de ofertas, regras e funding dos perpétuos) no horizonte pedido (scalp, day, swing, hold), descarta o que não passa nos filtros (liquidez, spread, stop × volatilidade, R:R, quantidade mínima, risco, custos) e devolve até 3 setups com entrada, stop, alvos, R:R, tamanho pela regra de risco, alavancagem, taxas, funding, riscos e invalidação. Pode não haver nenhum — diga isso. Use para 'quero um trade agora', 'setup de scalp', 'as 3 melhores oportunidades', 'risco máximo de 10 USDT'. Nunca invente níveis: use só o que a ferramenta devolver. Nada é enviado à corretora.", parameters: { type: "object", properties: { mode: { type: "string", enum: ["scalp", "day", "swing", "hold"] }, market: { type: "string", enum: ["futures", "spot"] }, symbols: { type: "array", items: { type: "string" }, description: "Bases, ex.: BTC, ETH" }, risk_usdt: { type: "number", description: "Risco máximo por operação em USDT (padrão 10)" }, capital_usdt: { type: "number" }, max_leverage: { type: "integer" }, min_rr: { type: "number" } } } },
   { name: "get_broker_account", description: "Conta da corretora conectada (somente leitura, planos Pro e Max): patrimônio, disponível, P&L não realizado, P&L realizado em 7 dias, posições e ordens abertas, com horário. Use para 'como está minha carteira', 'minhas posições'.", parameters: { type: "object", properties: {} } },
+  { name: "suggest_trade_bot", description: "Escolhe e configura um robô de futuros: moeda, lado (long, short ou neutro), método (DCA, Martingale, Grid ou Combo), alavancagem e capital mínimo, testado em velas reais. Mostra um cartão com Detalhes e Copiar robô. Use quando pedirem para criar, montar ou sugerir um robô ou bot. Não mande argumento que o usuário não pediu: a ferramenta decide. Não cria nada. Planos Pro e Max.", parameters: { type: "object", properties: { method: { type: "string", enum: ["dca", "mart", "grid", "combo"], description: "Só se o usuário pedir um método" }, symbol: { type: "string", description: "Base, ex.: BTC. Só se o usuário escolher a moeda" }, side: { type: "string", enum: ["long", "short"], description: "Só se o usuário pedir" } } } },
   { name: "get_economic_calendar", description: "Calendário econômico (agenda de indicadores macro).", parameters: { type: "object", properties: {} } },
 ];
 
@@ -165,6 +170,12 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
         const s = r.data; const pos = s.positions.map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, mark: p.mark, pnl: p.pnl, pnlPct: p.pnlPct, leverage: p.leverage, sl: p.sl, tp: p.tp }));
         return { result: { exchange: s.exchange, fetchedAt: s.fetchedAt, equityUsd: s.equityUsd, availableUsd: s.availableUsd, unrealizedPnlUsd: s.unrealizedPnlUsd, realizedPnl7dUsd: s.realizedPnl7dUsd, positions: pos, openOrders: s.openOrders.length, partialErrors: s.errors },
           blocks: [{ type: "account", exchange: s.exchange === "bybit" ? "Bybit" : "Binance", equity: s.equityUsd, available: s.availableUsd, upnl: s.unrealizedPnlUsd, rpnl7d: s.realizedPnl7dUsd, positions: pos.slice(0, 6).map((p) => ({ symbol: p.symbol, side: p.side, size: p.size, entry: p.entry, pnl: p.pnl })), openOrders: s.openOrders.length, source: s.exchange === "bybit" ? "Bybit (somente leitura)" : "Binance (somente leitura)", asOf: s.fetchedAt }] };
+      }
+      case "suggest_trade_bot": {
+        const ent = await getEntitlements(); if (!ent) return { result: { error: "plan_required", message: "Entre na sua conta." }, blocks: [] }; const s = a.symbol as string | undefined;
+        const r = await botIdea({ id: ctx.userId, plan: ent.plan, admin: await isAdmin() }, { method: (a.method as "dca" | "mart" | "grid" | "combo" | undefined) ?? null, symbol: s ? (s.endsWith("USDT") ? s : `${s}USDT`) : null, side: (a.side as "long" | "short" | undefined) ?? null });
+        if (!r.ok) return { result: { error: r.code, message: r.message }, blocks: [] };
+        return { result: { conta: r.data.conn.demo ? "demo" : "real", sugestoes: r.data.ideas, moedas_lidas: r.data.scanned, asOf: r.data.asOf, aviso_obrigatorio: IDEA_PROOF, note: "O cartão com Detalhes e Copiar robô aparece abaixo da resposta. min é o capital mínimo em US$; lossPct é a perda no stop em % do capital. Nada foi criado." }, blocks: [{ type: "bot", idea: r.data }] };
       }
       case "get_economic_calendar":
         return { result: { available: false, message: "O calendário econômico ainda não está integrado a uma fonte de dados. Não informe datas ou valores de indicadores sem fonte." }, blocks: [] };

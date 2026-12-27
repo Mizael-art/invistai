@@ -1,3 +1,4 @@
+import type { Strategy } from "@/lib/autoPanel";
 import { cache } from "react";
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase/server";
@@ -50,3 +51,8 @@ export async function spendCredits(kind: SpendKind): Promise<{ ok: boolean; cred
 export interface Referral { code: string; coins: number; used: number; invited: number; paid: number; can_add: boolean }
 /** Código de indicação, Reset Coins e quantas pessoas vieram pelo código (sem dizer quem). */
 export async function myReferral(): Promise<Referral | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("referral_me"); return error ? null : (data as Referral | null); }
+/** Contas do usuário em que um método automático está ligado de verdade (mesma regra do painel Automático: escolhido e com envio ligado). Null se não deu para ler. */
+export async function autoOn(k: Strategy): Promise<{ demo: boolean; real: boolean } | null> {
+  const sb = await getSupabase(); if (!sb) return null; const [c, s] = await Promise.all([sb.from("broker_connections").select("id,exchange,trading_enabled"), sb.from("auto_choices").select("connection_id,strategy")]); if (c.error || s.error) return null;
+  const ids = new Set((s.data ?? []).filter((x) => x.strategy === k).map((x) => x.connection_id)), on = (c.data ?? []).filter((x) => x.trading_enabled && ids.has(x.id)); return { demo: on.some((x) => x.exchange === "demo"), real: on.some((x) => x.exchange !== "demo") };
+}

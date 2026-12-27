@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Coin } from "@/components/ui/Coin";
 import { AutoRefresh } from "./AutoRefresh";
-import { MethodCard } from "@/features/methods/MethodCard";
+import { MethodCard, type MethodOn } from "@/features/methods/MethodCard";
 import { callsToday, coin, health, openPnl, sideText, stats, whenText, type CallLog, type Desk } from "./desk";
 
 const usd = (n: number) => `${n < 0 ? "−" : ""}US$ ${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -14,13 +14,13 @@ const NAMES: Record<string, string> = { bot: "Bot" };
 const status = (c: CallLog) => (c.situacao === "respondida" ? "Respondeu" : c.situacao === "enviada" ? "Analisando" : c.situacao === "falhou" ? "Falhou" : "Sem resposta");
 
 /** Aba Claude: como está a mesa, o que ela vigia, o que decidiu e por quê. Só leitura; tudo simulado. */
-export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
+export function ClaudeDesk({ d, now, on = null }: { d: Desk; now: number; on?: MethodOn }) {
   const mesa = d.contas.mesa ?? { caixa: 0, abertas: [], fechadas: [] }, s = stats(mesa), h = health(d, now);
   const watch = (d.claude?.vigias ?? []).filter((w) => w.estado === "ativa"), calls = (d.claude?.chamadas ?? []).slice(-6).reverse(), closed = [...mesa.fechadas].sort((a, b) => b.saiuEm - a.saiuEm).slice(0, 20);
   const curve = d.curva.map((c) => c[1].mesa).filter((v) => typeof v === "number"), others = Object.entries(d.contas).filter(([k]) => NAMES[k]);
   return (<div className="cld" data-testid="claude-desk">
     <AutoRefresh />
-    <MethodCard id="claude" ok={h.ok} checked={h.ok ? h.text.replace("Bot vigiando. Última conferência", "Funcionando, conferida") : "Com problema agora"} equity={s.eq} start={s.start} curve={curve} copy={!d.historico} stats={d.historico ? [{ k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Acerto", v: s.rate === null ? "—" : `${Math.round(s.rate)}%` }] : [{ k: "Abertos", v: String(mesa.abertas.length) }, { k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Análises hoje", v: String(callsToday(d, now)) }]} />
+    <MethodCard id="claude" on={on} ok={h.ok} checked={h.ok ? h.text.replace("Bot vigiando. Última conferência", "Funcionando, conferida") : "Com problema agora"} equity={s.eq} start={s.start} curve={curve} copy={!d.historico} stats={d.historico ? [{ k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Acerto", v: s.rate === null ? "—" : `${Math.round(s.rate)}%` }] : [{ k: "Abertos", v: String(mesa.abertas.length) }, { k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Análises hoje", v: String(callsToday(d, now)) }]} />
     {!h.ok && <p className="note warn" role="status" data-testid="cld-health">{h.text}</p>}
     <p className="src" data-testid="cld-sim">Conta simulada: preços reais, dinheiro fictício.</p>
     {d.historico && <section className="card a24-lock" data-testid="cld-locked"><h2>Você está vendo o histórico</h2><p className="mt">Os trades abertos, o que a Claude está vigiando, as análises e a cópia para a sua conta são do plano Max.</p><Link className="btn" href="/assinatura">Ver planos</Link></section>}

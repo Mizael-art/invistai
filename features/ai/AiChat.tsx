@@ -111,7 +111,8 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
       <div className="ai-log" aria-live="polite" ref={log}>
         {msgs.length === 0 && <div className="ai-hi"><span className="ai-orb" aria-hidden="true" /><h2>{lang === "en" ? (p.name ? `Hi, ${p.name}.` : "Hi.") : p.name ? `Olá, ${p.name}.` : "Olá."}</h2><p>{lang === "en" ? "What do you want to know about the market?" : "O que você quer saber do mercado?"}</p></div>}
         {msgs.length === 0 && <div className="ai-sug" data-testid="ai-suggestions">{SUGGEST.map((k, i) => <button key={k} type="button" className="ai-sug-i" disabled={busy} onClick={() => send(l[k])}>
-          <span className="ai-sug-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={SUGGEST_IC[i]} /></svg></span>{l[k]}</button>)}</div>}
+          <span className="ai-sug-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={SUGGEST_IC[i]} /></svg></span>{l[k]}</button>)}
+          <Link href="/robos?ia=1" className="ai-sug-i ai-sug-w" data-testid="ai-sug-bot"><span className="ai-sug-ic" aria-hidden="true"><Icon name="bot" size={16} /></span>{lang === "en" ? "Build a trading bot for me" : "Monte um robô de trade para mim"}</Link></div>}
         {msgs.map((m) => m.role === "user"
           ? <div key={m.id} className="ai-msg u" data-testid="ai-user"><p>{m.content}</p></div>
           : <article key={m.id} className="ai-msg a" data-testid="ai-answer">

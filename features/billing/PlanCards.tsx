@@ -13,7 +13,7 @@ const T = {
     tag: { free: "Para treinar sem risco e ver como funciona", pro: "Para usar a IA, criar robôs e operar na sua corretora", max: "Para seguir as Calls VIP e deixar o automático trabalhar" },
     top: {
       free: ["Conta demo: preço real, dinheiro fictício", "30 créditos de IA por dia", "Robôs Grid, DCA e Combo na demo", "Mercado, gráficos, notícias e alertas", "Comunidade, aulas e histórico da IA 24h, Claude e Bot"],
-      pro: ["Tudo do Free", "300 créditos de IA por dia, até 1.200 por semana", "TRADEON AI e IA do gráfico", "Oportunidades: a IA procura trades para você", "Sua Bybit ou Binance conectada, com ordens pelo app", "Crie robôs e use na demo ou na conta real", "Publique seus robôs na vitrine", "Histórico das Calls VIP"],
+      pro: ["Tudo do Free", "300 créditos de IA por dia, até 1.200 por semana", "TRADEON AI e IA do gráfico", "Oportunidades: a IA procura trades para você", "Sua Bybit ou Binance conectada, com ordens pelo app", "Crie robôs e use na demo ou na conta real", "A IA monta o robô para você: moeda, método e configuração", "Publique seus robôs na vitrine", "Histórico das Calls VIP"],
       max: ["Tudo do Pro", "500 créditos de IA por dia, até 2.500 por semana", "Calls VIP ao vivo: entrada, stop e alvo", "Calls VIP automáticas, na demo ou na conta real", "Bot, Claude e IA 24h operando na sua demo", "IA 24h ao vivo, com aviso de cada trade"],
     },
     cmpTitle: "Compare os planos", feature: "Recurso",
@@ -21,7 +21,7 @@ const T = {
       ["Créditos de IA por dia", "30", "300", "500"], ["Créditos de IA por semana", "—", "até 1.200", "até 2.500"],
       ["Mercado, gráficos e notícias", true, true, true], ["Conta demo com ordens e robôs", true, true, true], ["Alertas de preço e notificações", true, true, true], ["Comunidade, ranking e aulas", true, true, true],
       ["TRADEON AI e IA do gráfico", true, true, true], ["Oportunidades IA", false, true, true], ["Conectar corretora (Bybit/Binance)", false, true, true], ["Ordens na conta real, com stop e alvo", false, true, true],
-      ["Robôs Grid, DCA e Combo na conta real", false, true, true], ["Publicar robôs na vitrine", false, true, true],
+      ["Robôs Grid, DCA e Combo na conta real", false, true, true], ["Publicar robôs na vitrine", false, true, true], ["IA que monta robôs para você", false, true, true],
       ["Calls VIP", false, "Histórico", "Ao vivo"], ["Calls VIP automáticas (demo ou real)", false, false, true], ["IA 24h", "Histórico", "Histórico", "Ao vivo + avisos"], ["Claude e Bot", "Histórico", "Histórico", "Ao vivo"], ["Ligar Bot, Claude e IA 24h na sua demo", false, false, true],
     ] as [string, Cell, Cell, Cell][],
     trust: ["7 dias para desistir, com todo o dinheiro de volta", "Cancele quando quiser, sem multa", "Suas chaves de API ficam cifradas e sem saque", "Você continua com acesso até o fim do período pago"],

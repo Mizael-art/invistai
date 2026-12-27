@@ -2,7 +2,7 @@
 import { CTX_TEXT, type Ctx } from "@/lib/ai24/context";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Coin } from "@/components/ui/Coin";
-import { MethodCard } from "@/features/methods/MethodCard";
+import { MethodCard, type MethodOn } from "@/features/methods/MethodCard";
 import { Markdown } from "@/features/ai/Markdown";
 import { ACCOUNT, type Odds, type Overview, type Plan } from "@/lib/ai24/engine";
 import { TF_LABEL, type Section, type Side } from "@/lib/trading/chartRead";
@@ -48,7 +48,7 @@ function Card({ t, live, open, admin }: { t: Trade; live: number | null; open: b
 }
 
 /** Painel da IA 24h: a conta demo com meta, o mercado, o que ela está esperando e tudo que registrou. */
-export function Ai24({ admin, sel }: { admin: boolean; sel: string | null }) {
+export function Ai24({ admin, sel, on = null }: { admin: boolean; sel: string | null; on?: MethodOn }) {
   const [v, setV] = useState<View | null>(null), [err, setErr] = useState<string | null>(null), [live, setLive] = useState<Record<string, number>>({}), [tab, setTab] = useState<"open" | "wait" | "closed">("open"), [only, setOnly] = useState(false);
   const load = useCallback(async () => { try { const r = await fetch("/api/ai24/view", { cache: "no-store" }), j = await r.json(); if (r.ok) { setV(j); setErr(null); } else setErr(j.error); } catch { setErr("net"); }
     try { const t = await fetch("/api/futures/tickers").then((r) => r.json()); setLive(Object.fromEntries((t.tickers ?? []).map((x: { symbol: string; last: number }) => [x.symbol, x.last]))); } catch { /* fica o último preço do ciclo */ } }, []);
@@ -62,7 +62,7 @@ export function Ai24({ admin, sel }: { admin: boolean; sel: string | null }) {
   const list = (x: Trade[]) => { const f = only ? x.filter((t) => t.approved) : x; return f.length ? cards(f) : <div className="card empty"><b>{tab === "open" ? "Nenhuma operação aberta agora." : "Nada encerrado ainda."}</b><span>{tab === "open" ? "Ela só entra quando a vela confirma. Veja em “Esperando” o que está perto." : "Cada operação aparece aqui quando o stop móvel, o alvo ou o prazo encerrar."}</span></div>; };
   const run0: number[] = [ACCOUNT.start]; for (const t of v.closed.filter((x) => x.approved && x.closed_at).sort((a, b) => Date.parse(a.closed_at!) - Date.parse(b.closed_at!))) run0.push(run0[run0.length - 1] + +(t.pnl ?? 0));
   const won = v.closed.filter((t) => t.approved && +t.r! > 0).length, na = v.open.filter((t) => t.approved).length, rate = { k: "Acerto", v: S.a.win === null ? "—" : `${n2(S.a.win, 0)}%` }, done = { k: "Fechados", v: String(S.a.n), s: S.a.n ? `${won} com lucro` : undefined };
-  const top = <MethodCard id="ia24" ok={v.locked || !late} checked={v.locked ? "Funcionando dia e noite" : !run ? "Ainda não rodou" : late ? `Atrasada, última leitura ${ago(run.ran_at)}` : `Funcionando, conferida ${ago(run.ran_at)}`} equity={eq} start={ACCOUNT.start} curve={[...run0, eq]} copy={!v.locked} stats={v.locked ? [done, rate] : [{ k: "Este mês", v: `${sg(mp)}%`, tone: Math.abs(mp) < 0.005 ? "" : mp > 0 ? "up" : "dn" }, { k: "Abertos", v: String(na) }, done]} />;
+  const top = <MethodCard id="ia24" on={on} ok={v.locked || !late} checked={v.locked ? "Funcionando dia e noite" : !run ? "Ainda não rodou" : late ? `Atrasada, última leitura ${ago(run.ran_at)}` : `Funcionando, conferida ${ago(run.ran_at)}`} equity={eq} start={ACCOUNT.start} curve={[...run0, eq]} copy={!v.locked} stats={v.locked ? [done, rate] : [{ k: "Este mês", v: `${sg(mp)}%`, tone: Math.abs(mp) < 0.005 ? "" : mp > 0 ? "up" : "dn" }, { k: "Abertos", v: String(na) }, done]} />;
   if (v.locked) return <div className="a24">{top}
     <section className="card a24-lock" data-testid="a24-locked"><h2>Você está vendo o histórico</h2><p className="mt">Operações abertas, o que ela está esperando, a leitura do mercado e os avisos na hora são do plano Max.</p><a className="btn" href="/assinatura">Ver planos</a></section>
     <div className="row sp a24-bar"><h2 className="a24-sec">Encerradas ({v.closed.length})</h2><label className="a24-only"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Só as da conta</label></div>

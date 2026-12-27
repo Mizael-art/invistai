@@ -50,8 +50,8 @@ export const cryptoProvider: MarketProvider = {
 };
 /** Universo para o scanner: pares em USDT por volume em 24h (exclui stablecoins e tokens alavancados). */
 /** Fora do universo de cripto: ouro tokenizado e ações tokenizadas (não são criptoativos para fins de análise). */
-const NON_CRYPTO = new Set(["XAUT", "PAXG", "MSTRB", "CRCLB", "TSLAB", "AAPLB", "NVDAB", "COINB", "HOODB", "GOOGLB", "AMZNB", "METAB", "SPYB", "QQQB", "MSFTB"]);
-const STABLE = new Set(["USDC", "FDUSD", "TUSD", "BUSD", "DAI", "USDP", "EUR", "AEUR", "USDE", "PYUSD", "XUSD", "USD1", "EURI", "BFUSD", "RLUSD"]);
+export const NON_CRYPTO = new Set(["XAUT", "PAXG", "MSTRB", "CRCLB", "TSLAB", "AAPLB", "NVDAB", "COINB", "HOODB", "GOOGLB", "AMZNB", "METAB", "SPYB", "QQQB", "MSFTB"]);
+export const STABLE = new Set(["USDC", "FDUSD", "TUSD", "BUSD", "DAI", "USDP", "EUR", "AEUR", "USDE", "PYUSD", "XUSD", "USD1", "EURI", "BFUSD", "RLUSD"]);
 export function pickUniverse(json: unknown, limit: number): { symbol: string; quoteVolume: number; changePct: number; price: number }[] {
   const p = z.array(z.unknown()).safeParse(json); if (!p.success) throw new EngineError("invalid_response");
   const out: { symbol: string; quoteVolume: number; changePct: number; price: number }[] = [];
