@@ -2,6 +2,7 @@ import type { Block } from "@/lib/ai/tools";
 import { clock, pct, type Lang } from "@/lib/format";
 import { LineChart } from "@/components/ui/LineChart";
 import { Chg } from "@/components/ui/Chg";
+import { TradeCard } from "@/features/trading/TradeCard";
 import { IdeaCard } from "@/features/tradebots/IdeaCard";
 
 /** Cartões visuais montados a partir dos dados REAIS que as ferramentas retornaram (não do texto do modelo). */
@@ -29,8 +30,8 @@ export function Blocks({ blocks, l, lang }: { blocks: Block[]; l: L; lang: Lang 
     switch (b.type) {
       case "bot": return <section key={i} className="ai-card" data-testid="ai-bot" aria-label="Robô sugerido"><IdeaCard r={b.idea} /></section>;
       case "setups": return (<section key={i} className="ai-card" data-testid="ai-setups" aria-label="Oportunidades">
-        <div className="row sp"><b>Oportunidades · {b.mode}</b><a className="lnk" href="/oportunidades">Abrir e confirmar →</a></div>
-        {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <>{b.items.some((o) => o.fallback) && <p className="note warn" data-testid="ai-fb"><b>Nenhum trade passou nos critérios agora.</b> Este é o melhor que encontrei, mas é mais fraco que o normal. Se entrar, use risco menor.</p>}<ul className="ai-setups">{b.items.map((o) => (
+        {!b.items.some((o) => o.op) && <div className="row sp"><b>Oportunidades · {b.mode}</b><a className="lnk" href="/oportunidades">Abrir e confirmar →</a></div>}
+        {b.items.length === 0 ? <p className="mt">Nenhuma operação atende aos critérios agora ({b.scanned} ativos examinados).</p> : <>{b.items.some((o) => o.fallback) && <p className="note warn" data-testid="ai-fb"><b>Nenhum trade passou nos critérios agora.</b> Este é o melhor que encontrei, mas é mais fraco que o normal. Se entrar, use risco menor.</p>}{b.items.some((o) => o.op) && <div className="bi">{b.items.map((o) => o.op && <TradeCard key={o.op.id} op={o.op} />)}</div>}<ul className="ai-setups">{b.items.filter((o) => !o.op).map((o) => (
           <li key={o.rank}><b>{o.rank}. {o.display}</b> <span className={`dirb ${o.side}`}>{o.side === "long" ? "Long" : "Short"}</span> <span className="src">{o.setup}</span>
             <div className="num src">Entrada {nb(o.entry)} · Stop {nb(o.stop)} · Alvos {o.targets.map(nb).join(" / ")} · R:R {nb(o.rr)} · {nb(o.qty)} un. · risco {nb(o.lossAtStop)} USDT{o.leverage > 1 ? ` · ${o.leverage}x` : ""} · {o.status === "pronta" ? "pronta" : "aguardando entrada"}</div></li>))}</ul></>}
         <Src b={b} l={l} lang={lang} /></section>);

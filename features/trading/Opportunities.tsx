@@ -1,5 +1,6 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TRADE_KEY } from "./TradeCard";
 import { SetupCard } from "./SetupCard";
 import { TradeTicket } from "./TradeTicket";
 import type { ConnLite, Mode, Opportunity, Result } from "./types";
@@ -18,6 +19,8 @@ export function Opportunities({ conns }: { conns: ConnLite[]; defaultCapital?: n
   const [res, setRes] = useState<R | null>(null); const [state, setState] = useState<"idle" | "loading" | "error">("idle"); const [err, setErr] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null); const [ticket, setTicket] = useState<Opportunity | null>(null); const top = useRef<HTMLDivElement>(null);
   const send = conns.find((c) => c.tradingEnabled) ?? null;
+  // Vindo do "Copiar trade" no chat da IA: abre a ordem já preenchida, uma vez.
+  useEffect(() => { if (!/[?&]copiar=1/.test(location.search)) return; try { const o = JSON.parse(sessionStorage.getItem(TRADE_KEY) ?? "null") as Opportunity | null; sessionStorage.removeItem(TRADE_KEY); history.replaceState(null, "", "/oportunidades"); if (o?.symbol && o.targets?.length && o.sizing?.qty > 0) { setMode(o.mode); setTicket(o); } } catch { /* nada para copiar */ } }, []);
   async function run(extra: Record<string, unknown> = {}) {
     const r = await fetch("/api/trading/opportunities", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, ...extra }) });
     const j = await r.json().catch(() => ({ error: "unavailable" })); if (!r.ok) throw new Error(j.error === "analysis_quota" && j.credits ? creditsOut(j.credits, "analysis") : ERR[j.error] ?? ERR.unavailable); if (j.credits) tellCredits(j.credits.left); return j as R;

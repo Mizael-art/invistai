@@ -26,7 +26,7 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
   const box = useRef<HTMLDivElement>(null); const clientId = useRef(newId()); const [busy, setBusy] = useState(false); const [sent, setSent] = useState<Sent | null>(null);
   useEffect(() => { box.current?.focus(); const k = (e: KeyboardEvent) => e.key === "Escape" && onClose(); document.addEventListener("keydown", k); return () => document.removeEventListener("keydown", k); }, [onClose]);
   const s = useMemo(() => sizePosition({ side: op.side, entry: op.entry, stop: op.stop, riskUsd: risk, capitalUsd: null, maxLeverage: op.sizing.leverage, feeRate: op.feeRate, slipPct: type === "mercado" ? op.slipPct : 0, rules: op.rulesVerified ? { qtyStep: 0, minQty: 0, minNotional: 0, tickSize: 0, maxLeverage: null, verified: true } : null, market: op.market }), [op, risk, type]);
-  const c0 = conns.find((x) => x.id === conn) ?? null;
+  const c0 = conns.find((x) => x.id === conn) ?? null, velho = Math.floor((Date.now() - Date.parse(op.analyzedAt)) / 60_000);
   const qty = risk === op.riskUsd ? op.sizing.qty : s.qty; const lev = Math.max(1, c0?.tradingEnabled ? Math.min(op.sizing.leverage, c0.maxLeverage) : op.sizing.leverage); const notional = qty * op.entry; const margin = op.market === "futures" ? notional / lev : notional;
   const loss = qty * Math.abs(op.entry - op.stop) + notional * op.feeRate * 2 + (type === "mercado" ? notional * op.slipPct / 100 : 0);
   const over = loss > op.riskUsd * 1.02;
@@ -49,11 +49,12 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
   return (<div className="tt-ov" role="presentation" onClick={(e) => e.target === e.currentTarget && onClose()}>
     <div className="tt" role="dialog" aria-modal="true" aria-labelledby="tt-h" tabIndex={-1} ref={box} data-testid="trade-ticket">
       <div className="row sp"><h2 id="tt-h">Confirmar trade</h2><button type="button" className="ic" aria-label="Fechar" onClick={onClose}>✕</button></div>
+      {velho > 10 && <p className="note warn" role="status" data-testid="tt-old">Este trade foi montado há {velho < 60 ? `${velho} min` : `${Math.floor(velho / 60)} h`}. Confira o preço de agora antes de enviar.</p>}
       <div className="tt-acc">
         <label className="field"><span>Corretora e conta de destino</span>
-          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "bybit" ? "Bybit" : "Binance"}{x.label ? ` · ${x.label}` : ""}{x.env === "testnet" ? " (testnet)" : ""}{x.tradingEnabled ? " — envio ligado" : x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
+          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "demo" ? "Conta demo" : `${x.exchange === "bybit" ? "Bybit" : "Binance"}${x.label ? ` · ${x.label}` : ""}`}{x.env === "testnet" ? " (testnet)" : ""}{x.tradingEnabled ? " — envio ligado" : x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
             : <span className="src">Nenhuma corretora conectada. <a className="lnk" href="/corretora">Conectar</a></span>}</label>
-        {c?.env === "testnet" ? <span className="bd" data-testid="tt-env">Testnet</span> : <span className="bd r" data-testid="tt-env">Conta real</span>}
+        {c?.exchange === "demo" ? <span className="bd" data-testid="tt-env">Dinheiro fictício</span> : c?.env === "testnet" ? <span className="bd" data-testid="tt-env">Testnet</span> : <span className="bd r" data-testid="tt-env">Conta real</span>}
       </div>
       <dl className="tt-g">
         <div><dt>Ativo e direção</dt><dd><b>{op.display}</b> <span className={`dirb ${op.side}`}>{op.side === "long" ? "Long" : "Short"}</span></dd></div>

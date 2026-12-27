@@ -7,7 +7,7 @@ import { fetchForexPairs } from "@/services/market/forex";
 import { getAssetNews, getLatestNews } from "@/services/news";
 import { listFavorites } from "@/services/favorites";
 import { toItems } from "@/lib/favorites";
-import { findOpportunities, DEFAULT_REQ, type Mode } from "@/lib/trading/opportunities";
+import { findOpportunities, DEFAULT_REQ, type Mode, type Opportunity } from "@/lib/trading/opportunities";
 import { aiCredits, getEntitlements, spendCredits } from "@/services/subscription";
 import { can, COST, creditsOut } from "@/lib/plans";
 import { activeAccount, loadSnapshot } from "@/services/broker";
@@ -25,7 +25,7 @@ export type Block =
   | { type: "compare"; items: { symbol: string; currency: string; price: number | null; changePct24h: number | null; score: number; verdict: string; regime: string }[]; source: string; asOf: string }
   | { type: "news"; items: { title: string; source: string; url: string; publishedAt: string }[]; source: string; asOf: string }
   | { type: "overview"; items: { symbol: string; name: string; price: number; changePct24h: number | null; currency: string }[]; source: string; asOf: string }
-  | { type: "setups"; mode: string; items: { rank: number; display: string; side: "long" | "short"; setup: string; entry: number; stop: number; targets: number[]; rr: number; qty: number; lossAtStop: number; leverage: number; status: string; score: number; fallback?: boolean }[]; scanned: number; source: string; asOf: string }
+  | { type: "setups"; mode: string; items: { rank: number; display: string; side: "long" | "short"; setup: string; entry: number; stop: number; targets: number[]; rr: number; qty: number; lossAtStop: number; leverage: number; status: string; score: number; fallback?: boolean; /** trade completo, para o cartão e o "Copiar trade" (conversas antigas não têm) */ op?: Opportunity }[]; scanned: number; source: string; asOf: string }
   | { type: "account"; exchange: string; equity: number | null; available: number | null; upnl: number | null; rpnl7d: number | null; positions: { symbol: string; side: string; size: number; entry: number; pnl: number | null }[]; openOrders: number; source: string; asOf: string }
   | { type: "bot"; idea: IdeaResult };
 export interface ToolCtx { userId: string; lang: "pt" | "en"; kb?: (q: string) => Promise<{ title: string; source: string | null; content: string }[]> }
@@ -158,7 +158,7 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
         const r = await findOpportunities({ ...DEFAULT_REQ, mode: a.mode as Mode, market: a.market as "futures" | "spot", symbols: (a.symbols as string[] | undefined)?.length ? (a.symbols as string[]).map((x) => x.replace(/USDT$/, "")) : null,
           riskUsd: a.risk_usdt as number, capitalUsd: (a.capital_usdt as number | undefined) ?? null, maxLeverage: a.max_leverage as number, minRR: (a.min_rr as number | undefined) ?? null, allowFallback: true });
         if (!adm && !(await spendCredits("analysis")).ok) return { result: { error: "analysis_quota", message: "Os créditos de IA acabaram." }, blocks: [] };
-        const items = r.opportunities.map((o) => ({ rank: o.rank, display: o.display, side: o.side, setup: o.setup, entry: o.entry, stop: o.stop, targets: o.targets, rr: o.rr, qty: o.sizing.qty, lossAtStop: Number(o.sizing.lossAtStop.toFixed(2)), leverage: o.sizing.leverage, status: o.status, score: o.score, fallback: o.fallback }));
+        const items = r.opportunities.map((o) => ({ rank: o.rank, display: o.display, side: o.side, setup: o.setup, entry: o.entry, stop: o.stop, targets: o.targets, rr: o.rr, qty: o.sizing.qty, lossAtStop: Number(o.sizing.lossAtStop.toFixed(2)), leverage: o.sizing.leverage, status: o.status, score: o.score, fallback: o.fallback, op: o }));
         return { result: { ...r, opportunities: r.opportunities.map((o) => ({ ...o, sizing: { qty: o.sizing.qty, notional: o.sizing.notional, leverage: o.sizing.leverage, margin: o.sizing.margin, lossAtStop: o.sizing.lossAtStop, feesEst: o.sizing.feesEst } })), note: "Para operar, o usuário abre /oportunidades e confirma no ticket. A TRADEON ainda não envia ordens." },
           blocks: [{ type: "setups", mode: r.request.mode, items, scanned: r.scanned, source: r.source, asOf: r.generatedAt }] };
       }

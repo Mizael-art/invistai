@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Coin } from "@/components/ui/Coin";
+import { Side } from "@/components/ui/Side";
 import { IDEA_PROOF, METHOD_NAME, type BotIdea, type IdeaResult } from "@/lib/tradebots/idea";
 
 const nf = (v: number, d = 1) => Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: d }), pc = (v: number) => `${nf(v)}%`;
@@ -14,7 +15,7 @@ export function IdeaCard({ r, onCopy }: { r: IdeaResult; onCopy?: (i: BotIdea) =
   const router = useRouter(), [open, setOpen] = useState<string | null>(null), velho = Date.now() - Date.parse(r.asOf) > 3600e3;
   const copy = (i: BotIdea) => { if (onCopy) return onCopy(i); try { sessionStorage.setItem(COPY_KEY, JSON.stringify(i)); } catch { /* sem armazenamento: abre a tela normal */ } router.push("/robos?copiar=1"); };
   return (<div className="bi" data-testid="bi">{r.ideas.map((i, n) => { const key = `${i.symbols.join()}${i.method}`, on = open === key; return (<article key={key} className={n ? "bi-i" : "bi-i first"} data-testid={`bi-${n}`}>
-    <header><span className="bi-c">{i.symbols.map((s) => <Coin key={s} symbol={s} size={38} />)}</span><div><b>{i.symbols.map((s) => s.replace("USDT", "")).join(" + ")}</b><span>{METHOD_NAME[i.method]}</span></div><em className={`bi-s ${i.side}`}>{i.side === "long" ? "Long" : i.side === "short" ? "Short" : "Neutro"} {i.leverage}x</em></header>
+    <header><span className="bi-c">{i.symbols.map((s) => <Coin key={s} symbol={s} size={38} />)}</span><div><b>{i.symbols.map((s) => s.replace("USDT", "")).join(" + ")}</b><span>{METHOD_NAME[i.method]}</span></div><Side side={i.side} lev={i.leverage} /></header>
     <dl className="bi-k"><div><dt>Capital mínimo</dt><dd className="num" data-testid={`bi-min-${n}`}>US$ {nf(i.min, 0)}</dd></div><div><dt>Se bater no stop</dt><dd className="num dn">−{pc(i.lossPct)} do capital</dd></div></dl>
     {!i.passed && <p className="note warn">Esta configuração não deu lucro nas duas partes do teste.</p>}
     {on && <div className="bi-d" id={`bi-d-${n}`} data-testid={`bi-d-${n}`}><p>{i.why}</p><dl>{rows(i).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}<div><dt>Alavancagem</dt><dd>{i.leverage}x</dd></div></dl>
