@@ -41,9 +41,12 @@ export async function listPlanEvents(limit = 20) {
   const { data } = await sb.from("subscription_events").select("from_plan,to_plan,from_status,to_status,reason,created_at").eq("user_id", u.id).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []) as { from_plan: string | null; to_plan: string | null; from_status: string | null; to_status: string | null; reason: string; created_at: string }[];
 }
-type CreditRow = { plan: PlanId; day_used: number; day_max: number; day_left: number; week_used: number; week_max: number | null; week_left: number | null; left: number; allowed?: boolean };
-const cr = (r: CreditRow | null): Credits | null => r ? { plan: r.plan, dayUsed: r.day_used, dayMax: r.day_max, dayLeft: r.day_left, weekUsed: r.week_used, weekMax: r.week_max, weekLeft: r.week_left, left: r.left } : null;
+type CreditRow = { plan: PlanId; day_used: number; day_max: number; day_left: number; week_used: number; week_max: number | null; week_left: number | null; left: number; coins?: number; allowed?: boolean };
+const cr = (r: CreditRow | null): Credits | null => r ? { plan: r.plan, dayUsed: r.day_used, dayMax: r.day_max, dayLeft: r.day_left, weekUsed: r.week_used, weekMax: r.week_max, weekLeft: r.week_left, left: r.left, coins: r.coins ?? 0 } : null;
 /** Créditos de IA da conta logada (chat, gráfico e Oportunidades gastam do mesmo lugar). */
 export async function aiCredits(): Promise<Credits | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("ai_credits"); return error ? null : cr(data as CreditRow | null); }
 /** Desconta de forma atômica no banco. Análise: chamar só depois de pronta (falha não gasta). credits null = banco fora do ar. */
 export async function spendCredits(kind: SpendKind): Promise<{ ok: boolean; credits: Credits | null }> { const sb = await getSupabase(); if (!sb) return { ok: false, credits: null }; const { data, error } = await sb.rpc("ai_spend", { p_kind: kind }); const r = error ? null : (data as CreditRow | null); return { ok: !!r?.allowed, credits: cr(r) }; }
+export interface Referral { code: string; coins: number; used: number; invited: number; paid: number; can_add: boolean }
+/** Código de indicação, Reset Coins e quantas pessoas vieram pelo código (sem dizer quem). */
+export async function myReferral(): Promise<Referral | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("referral_me"); return error ? null : (data as Referral | null); }

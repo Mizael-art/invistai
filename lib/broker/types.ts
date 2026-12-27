@@ -15,6 +15,8 @@ export interface AccountSnapshot {
   equityUsd: number | null; availableUsd: number | null; unrealizedPnlUsd: number | null; realizedPnl7dUsd: number | null;
   balances: Balance[]; positions: Position[]; openOrders: OpenOrder[]; trades: Trade[]; closedPnl: ClosedPnl[];
   errors: { section: string; code: string }[];
+  /** Lucro ou perda já fechado desde o começo da conta, quando a corretora informa. */
+  realizedAllUsd?: number | null;
   /** Margem isolada: na conta inteira (true/false) ou só nestes contratos (lista). */
   isolated?: boolean | string[];
 }

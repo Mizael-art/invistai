@@ -8,6 +8,8 @@ import { getPrefsFor } from "@/services/preferences";
 import { NEWS_CATEGORIES } from "@/services/news/categories";
 import { NOTIFICATION_CATEGORIES } from "@/schemas/preferences";
 import { clock } from "@/lib/format";
+import { myReferral } from "@/services/subscription";
+import { ReferralCard } from "@/features/credits/Referral";
 import { ProfileForm } from "@/features/profile/ProfileForm";
 import { AppPrefs } from "@/features/profile/AppPrefs";
 import { SecurityCard } from "@/features/security/SecurityCard";
@@ -22,7 +24,7 @@ export default async function Perfil() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=%2Fperfil");                       // o middleware já protege; defesa extra
   const { lang, themePref, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
-  const [profile, prefs] = await Promise.all([getProfile(user.id), getPrefsFor(user.id)]);
+  const [profile, prefs, ref] = await Promise.all([getProfile(user.id), getPrefsFor(user.id), myReferral()]);
   const name = profile.name ?? user.name ?? "", initials = ((name || user.email || "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase()) || "?";
   return (<>
     <div><h1>{tr("pf.title")}</h1><p className="mt">{tr("pf.sub")}</p></div>
@@ -33,6 +35,7 @@ export default async function Perfil() {
           {user.createdAt && <span className="src">{tr("pf.since", { date: clock(user.createdAt, lang).split(",")[0] })}</span>}</div></div>
       {!user.emailConfirmed && <ResendConfirmation labels={{ btn: labels["rs.btn"], wait: labels["rs.wait"], busy: labels["rs.busy"], sent: labels["rs.sent"], fail: labels["rs.fail"], rate: labels["rs.rate"], notConfigured: labels["rs.notConfigured"] }} />}
     </div>
+    {ref && <ReferralCard r={ref} />}
     <div className="grid g2 pfg">
       <div className="card"><ProfileForm name={name} phone={profile.phone ?? ""} email={user.email ?? ""} labels={labels} /></div>
       <div className="card"><AppPrefs theme={themePref} lang={lang} labels={labels} /></div>

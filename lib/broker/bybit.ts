@@ -71,7 +71,7 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
   const cp: ClosedPnl[] = closed.map(closedOf);
   return { exchange: "bybit", fetchedAt: new Date().toISOString(), permissions: perms,
     equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: acct ? num(acct.totalAvailableBalance) : null, unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
-    realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
+    realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0), realizedAllUsd: allTime(acct?.coin),
     balances, positions: pos, openOrders: ord, trades: [...tr(execLinear, "Futuros USDT"), ...tr(execSpot, "Spot")].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors, isolated: acctMode === "isolated" };
 }
 
@@ -207,4 +207,8 @@ export async function bybitLeverage(c: Creds, symbol: string, lev: number): Prom
 export async function bybitMargin(c: Creds, symbol: string, amount: string): Promise<void> {
   const r = await raw(c, "POST", "/v5/position/add-margin", {}, { category: "linear", symbol, margin: amount, positionIdx: 0 });
   if (r.retCode !== 0) throw new ExchangeReject(`${r.retMsg ?? "margem recusada"} (${r.retCode})`);
+}
+/** Acumulado da conta inteira, como a Bybit informa por moeda. Só USDT e USDC, que valem dólar; sem nenhuma das duas, não há número. */
+export function allTime(coins: unknown): number | null {
+  const v = (Array.isArray(coins) ? (coins as Record<string, unknown>[]) : []).filter((x) => x.coin === "USDT" || x.coin === "USDC").map((x) => num(x.cumRealisedPnl)).filter((x): x is number => x !== null); return v.length ? v.reduce((a, x) => a + x, 0) : null;
 }

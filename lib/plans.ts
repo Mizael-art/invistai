@@ -9,7 +9,7 @@ export type Feature = (typeof FEATURES)[number];
 export const COST = { message: 5, analysis: 15 } as const;
 export type SpendKind = keyof typeof COST;
 export const CREDITS: Record<PlanId, { day: number; week: number | null }> = { free: { day: 30, week: null }, pro: { day: 300, week: 1200 }, max: { day: 500, week: 2500 } };
-export interface Credits { plan: PlanId; dayUsed: number; dayMax: number; dayLeft: number; weekUsed: number; weekMax: number | null; weekLeft: number | null; left: number }
+export interface Credits { plan: PlanId; dayUsed: number; dayMax: number; dayLeft: number; weekUsed: number; weekMax: number | null; weekLeft: number | null; left: number; /** Reset Coins guardadas */ coins: number }
 /** Por que não deu para gastar, em uma frase: diz o que falta e quando volta. */
 export function creditsOut(c: Pick<Credits, "left" | "dayLeft" | "weekLeft">, kind: SpendKind, en = false): string {
   const week = c.weekLeft !== null && c.weekLeft < COST[kind] && c.weekLeft <= c.dayLeft;

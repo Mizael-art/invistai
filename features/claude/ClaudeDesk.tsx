@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { Coin } from "@/components/ui/Coin";
-import { LineChart } from "@/components/ui/LineChart";
 import { AutoRefresh } from "./AutoRefresh";
-import { TestLink } from "@/features/backtest/TestLink";
+import { MethodCard } from "@/features/methods/MethodCard";
 import { callsToday, coin, health, openPnl, sideText, stats, whenText, type CallLog, type Desk } from "./desk";
 
 const usd = (n: number) => `${n < 0 ? "−" : ""}US$ ${Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -17,28 +16,21 @@ const status = (c: CallLog) => (c.situacao === "respondida" ? "Respondeu" : c.si
 /** Aba Claude: como está a mesa, o que ela vigia, o que decidiu e por quê. Só leitura; tudo simulado. */
 export function ClaudeDesk({ d, now }: { d: Desk; now: number }) {
   const mesa = d.contas.mesa ?? { caixa: 0, abertas: [], fechadas: [] }, s = stats(mesa), h = health(d, now);
-  const watch = (d.claude?.vigias ?? []).filter((w) => w.estado === "ativa"), calls = (d.claude?.chamadas ?? []).slice(-15).reverse(), closed = [...mesa.fechadas].sort((a, b) => b.saiuEm - a.saiuEm).slice(0, 20);
+  const watch = (d.claude?.vigias ?? []).filter((w) => w.estado === "ativa"), calls = (d.claude?.chamadas ?? []).slice(-6).reverse(), closed = [...mesa.fechadas].sort((a, b) => b.saiuEm - a.saiuEm).slice(0, 20);
   const curve = d.curva.map((c) => c[1].mesa).filter((v) => typeof v === "number"), others = Object.entries(d.contas).filter(([k]) => NAMES[k]);
   return (<div className="cld" data-testid="claude-desk">
     <AutoRefresh />
-    <div className="page-h"><h1>Claude</h1><TestLink m="claude" /></div>
-    <p className="mt" style={{ margin: 0 }} data-testid="cld-sim">Conta simulada: preços reais, dinheiro de teste. Nenhuma ordem vai para a corretora.</p>
+    <MethodCard id="claude" ok={h.ok} checked={h.ok ? h.text.replace("Bot vigiando. Última conferência", "Funcionando, conferida") : "Com problema agora"} equity={s.eq} start={s.start} curve={curve} copy={!d.historico} stats={d.historico ? [{ k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Acerto", v: s.rate === null ? "—" : `${Math.round(s.rate)}%` }] : [{ k: "Abertos", v: String(mesa.abertas.length) }, { k: "Fechados", v: String(s.n), s: s.n ? `${s.w} com lucro` : undefined }, { k: "Análises hoje", v: String(callsToday(d, now)) }]} />
+    {!h.ok && <p className="note warn" role="status" data-testid="cld-health">{h.text}</p>}
+    <p className="src" data-testid="cld-sim">Conta simulada: preços reais, dinheiro fictício.</p>
     {d.historico && <section className="card a24-lock" data-testid="cld-locked"><h2>Você está vendo o histórico</h2><p className="mt">Os trades abertos, o que a Claude está vigiando, as análises e a cópia para a sua conta são do plano Max.</p><Link className="btn" href="/assinatura">Ver planos</Link></section>}
-    <p className={`note${h.ok ? "" : " warn"}`} role="status" data-testid="cld-health">{h.text}</p>
-    <div className="cv-kpis">
-      <div className="card cv-kpi"><span className="src">Saldo da Claude</span><b className="num">{usd(s.eq)}</b><small className={`src ${tone(s.eq - s.start)}`}>{pc(s.pct)} desde o início</small></div>
-      {!d.historico && <div className="card cv-kpi"><span className="src">Trades abertos</span><b className="num">{mesa.abertas.length}</b><small className="src">Resultado aberto {usd(mesa.abertas.reduce((x, p) => x + openPnl(p), 0))}</small></div>}
-      <div className="card cv-kpi"><span className="src">Trades fechados</span><b className="num">{s.n}</b><small className="src">{s.rate === null ? "Ainda sem histórico" : `${s.w} com lucro (${Math.round(s.rate)}%)`}</small></div>
-      {!d.historico && <div className="card cv-kpi"><span className="src">Chamadas hoje</span><b className="num">{callsToday(d, now)} de 8</b><small className="src">3 fixas e até 5 quando algo dispara</small></div>}
-    </div>
-    {curve.length > 1 && <section className="card"><h2 className="cv-h">Saldo ao longo do tempo</h2><LineChart values={curve} height={180} label={`Saldo da Claude, de ${usd(curve[0])} a ${usd(curve[curve.length - 1])}`} labels={{ max: usd(Math.max(...curve)), min: usd(Math.min(...curve)), start: when(d.curva[0][0] * 1e3), end: "agora" }} /></section>}
     {!d.historico && <><section className="card"><h2 className="cv-h">Trades abertos</h2>{!mesa.abertas.length ? <p className="mt">Nenhum trade aberto. A Claude só entra depois de confirmar numa segunda análise.</p> : mesa.abertas.map((p) => { const r = openPnl(p); return (
       <article key={p.moeda} className="cld-item"><div className="cld-top"><Coin symbol={coin(p.moeda)} /><div><b>{coin(p.moeda)}</b><span className="src">{sideText(p.lado)} · {when(p.em)}</span></div><b className={`num ${tone(r)}`}>{usd(r)}</b></div>
         <dl className="cld-lv"><div><dt>Entrada</dt><dd>{px(p.entrada)}</dd></div><div><dt>Agora</dt><dd>{px(p.agora)}</dd></div><div><dt>Stop</dt><dd>{px(p.stop)}</dd></div><div><dt>Alvo</dt><dd>{p.alvo ? px(p.alvo) : "Stop móvel"}</dd></div></dl><p className="mt">{p.setup}</p></article>); })}</section>
-    <section className="card"><h2 className="cv-h">O que o bot está vigiando para ela</h2>{!watch.length ? <p className="mt">Nenhuma vigia ativa.</p> : watch.map((w) => (
+    <section className="card"><h2 className="cv-h">O que ela está esperando</h2>{!watch.length ? <p className="mt">Nada no momento. Ela procura de novo na próxima análise.</p> : watch.map((w) => (
       <article key={w.id} className="cld-item"><div className="cld-top"><Coin symbol={coin(w.moeda)} /><div><b>{coin(w.moeda)}: {sideText(w.lado).toLowerCase()}</b><span className="src">{w.etapa > 1 ? "Falta a confirmação" : "Primeira análise"} · vale até {when(w.expira)}</span></div></div>
         <p>Chamar a Claude quando {whenText(w, px)}{w.invalida ? `. Desiste se passar de ${px(w.invalida)}` : ""}.</p><p className="mt">{w.nota}</p></article>))}</section>
-    <section className="card"><h2 className="cv-h">Diário das análises</h2>{!calls.length ? <p className="mt">Nenhuma análise ainda.</p> : calls.map((c) => (
+    <section className="card"><h2 className="cv-h">Últimas análises</h2>{!calls.length ? <p className="mt">Nenhuma análise ainda.</p> : calls.map((c) => (
       <article key={c.id} className="cld-item"><div className="cld-top"><div><b>{KIND[c.tipo] ?? c.tipo}{c.moeda ? `: ${coin(c.moeda)}` : ""}</b><span className="src">{when(c.em)}</span></div><span className={`src ${c.situacao === "falhou" || c.situacao === "sem resposta" ? "dn" : ""}`}>{status(c)}</span></div>
         {c.leitura && <p>{c.leitura}</p>}{c.trade && <p><b>Trade {c.trade}</b></p>}{c.erro && <p className="mt">{c.erro}</p>}{!!c.notas?.length && <ul className="cld-notes">{c.notas.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         {d.sessoes[c.id]?.startsWith("https://claude.ai/") && <a href={d.sessoes[c.id]} target="_blank" rel="noopener noreferrer">Ver a análise completa</a>}</article>))}</section></>}

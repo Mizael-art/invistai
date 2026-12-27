@@ -9,6 +9,7 @@ import { Blocks } from "./Blocks";
 import { UpgradeModal } from "./UpgradeModal";
 import { Icon } from "@/components/ui/Icon";
 import { ModelPicker, useAiModel } from "./ModelPicker";
+import { tellCredits } from "@/features/credits/CreditsPill";
 
 type L = Record<string, string>;
 export interface Msg { id: string; role: "user" | "assistant"; content: string; blocks: Block[]; saved: boolean; created_at: string; pending?: boolean; by?: string; switched?: boolean }
@@ -70,11 +71,11 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         setMsgs((m) => [...m.map((x) => (x.id === tmp.id ? { ...x, id: j.userMessage.id, pending: false } : x)), j.message]);
-        if (j.credits) setCredits(j.credits);
+        if (j.credits) { setCredits(j.credits); tellCredits(j.credits.left); }
         track(j.conversationId, msg);
       } else {
         setMsgs((m) => m.filter((x) => x.id !== tmp.id)); setText(msg);
-        if (r.status === 402) { if (j.credits) setCredits(j.credits); setLock(true); }
+        if (r.status === 402) { if (j.credits) { setCredits(j.credits); tellCredits(j.credits.left); } setLock(true); }
         else setErr(j.error === "rate_limited" ? l["ai.rate"] : j.error === "ai_not_configured" ? l["ai.notConfigured"] : r.status === 401 ? l["ai.session"] : l["ai.fail"]);
         if (j.conversationId) track(j.conversationId, msg);
       }

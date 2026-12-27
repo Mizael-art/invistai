@@ -31,7 +31,7 @@ const session = (email) => {
 const BILLING_SECRET = "test-billing-secret-0123456789abcdef-0123";
 const grants = new Map(); // user_id -> { plan_id, expires_at, note }
 const subs = new Map(), payments = [], subEvents = [], aiUsage = new Map(), webhookEvents = new Set();
-const CRED = { free: [30, null], pro: [300, 1200], max: [500, 2500] }; const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
+const coinsOf = new Map(), refOf = new Map(), CRED = { free: [30, null], pro: [300, 1200], max: [500, 2500] }; const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
 const paidPlan = (uid) => { const s = subs.get(uid); return s && ["pro", "max"].includes(s.plan_id) && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || new Date(s.current_period_end) > new Date()) ? s.plan_id : "free"; };
 const liveGrant = (uid) => { const g = grants.get(uid); return g && (!g.expires_at || new Date(g.expires_at) > new Date()) ? g : null; };
 const RANK = { free: 0, pro: 1, max: 2 };
@@ -67,6 +67,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/__finder") return send(200, { signals: finder.signals, runs: finder.runs, alerts: [...finder.alerts.entries()], push: finder.push, notifs: notifs.filter((n) => n.kind.startsWith("call_signal")) });
   if (u.pathname === "/__train") return send(200, train);
   if (u.pathname === "/__ai") return send(200, { ...aiTables, rpc: aiRpc });
+  if (u.pathname === "/__coins") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()); if (!us) return send(404, {}); coinsOf.set(us.id, +u.searchParams.get("n")); return send(200, { ok: true }); }
   if (u.pathname === "/__ai_usage") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()); if (!us) return send(404, {}); aiUsage.set(us.id, +(u.searchParams.get("used") || 0)); return send(200, { ok: true }); }
   if (u.pathname === "/__billing") return send(200, { subs: Object.fromEntries(subs), payments, subEvents, aiUsage: Object.fromEntries(aiUsage), webhookEvents: [...webhookEvents] });
   if (u.pathname === "/__demo_state") { const us = lookup((u.searchParams.get("email") || "").toLowerCase()), r = us && (globalThis.__demo ||= new Map()).get(us.id); if (!r) return send(404, {}); Object.assign(r.state, await readBody(req)); r.version++; return send(200, { ok: true }); }
@@ -220,9 +221,14 @@ http.createServer(async (req, res) => {
   if (["/rest/v1/subscriptions", "/rest/v1/subscription_payments", "/rest/v1/subscription_events", "/rest/v1/ai_usage"].includes(u.pathname) && req.method !== "GET") return send(403, { code: "42501", message: "permission denied" });
   if (u.pathname === "/rest/v1/subscription_payments" && req.method === "GET") { const sub = subOf(req); return send(200, payments.filter((p) => p.user_id === sub).slice().reverse().map(({ user_id, ...r }) => r)); }
   if (u.pathname === "/rest/v1/subscription_events" && req.method === "GET") { const sub = subOf(req); return send(200, subEvents.filter((p) => p.user_id === sub).slice().reverse().map(({ user_id, ...r }) => r)); }
+  if (["referral_me", "referral_apply", "referral_exists", "credits_reset"].some((x) => u.pathname === `/rest/v1/rpc/${x}`)) {   // indicação: a regra de verdade é testada no PGlite
+    const fn = u.pathname.split("/").pop(), b = await readBody(req), sub = subOf(req), bad = (m) => send(400, { code: "22023", message: m }); if (fn === "referral_exists") return send(200, b.p_code === "AMIGO2"); if (!sub) return send(401, { code: "28000", message: "not_authenticated" });
+    if (fn === "referral_me") return send(200, { code: "K7M2PQ", coins: coinsOf.get(sub) ?? 0, used: 0, invited: 4, paid: 1, can_add: !refOf.has(sub) }); if (fn === "referral_apply") { if (b.p_code.toUpperCase() !== "AMIGO2") return bad("bad_code"); refOf.set(sub, 1); return send(200, null); }
+    if (!(aiUsage.get(sub) || 0)) return bad("full"); if (!(coinsOf.get(sub) > 0)) return bad("no_coins"); coinsOf.set(sub, coinsOf.get(sub) - 1); aiUsage.set(sub, 0); return send(200, {});
+  }
   if (u.pathname === "/rest/v1/rpc/ai_credits" || u.pathname === "/rest/v1/rpc/ai_spend") {   // aiUsage guarda créditos gastos hoje (= na semana, no teste)
     const sub = subOf(req); if (!sub) return send(401, { code: "28000", message: "not_authenticated" });
-    const p = curPlan(sub), [d, w] = CRED[p], view = (n) => ({ plan: p, day_used: n, day_max: d, day_left: Math.max(d - n, 0), week_used: n, week_max: w, week_left: w === null ? null : Math.max(w - n, 0), left: Math.max(Math.min(d - n, w === null ? Infinity : w - n), 0) }), used = aiUsage.get(sub) || 0;
+    const p = curPlan(sub), [d, w] = CRED[p], view = (n) => ({ plan: p, day_used: n, day_max: d, day_left: Math.max(d - n, 0), week_used: n, week_max: w, week_left: w === null ? null : Math.max(w - n, 0), left: Math.max(Math.min(d - n, w === null ? Infinity : w - n), 0), coins: coinsOf.get(sub) ?? 0 }), used = aiUsage.get(sub) || 0;
     if (u.pathname.endsWith("credits")) return send(200, view(used)); const cost = { message: 5, analysis: 15 }[(await readBody(req)).p_kind]; if (!cost) return send(400, { code: "22023", message: "invalid" });
     if (view(used).left < cost) return send(200, { ...view(used), allowed: false }); aiUsage.set(sub, used + cost); return send(200, { ...view(used + cost), allowed: true });
   }

@@ -24,7 +24,7 @@ export function UpgradeModal({ l, why, plan = "free", billingConfigured, onClose
       {plan !== "max" && <button type="button" className="btn s" style={{ width: "100%", margin: "10px 0 0" }} disabled={!billingConfigured || !!busy} onClick={() => sub("max")} data-testid="lock-max">{busy === "max" ? "…" : l["ai.subMax"]}</button>}
       {!billingConfigured && plan !== "max" && <p className="src" style={{ marginTop: 10 }}>{l["pl.notConfigured"]}</p>}
       {msg && <p className="note" role="alert" style={{ marginTop: 10 }}>{msg}</p>}
-      <div className="row sp" style={{ marginTop: 14 }}><Link href="/assinatura" className="lnk">{l["pl.compare"]}</Link><button type="button" className="lnk" onClick={onClose}>{l["ai.close"]}</button></div>
+      <div className="row sp" style={{ marginTop: 14 }}><Link href="/assinatura" className="lnk">{l["pl.compare"]}</Link><Link href="/aprender/creditos" className="lnk">Reset Coins</Link><button type="button" className="lnk" onClick={onClose}>{l["ai.close"]}</button></div>
     </div>
   </div>);
 }

@@ -7,6 +7,7 @@ import { LogoutButton } from "@/features/auth/LogoutButton";
 import { GlobalSearch } from "@/features/search/GlobalSearch";
 import { badgeText } from "@/lib/notifications";
 import { usePathname } from "next/navigation";
+import { CreditsPill } from "@/features/credits/CreditsPill";
 import { MORE, TOP, isActive } from "./nav";
 import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/lib/theme";
 
@@ -14,7 +15,7 @@ import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/
 const getCookie = (k: string) => document.cookie.split("; ").find((c) => c.startsWith(k + "="))?.split("=")[1];
 const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
 
-export function Header({ lang, theme, user, unread: unreadProp = null, labels }: { lang: "pt" | "en"; theme: "dark" | "light"; user: { initials: string; admin?: boolean } | null; unread?: number | null; labels: Record<string, string> }) {
+export function Header({ lang, theme, user, unread: unreadProp = null, labels, credits = null }: { lang: "pt" | "en"; theme: "dark" | "light"; user: { initials: string; admin?: boolean } | null; unread?: number | null; labels: Record<string, string>; credits?: number | null }) {
   // Contador do sino: valor do servidor + atualização imediata quando a central marca itens como lidos (evento "iv:unread").
   const [unread, setUnread] = useState(unreadProp);
   useEffect(() => { setUnread(unreadProp); }, [unreadProp]);
@@ -45,6 +46,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
       {!user && <>
       <button className="ic hdr-pref" onClick={toggleLang} aria-label={labels["hdr.lang"]} title={labels["hdr.lang"]} style={{ fontWeight: 600, fontSize: 12.5, gap: 6, display: "inline-flex", alignItems: "center" }}><span className="hide-m" style={{ display: "inline-flex" }}><Icon name="globe" size={17} /></span>{lang.toUpperCase()}</button>
       <button className="ic hdr-pref" onClick={toggleTheme} aria-label={`${labels["hdr.theme"]}: ${tpLabel(tp)}`} title={`${labels["hdr.themeLabel"]}: ${tpLabel(tp)}`} data-testid="theme-toggle">{themeIc(17)}</button></>}
+      {user && credits !== null && <CreditsPill left={credits} />}
       <Link href="/notificacoes" className="ic" data-testid="bell" aria-label={unread ? labels["hdr.bellUnread"].replace("{n}", String(unread)) : labels["hdr.bell"]} style={{ display: "grid", placeItems: "center", position: "relative" }}><Icon name="bell" size={18} />{unread ? <span className="bgd" data-testid="bell-count" aria-hidden="true">{badgeText(unread)}</span> : null}</Link>
       {user
         ? <span className="um">

@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     const r = await findOpportunities(request);
     const t = admin ? null : await spendCredits("analysis"); if (t && !t.ok) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
     await recordCalls(r.opportunities).catch(() => undefined);
-    return NextResponse.json({ ...r, understood }, { headers: { "cache-control": "no-store" } });
+    return NextResponse.json({ ...r, understood, credits: t?.credits ?? null }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const code = e instanceof EngineError ? e.code : "unavailable";
     return NextResponse.json({ error: code }, { status: code === "rate_limited" ? 429 : 503 });

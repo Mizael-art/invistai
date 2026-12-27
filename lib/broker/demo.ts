@@ -77,6 +77,7 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
   const week = Date.now() - 7 * 864e5;
   return { exchange: "demo", fetchedAt: now, permissions: PERMS, equityUsd: m.equity, availableUsd: m.available, unrealizedPnlUsd: m.upnl,
     realizedPnl7dUsd: st.closed.filter((x) => Date.parse(x.time) >= week).reduce((s, x) => s + x.pnl, 0),
+    realizedAllUsd: m.equity - m.upnl - st.start,
     balances: [{ asset: "USDT", total: m.equity, free: m.available, usdValue: m.equity, account: "Demo" }],
     positions: st.positions.map((p) => { const mk = marks[p.symbol] ?? null; const pnl = mk ? upnl(p, mk) : null; return { symbol: p.symbol, side: p.side, size: p.size, entry: p.avg, mark: mk, pnl,
       pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, marginMode: "isolated" as const, margin: (p.size * p.avg) / p.lev, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),

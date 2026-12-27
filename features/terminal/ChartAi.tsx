@@ -7,6 +7,7 @@ import { decimals, type IntervalKey } from "@/lib/futures/market";
 import { ideaState, LIVE, phases, SETUP_LABEL, TF_LABEL, type ChartRead, type TfView } from "@/lib/trading/chartRead";
 import { historyText, type History } from "@/lib/trading/chartHistory";
 import { COST, creditsOut, type Credits } from "@/lib/plans";
+import { tellCredits } from "@/features/credits/CreditsPill";
 import type { Overlay } from "./Chart";
 import type { Prefill } from "./OrderForm";
 
@@ -21,7 +22,7 @@ export type ChartAi = ReturnType<typeof useChartAi>;
 export function useChartAi(symbol: string, interval: IntervalKey, onOpen: () => void) {
   const [msgs, setMsgs] = useState<Msg[]>([]); const [overlay, setOverlay] = useState<Overlay | null>(null); const [busy, setBusy] = useState<"read" | "ask" | null>(null);
   const key = `${symbol}:${interval}`, cur = useRef(key); cur.current = key; const last = useRef<ChartRead | null>(null); const model = useAiModel(); const chartRef = useRef<HTMLDivElement>(null); const seq = useRef(0); const lock = useRef(false);
-  const [credits, setCredits] = useState<Credits | null>(null), saldo = useRef<Credits | null>(null); const conta = (c: Credits) => { saldo.current = c; setCredits(c); };
+  const [credits, setCredits] = useState<Credits | null>(null), saldo = useRef<Credits | null>(null); const conta = (c: Credits) => { saldo.current = c; setCredits(c); tellCredits(c.left); };
   useEffect(() => { fetch("/api/ai/quota", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => j?.credits && conta(j.credits)).catch(() => undefined); }, []);
   useEffect(() => { setMsgs([]); }, [symbol]);
   useEffect(() => { setOverlay((o) => { if (o) o.clock.t = 1e9; return null; }); last.current = null; }, [symbol, interval]);

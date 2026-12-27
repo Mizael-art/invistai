@@ -12,18 +12,19 @@ import { Suspense } from "react";
 import { EmailBanner } from "@/features/auth/EmailBanner";
 import { unreadCount } from "@/services/notifications";
 import { isAdmin } from "@/services/calls";
+import { aiCredits } from "@/services/subscription";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   const { lang, theme } = await getPrefs();
   const user = await getSessionUser();
   const labels = dict[lang] as unknown as Record<string, string>;
-  const [unread, admin] = user ? await Promise.all([unreadCount(user.id), isAdmin()]) : [null, false];
+  const [unread, admin, credits] = user ? await Promise.all([unreadCount(user.id), isAdmin(), aiCredits().catch(() => null)]) : [null, false, null];
   const initials = user ? ((user.name ?? user.email ?? "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?") : null;
   return (
     <div className="app">
       <Sidebar labels={labels} unread={unread} admin={admin} />
       <div>
-        <Header lang={lang} theme={theme} user={initials ? { initials, admin } : null} unread={unread} labels={labels} />
+        <Header lang={lang} theme={theme} user={initials ? { initials, admin } : null} unread={unread} labels={labels} credits={credits?.left ?? null} />
         <Suspense fallback={<div className="tk tk-sk" />}><Ticker /></Suspense>
         {user && !user.emailConfirmed && <EmailBanner />}
         <main id="main">{children}</main>

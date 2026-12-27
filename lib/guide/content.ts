@@ -35,7 +35,7 @@ export const GUIDES: Guide[] = [
   { slug: "planos", title: "Planos e créditos da IA", icon: "card", time: "2 min", group: "Primeiros passos", summary: "O que cada plano libera e como os créditos funcionam.",
     steps: [
       { title: "O que cada plano tem", text: "O Free serve para treinar. O Pro libera a sua corretora, os robôs na conta real e mais IA. O Max libera também as Calls VIP ao vivo e os métodos automáticos.", shot: "planos" },
-      { title: "Como os créditos funcionam", text: "Cada mensagem para a IA custa 5 créditos e cada análise custa 15. Seu saldo aparece em cima da caixa de texto da IA.", shot: "ia-chat", tip: "Se a IA falhar, você não paga. O que sobra não acumula para o outro dia." },
+      { title: "Como os créditos funcionam", text: "Cada mensagem para a IA custa 5 créditos e cada análise custa 15. Seu saldo aparece no alto de todas as telas. Toque nele para ver como funciona e como ganhar mais.", shot: "ia-chat", tip: "Se a IA falhar, você não paga. O que sobra não acumula para o outro dia." },
       { title: "Quando eles voltam", text: "Os créditos do dia voltam à meia-noite e os da semana, na segunda-feira, no horário de Brasília." },
       { title: "Trocar ou cancelar", text: "Toque na sua foto, depois em Assinatura. Você pode cancelar quando quiser e continua com acesso até o fim do período pago." },
     ] },
@@ -50,7 +50,7 @@ export const GUIDES: Guide[] = [
     ] },
   { slug: "desempenho", title: "Desempenho: seu resultado", icon: "chart", time: "1 min", group: "Operar", summary: "Veja quanto a conta ganhou ou perdeu e o histórico de trades.",
     steps: [
-      { title: "Onde fica", text: "No Início, toque em “Desempenho”, no cartão do saldo. Escolha a conta e o período.", shot: "desempenho" },
+      { title: "Onde fica", text: "No Início, toque em “Desempenho”, no cartão do saldo. Escolha a conta e o período. No gráfico, toque ou arraste para ver o resultado de cada dia. No calendário, os dias verdes tiveram lucro e os vermelhos, perda.", shot: "desempenho" },
       { title: "Como ler", text: "O número grande é o resultado dos trades que já fecharam. O que ainda está aberto aparece separado, em “Em aberto”.", tip: "Acerto alto não basta. Compare o ganho médio com a perda média: perder pouco e ganhar mais vale mais que acertar muito." },
       { title: "Histórico de trades", text: "No fim da tela fica a lista de trades, com a entrada, a saída e o resultado de cada um." },
     ] },

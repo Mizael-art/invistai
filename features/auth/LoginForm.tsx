@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { loginInput } from "@/schemas/auth";
 import { ResendConfirmation } from "./ResendConfirmation";
+import { Icon } from "@/components/ui/Icon";
 
 type L = Record<string, string>;
 export function LoginForm({ next, expired, confirmFailed = false, confirmEnter = false, labels }: { next: string; expired: boolean; confirmFailed?: boolean; confirmEnter?: boolean; labels: L }) {
@@ -39,9 +40,9 @@ export function LoginForm({ next, expired, confirmFailed = false, confirmEnter =
         <input id="email" ref={emailRef} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} placeholder={labels["au.emailPh"]} value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errs.email} aria-describedby={errs.email ? "email-err" : undefined} maxLength={254} />
         {errs.email && <span id="email-err" role="alert" className="err">{errs.email}</span>}</div>
       <div className="field"><label htmlFor="password">{labels["au.password"]}</label>
-        <div className="row" style={{ flexWrap: "nowrap" }}>
+        <div className="au-pw">
           <input id="password" ref={pwRef} style={{ flex: 1, minWidth: 0 }} type={show ? "text" : "password"} autoComplete="current-password" placeholder={labels["au.passwordPh"]} value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errs.password} aria-describedby={errs.password ? "pw-err" : undefined} maxLength={200} />
-          <button type="button" className="ic" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? labels["au.hide"] : labels["au.show"]}>{show ? "🙈" : "👁"}</button></div>
+          <button type="button" className="ic" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-label={show ? labels["au.hide"] : labels["au.show"]}><Icon name={show ? "eyeOff" : "eye"} size={20} /></button></div>
         {errs.password && <span id="pw-err" role="alert" className="err">{errs.password}</span>}</div>
       {formErr && <div role="alert" className="err" style={{ marginBottom: 10 }}>{formErr}</div>}
       {errKind === "email_not_confirmed" && <div style={{ marginBottom: 10 }}><ResendConfirmation email={email.trim().toLowerCase()} labels={{ btn: labels["rs.btn"], wait: labels["rs.wait"], busy: labels["rs.busy"], sent: labels["rs.sent"], fail: labels["rs.fail"], rate: labels["rs.rate"], notConfigured: labels["rs.notConfigured"] }} /></div>}
