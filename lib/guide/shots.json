@@ -5,26 +5,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 10.51,
-    "y": 36.46,
+    "x": 8.72,
+    "y": 35.82,
     "label": "Seu e-mail"
    },
    {
     "n": 2,
-    "x": 10.51,
-    "y": 46.83,
+    "x": 8.72,
+    "y": 46.19,
     "label": "Sua senha"
    },
    {
     "n": 3,
-    "x": 10.51,
-    "y": 54.17,
+    "x": 8.72,
+    "y": 53.54,
     "label": "Entrar"
    },
    {
     "n": 4,
-    "x": 10.51,
-    "y": 68.63,
+    "x": 8.72,
+    "y": 68.59,
     "label": "Criar conta grátis"
    }
   ]
@@ -35,26 +35,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.87,
-    "y": 59.24,
+    "x": 3.4,
+    "y": 58.41,
     "label": "Conta real (sua corretora)"
    },
    {
     "n": 2,
-    "x": 8.21,
-    "y": 81.28,
+    "x": 6.41,
+    "y": 80.81,
     "label": "Saldo da demo que você quer"
    },
    {
     "n": 3,
-    "x": 8.21,
-    "y": 86.49,
+    "x": 6.41,
+    "y": 86.02,
     "label": "Atalhos de saldo"
    },
    {
     "n": 4,
-    "x": 8.21,
-    "y": 91.94,
+    "x": 6.41,
+    "y": 91.47,
     "label": "Criar e usar a demo"
    }
   ]
@@ -65,39 +65,39 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.62,
-    "y": 64.68,
-    "label": "Trocar de conta (real ↔ demo)"
+    "x": 8.21,
+    "y": 31.08,
+    "label": "Trocar entre conta demo e real"
    },
    {
     "n": 2,
-    "x": 9.49,
-    "y": 84.94,
-    "label": "Seu patrimônio"
+    "x": 8.21,
+    "y": 45.06,
+    "label": "Seu saldo"
    },
    {
     "n": 3,
-    "x": 84.87,
-    "y": 73.57,
-    "label": "Esconder valores"
+    "x": 28.79,
+    "y": 38.67,
+    "label": "Esconder os valores"
    },
    {
     "n": 4,
-    "x": 4.62,
-    "y": 98,
-    "label": "Atalhos"
+    "x": 8.21,
+    "y": 80.72,
+    "label": "Operar, Automático, Robôs e Desempenho"
    },
    {
     "n": 5,
-    "x": 65.64,
+    "x": 63.85,
     "y": 2,
     "label": "Avisos (sino)"
    },
    {
     "n": 6,
-    "x": 40.72,
-    "y": 94.08,
-    "label": "Operar"
+    "x": 38.92,
+    "y": 92.8,
+    "label": "IA TRADEON"
    }
   ]
  },
@@ -107,15 +107,15 @@
   "pins": [
    {
     "n": 1,
-    "x": 6.41,
-    "y": 11.53,
-    "label": "Listas: favoritos, em alta, maiores altas…"
+    "x": 4.62,
+    "y": 22.94,
+    "label": "Listas: favoritos, em alta, maiores altas"
    },
    {
     "n": 2,
-    "x": 6.41,
-    "y": 20.21,
-    "label": "Toque para abrir o contrato no Operar"
+    "x": 4.62,
+    "y": 31.62,
+    "label": "Toque para abrir no Operar"
    }
   ]
  },
@@ -125,33 +125,33 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.1,
+    "x": 3.4,
     "y": 13.8,
     "label": "Escolher o contrato"
    },
    {
     "n": 2,
-    "x": 41.46,
+    "x": 40.43,
     "y": 15.02,
     "label": "Conta em uso"
    },
    {
     "n": 3,
-    "x": 82.56,
+    "x": 81.03,
     "y": 14.54,
-    "label": "Ir para o formulário de ordem"
+    "label": "Ir para a ordem"
    },
    {
     "n": 4,
-    "x": 60.19,
+    "x": 55.68,
     "y": 20.26,
-    "label": "IA TRADEON analisa este gráfico"
+    "label": "A IA analisa este gráfico"
    },
    {
     "n": 5,
-    "x": 3,
+    "x": 3.4,
     "y": 85.31,
-    "label": "Atalho Long / Short"
+    "label": "Atalhos Long e Short"
    }
   ]
  },
@@ -161,98 +161,92 @@
   "pins": [
    {
     "n": 1,
-    "x": 31.68,
-    "y": 20.26,
+    "x": 29.89,
+    "y": 6.4,
     "label": "Alavancagem"
    },
    {
     "n": 2,
-    "x": 7.95,
-    "y": 30.04,
+    "x": 5.9,
+    "y": 16.17,
     "label": "Mercado ou Limite"
    },
    {
     "n": 3,
-    "x": 7.44,
-    "y": 37.5,
+    "x": 5.38,
+    "y": 23.64,
     "label": "Quantidade"
    },
    {
     "n": 4,
-    "x": 6.67,
-    "y": 43.42,
-    "label": "Quanto do saldo usar (%)"
+    "x": 4.87,
+    "y": 29.56,
+    "label": "Quanto do saldo usar"
    },
    {
     "n": 5,
-    "x": 4.1,
-    "y": 70.41,
-    "label": "Alvo e stop (opcional)"
+    "x": 3.4,
+    "y": 56.55,
+    "label": "Alvo e stop"
    },
    {
     "n": 6,
-    "x": 4.1,
-    "y": 78.32,
+    "x": 3.4,
+    "y": 64.45,
     "label": "Comprar (Long)"
    },
    {
     "n": 7,
-    "x": 4.1,
-    "y": 85.43,
+    "x": 3.4,
+    "y": 71.56,
     "label": "Vender (Short)"
-   },
-   {
-    "n": 8,
-    "x": 60.29,
-    "y": 32.45,
-    "label": "Livro de ofertas (preços de venda e compra)"
    }
   ]
  },
  "operar-posicao": {
   "w": 390,
-  "h": 333,
+  "h": 337,
   "pins": [
    {
     "n": 1,
-    "x": 4.1,
-    "y": 9.01,
-    "label": "Contrato da posição"
+    "x": 3.4,
+    "y": 10.09,
+    "label": "Contrato"
    },
    {
     "n": 2,
-    "x": 60.38,
-    "y": 15.32,
+    "x": 57.22,
+    "y": 16.32,
     "label": "Lucro ou prejuízo agora"
    },
    {
     "n": 3,
-    "x": 78.05,
-    "y": 57.71,
-    "label": "Preço de liquidação (evite chegar perto)"
+    "x": 79.62,
+    "y": 57.62,
+    "label": "Preço de liquidação"
    },
    {
     "n": 4,
-    "x": 4.1,
-    "y": 67.42,
-    "label": "Alvo e stop da posição"
+    "x": 3.4,
+    "y": 67.21,
+    "label": "Alvo e stop"
    },
    {
     "n": 5,
-    "x": 4.1,
-    "y": 82.88,
-    "label": "Mudar alvo/stop"
+    "x": 3.4,
+    "y": 81.9,
+    "label": "Mudar alvo e stop"
    },
    {
     "n": 6,
-    "x": 35.73,
-    "y": 82.88,
+    "x": 33.93,
+    "y": 81.9,
     "label": "Stop que acompanha o lucro"
    },
    {
     "n": 7,
-    "x": 67.35,
-    "y": 82.88,
+    "x": 65.55,
+    "y": 81.9,
     "label": "Fechar a posição"
    }
   ]
@@ -263,26 +257,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.87,
-    "y": 41.85,
+    "x": 3.4,
+    "y": 41.62,
     "label": "Alvo: fecha no lucro"
    },
    {
     "n": 2,
-    "x": 4.87,
-    "y": 66.29,
-    "label": "Stop: limita o prejuízo"
-   },
-   {
-    "n": 3,
-    "x": 4.87,
-    "y": 59.73,
+    "x": 3.4,
+    "y": 59.49,
     "label": "Quanto você ganharia no alvo"
    },
    {
+    "n": 3,
+    "x": 3.4,
+    "y": 66.05,
+    "label": "Stop: limita o prejuízo"
+   },
+   {
     "n": 4,
-    "x": 4.87,
-    "y": 93.25,
+    "x": 3.4,
+    "y": 93.01,
     "label": "Confirmar"
    }
   ]
@@ -293,39 +287,21 @@
   "pins": [
    {
     "n": 1,
-    "x": 60.19,
-    "y": 20.26,
-    "label": "Aba IA TRADEON"
+    "x": 55.68,
+    "y": 6.4,
+    "label": "Aba IA"
    },
    {
     "n": 2,
-    "x": 4.1,
-    "y": 25.24,
+    "x": 3.4,
+    "y": 11.37,
     "label": "Tempo das velas"
    },
    {
     "n": 3,
-    "x": 4.1,
-    "y": 90.25,
+    "x": 38.41,
+    "y": 79.3,
     "label": "Pedir a análise"
-   },
-   {
-    "n": 4,
-    "x": 14.87,
-    "y": 96.42,
-    "label": "Perguntar sobre o gráfico"
-   }
-  ]
- },
- "ia-resultado": {
-  "w": 390,
-  "h": 844,
-  "pins": [
-   {
-    "n": 1,
-    "x": 7.95,
-    "y": 98,
-    "label": "Resposta da IA: trade com entrada, stop e alvo — ou 'aguardar'"
    }
   ]
  },
@@ -335,26 +311,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.62,
+    "x": 3.4,
     "y": 17.19,
-    "label": "Vitrine: robôs de outros usuários"
+    "label": "Vitrine: robôs de outras pessoas"
    },
    {
     "n": 2,
-    "x": 47.18,
+    "x": 45.56,
     "y": 17.19,
     "label": "Seus robôs"
    },
    {
     "n": 3,
-    "x": 4.62,
+    "x": 3.4,
     "y": 22.88,
     "label": "Criar um robô"
    },
    {
     "n": 4,
-    "x": 4.62,
-    "y": 29.75,
+    "x": 3.4,
+    "y": 30.22,
     "label": "Tipos: Grid, DCA e Combo"
    }
   ]
@@ -365,159 +341,483 @@
   "pins": [
    {
     "n": 1,
-    "x": 4.87,
+    "x": 3.4,
     "y": 32.5,
     "label": "Tipo de robô"
    },
    {
     "n": 2,
-    "x": 4.87,
-    "y": 46.57,
+    "x": 3.4,
+    "y": 41.47,
     "label": "Conta (demo ou real)"
    },
    {
     "n": 3,
-    "x": 51.79,
-    "y": 46.57,
-    "label": "Contrato"
+    "x": 3.4,
+    "y": 51.96,
+    "label": "Direção"
    },
    {
     "n": 4,
-    "x": 4.87,
-    "y": 88.72,
-    "label": "Preencher faixa automática"
+    "x": 3.4,
+    "y": 83.98,
+    "label": "Preencher a faixa sozinho"
    },
    {
     "n": 5,
-    "x": 4.87,
-    "y": 82.08,
-    "label": "Stop obrigatório do robô"
-   },
-   {
-    "n": 6,
-    "x": 51.79,
-    "y": 96.86,
+    "x": 50,
+    "y": 93.78,
     "label": "Quanto investir"
-   },
-   {
-    "n": 7,
-    "x": 4.87,
-    "y": 98,
-    "label": "Digite ATIVAR para ligar"
    }
   ]
  },
  "alertas": {
   "w": 390,
-  "h": 360.5,
+  "h": 413,
   "pins": [
    {
     "n": 1,
-    "x": 42.93,
-    "y": 8.6,
+    "x": 7.18,
+    "y": 17.21,
     "label": "Receber avisos no celular"
    },
    {
     "n": 2,
-    "x": 8.97,
-    "y": 41.47,
+    "x": 7.18,
+    "y": 46.91,
     "label": "Contrato"
    },
    {
     "n": 3,
-    "x": 51.54,
-    "y": 41.47,
+    "x": 49.74,
+    "y": 46.91,
     "label": "Acima ou abaixo de"
    },
    {
     "n": 4,
-    "x": 8.97,
-    "y": 56.45,
+    "x": 7.18,
+    "y": 60,
     "label": "Preço"
    },
    {
     "n": 5,
-    "x": 8.97,
-    "y": 82.52,
+    "x": 7.18,
+    "y": 82.79,
     "label": "Criar alerta"
    }
   ]
  },
  "corretora-conectar": {
   "w": 390,
-  "h": 974,
+  "h": 754,
   "pins": [
    {
     "n": 1,
-    "x": 10.0,
-    "y": 24.89,
+    "x": 8.21,
+    "y": 9.95,
     "label": "Escolha a corretora"
    },
    {
     "n": 2,
-    "x": 51.03,
-    "y": 29.51,
+    "x": 49.23,
+    "y": 15.92,
     "label": "Ler e operar"
    },
    {
     "n": 3,
-    "x": 8.97,
-    "y": 61.03,
+    "x": 7.18,
+    "y": 56.64,
     "label": "Chave da API (API Key)"
    },
    {
     "n": 4,
-    "x": 52.05,
-    "y": 61.03,
+    "x": 50.26,
+    "y": 56.64,
     "label": "Segredo (API Secret)"
    },
    {
     "n": 5,
-    "x": 8.97,
-    "y": 75.55,
+    "x": 7.18,
+    "y": 75.41,
     "label": "Conectar"
    }
   ]
  },
  "seguranca-2fa": {
   "w": 390,
-  "h": 1283.796875,
+  "h": 1303,
   "pins": [
    {
     "n": 1,
-    "x": 14.1,
-    "y": 32.93,
+    "x": 12.31,
+    "y": 33.72,
     "label": "Leia este QR no app autenticador"
    },
    {
     "n": 2,
-    "x": 14.1,
-    "y": 47.89,
+    "x": 12.31,
+    "y": 48.46,
     "label": "Ou digite esta chave"
    },
    {
     "n": 3,
-    "x": 14.1,
-    "y": 58.01,
-    "label": "Código de 6 números do app"
+    "x": 12.31,
+    "y": 58.43,
+    "label": "Código de 6 números"
    },
    {
     "n": 4,
-    "x": 14.1,
-    "y": 62.69,
+    "x": 12.31,
+    "y": 63.03,
     "label": "Ligar"
    }
   ]
  },
  "perfil-cores": {
   "w": 390,
-  "h": 173.5,
+  "h": 780,
   "pins": [
    {
     "n": 1,
-    "x": 8.97,
-    "y": 18.42,
+    "x": 7.18,
+    "y": 19.55,
+    "label": "Visual do app"
+   },
+   {
+    "n": 2,
+    "x": 7.18,
+    "y": 67.88,
     "label": "Cor do app"
+   }
+  ]
+ },
+ "barra": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 92.8,
+    "label": "Início: resumo da conta"
+   },
+   {
+    "n": 2,
+    "x": 19.33,
+    "y": 92.8,
+    "label": "Mercados: a lista completa"
+   },
+   {
+    "n": 3,
+    "x": 38.92,
+    "y": 92.8,
+    "label": "IA: pergunte o que quiser"
+   },
+   {
+    "n": 4,
+    "x": 58.51,
+    "y": 92.8,
+    "label": "Operar: gráfico e ordens"
+   },
+   {
+    "n": 5,
+    "x": 78.1,
+    "y": 92.8,
+    "label": "Ativos: saldo, posições e histórico"
+   }
+  ]
+ },
+ "menu": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 8.53,
+    "label": "Nova conversa com a IA"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 35.93,
+    "label": "Automático"
+   },
+   {
+    "n": 3,
+    "x": 3.4,
+    "y": 41.38,
+    "label": "Calls VIP"
+   },
+   {
+    "n": 4,
+    "x": 3.4,
+    "y": 68.63,
+    "label": "Bot TRADEON"
+   },
+   {
+    "n": 5,
+    "x": 3.4,
+    "y": 74.08,
+    "label": "Teste no passado"
+   }
+  ]
+ },
+ "ia-chat": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 8.89,
+    "label": "Conversas anteriores"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 37.09,
+    "label": "Perguntas prontas"
+   },
+   {
+    "n": 3,
+    "x": 3.4,
+    "y": 70.36,
+    "label": "Seus créditos"
+   },
+   {
+    "n": 4,
+    "x": 5.13,
+    "y": 79.5,
+    "label": "Escreva sua pergunta"
+   },
+   {
+    "n": 5,
+    "x": 84.36,
+    "y": 8.89,
+    "label": "Nova conversa"
+   }
+  ]
+ },
+ "ia-resposta": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 15.58,
+    "label": "A resposta da IA"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 63.23,
+    "label": "Guardar a resposta"
+   }
+  ]
+ },
+ "oportunidades": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 7.18,
+    "y": 23.71,
+    "label": "Escolha o estilo"
+   },
+   {
+    "n": 2,
+    "x": 7.18,
+    "y": 46.46,
+    "label": "Procurar trades"
+   }
+  ]
+ },
+ "calls": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 7.95,
+    "y": 22.76,
+    "label": "Resumo das calls"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 59.73,
+    "label": "Abertas, histórico e resultados"
+   }
+  ]
+ },
+ "calls-card": {
+  "w": 390,
+  "h": 196,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 9.2,
+    "label": "Uma call: entrada, stop e alvos"
+   }
+  ]
+ },
+ "automatico": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 11.03,
+    "y": 23.88,
+    "label": "Em qual conta"
+   },
+   {
+    "n": 2,
+    "x": 73.08,
+    "y": 44.25,
+    "label": "Liga e desliga cada método"
+   },
+   {
+    "n": 3,
+    "x": 11.03,
+    "y": 49.72,
+    "label": "Quanto cada um usa"
+   }
+  ]
+ },
+ "bot": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 33.47,
+    "label": "Saldo, mês e trades"
+   },
+   {
+    "n": 2,
+    "x": 49.22,
+    "y": 9.83,
+    "label": "Ver no passado"
+   }
+  ]
+ },
+ "claude": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 25.12,
+    "label": "Se está funcionando agora"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 33.47,
+    "label": "Saldo e resultado"
+   }
+  ]
+ },
+ "desempenho": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 15,
+    "label": "Qual conta"
+   },
+   {
+    "n": 2,
+    "x": 3.85,
+    "y": 23.06,
+    "label": "Período"
+   },
+   {
+    "n": 3,
+    "x": 7.18,
+    "y": 35.08,
+    "label": "Quanto ganhou ou perdeu"
+   },
+   {
+    "n": 4,
+    "x": 3.4,
+    "y": 70.25,
+    "label": "Acerto e médias"
+   }
+  ]
+ },
+ "comunidade": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 15,
+    "label": "Conversas, ranking e pessoas"
+   },
+   {
+    "n": 2,
+    "x": 83.33,
+    "y": 15.35,
+    "label": "Seu perfil"
+   }
+  ]
+ },
+ "ranking": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 22.58,
+    "label": "Conta e período"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 50.04,
+    "label": "Resultado sempre em %"
+   }
+  ]
+ },
+ "testar": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 15,
+    "label": "Escolha o método, o valor e o período"
+   }
+  ]
+ },
+ "planos": {
+  "w": 390,
+  "h": 1026,
+  "pins": [
+   {
+    "n": 1,
+    "x": 7.18,
+    "y": 6.92,
+    "label": "Os três planos"
+   },
+   {
+    "n": 2,
+    "x": 7.18,
+    "y": 10.41,
+    "label": "Créditos de IA por dia"
    }
   ]
  }

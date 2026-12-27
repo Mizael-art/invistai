@@ -17,4 +17,9 @@ describe("escopo: VIP e Aprender somente 'Em breve'", () => {
   it("/aprender é o guia do app (sem ComingSoon)", () => {
     const src = readFileSync(path.join(root, "app/(app)/aprender/page.tsx"), "utf8"); expect(src).not.toContain("ComingSoon"); expect(src).toContain("lib/guide/content");
   });
+  it("guias: endereços únicos, grupos válidos e todo print existe com marcadores na ordem", async () => {
+    const { GUIDES, GROUPS } = await import("@/lib/guide/content"), shots = JSON.parse(readFileSync(path.join(root, "lib/guide/shots.json"), "utf8")) as Record<string, { pins: { n: number }[] }>;
+    expect(new Set(GUIDES.map((g) => g.slug)).size).toBe(GUIDES.length); for (const t of GROUPS) expect(GUIDES.some((g) => g.group === t), t).toBe(true);
+    for (const g of GUIDES) for (const s of g.steps) if (s.shot) { expect(shots[s.shot], s.shot).toBeTruthy(); expect(existsSync(path.join(root, "public/aprender", `${s.shot}.webp`)), s.shot).toBe(true); expect(shots[s.shot].pins.map((x) => x.n)).toEqual(shots[s.shot].pins.map((_, i) => i + 1)); }
+  });
 });
