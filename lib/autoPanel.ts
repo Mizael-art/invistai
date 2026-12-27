@@ -9,6 +9,8 @@ export const FIXED_USD = 5, FIXED_MAX = 7.5, VIP_RISK = 0.01;
 export interface Split { n: number; capital: number | null }
 /** Parte de cada método: o capital escolhido (nunca mais que o saldo) em partes iguais. */
 export const shareOf = (equity: number, s: Split) => Math.max(0, Math.min(s.capital ?? equity, equity)) / Math.max(1, s.n);
+/** Conta em que o painel abre: a que tem mais métodos ligados; empate ou nada ligado, a demo. */
+export const panelStart = (a: { demo: boolean; on: unknown[] }[]) => a.reduce((m, x, i) => (x.on.length > a[m].on.length || (x.on.length === a[m].on.length && x.demo && !a[m].demo) ? i : m), 0);
 const usd = (v: number) => `US$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const tidy = (v: number) => Number(v.toPrecision(12)), down = (v: number, st: number) => tidy(Math.floor(v / st + 1e-9) * st), up = (v: number, st: number) => tidy(Math.ceil(v / st - 1e-9) * st);
 export interface SplitIn { call: AutoCall & { frac?: number | null }; mark: number; equity: number; available: number | null; split: Split; rules: Pick<SymbolRules, "qtyStep" | "minQty" | "minNotional" | "maxLeverage">; maxDrift?: number }

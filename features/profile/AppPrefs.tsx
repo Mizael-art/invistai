@@ -18,9 +18,8 @@ export function AppPrefs({ theme, lang, labels }: { theme: "dark" | "light" | "s
   }
   async function setTheme(v: ThemePref) {
     if (busy || v === tp) return; applyThemePref(v); setTp(v); setErr(null); setOk(null);
-    if (v === "system") { setOk(labels["pf.systemNote"]); return; }
     setBusy(true);
-    try { const e = await put({ theme: v }); if (e) setErr(e); else setOk(labels["pf.prefsSaved"]); } catch { setErr(labels["au.err.network"]); }
+    try { const e = await put({ theme: v }); if (e) setErr(e); else setOk(labels[v === "system" ? "pf.systemNote" : "pf.prefsSaved"]); } catch { setErr(labels["au.err.network"]); }
     setBusy(false);
   }
   async function setLang(v: string) {

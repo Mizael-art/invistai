@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { FIXED_USD, shareOf, splitSize, type SplitIn } from "@/lib/autoPanel";
+import { FIXED_USD, panelStart, shareOf, splitSize, type SplitIn } from "@/lib/autoPanel";
 
 process.env.BROKER_ENC_KEY = Buffer.alloc(32, 7).toString("base64"); process.env.BILLING_DB_SECRET = "segredo-de-teste-segredo-de-teste-1234";
 let db: PGlite; const S = process.env.BILLING_DB_SECRET, U = "00000000-0000-4000-8000-0000000000bb", F = "00000000-0000-4000-8000-0000000000cc", notes: { u: string; title: string; message: string }[] = [];
@@ -70,4 +70,11 @@ describe("cópia na conta demo", () => {
     await saldo(4); const k = notes.length, b = await signal("claude", "DOGEUSDT"); await run(); await run(); expect(await pos()).toHaveLength(0); expect((await trade(b)).status).toBe("skipped"); const n = notes.slice(k); expect(n).toHaveLength(1); expect(n[0].title).toBe("Claude: trade não aberto · DOGEUSDT"); expect(n[0].message).toMatch(/US\$ 4,00, menos que os US\$ 5/); await db.query("update public.auto_signals set status = 'closed' where id = $1", [b]);
   });
   it("desligar para de abrir e deixa o trade aberto com o cliente", async () => { await saldo(1000); expect(await set(["bot"])).toBeNull(); const a = await signal("bot", "SOLUSDT"); await run(); expect(await set([])).toBeNull(); const b = await signal("bot", "ETHUSDT"); await db.query("update public.auto_signals set status = 'closed' where id = $1", [a]); await run(); expect(await pos()).toHaveLength(1); expect((await trade(a)).reason).toMatch(/ficou com você/); expect(await trade(b)).toBeUndefined(); });
+});
+
+describe("em que conta o painel abre", () => {
+  it("na que tem mais métodos ligados; sem nada ligado, na demo", () => {
+    const real = (n: number) => ({ demo: false, on: Array(n).fill("x") }), demo = (n: number) => ({ demo: true, on: Array(n).fill("x") });
+    expect(panelStart([real(1), demo(4)])).toBe(1); expect(panelStart([real(0), demo(0)])).toBe(1); expect(panelStart([real(1), demo(0)])).toBe(0); expect(panelStart([real(1), demo(1)])).toBe(1); expect(panelStart([real(0)])).toBe(0);
+  });
 });

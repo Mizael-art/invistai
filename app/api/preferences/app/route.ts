@@ -17,7 +17,8 @@ export async function PUT(req: Request) {
   const { data } = await sb.auth.getUser();
   if (!data.user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   if (!rateLimit(`appprefs:${data.user.id}`, 30, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
-  const { error } = await sb.from("profiles").upsert({ id: data.user.id, ...parsed.data }, { onConflict: "id" });
+  const d = parsed.data, row = d.theme === "system" ? { ...d, theme: null } : d;   // "sistema" é o padrão: fica vazio na conta
+  const { error } = await sb.from("profiles").upsert({ id: data.user.id, ...row }, { onConflict: "id" });
   if (error) { console.error("appprefs error", error.code); return NextResponse.json({ error: "db_error" }, { status: 500 }); }
   const res = NextResponse.json({ ok: true }); setPrefCookies(res, parsed.data); return res;
 }

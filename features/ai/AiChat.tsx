@@ -23,10 +23,16 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
   const [msgs, setMsgs] = useState<Msg[]>(p.conv?.messages ?? []); const [quota, setQuota] = useState(p.quota);
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [lock, setLock] = useState(false); const [menu, setMenu] = useState(false);
-  const end = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null);
   const ai = useAiModel();
   const exhausted = quota?.limit !== null && quota?.limit !== undefined && (quota.remaining ?? 0) <= 0;
-  useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [msgs.length, busy]);
+  useEffect(() => { const e = log.current; if (e && msgs.length) e.scrollTo({ top: e.scrollHeight, behavior: "smooth" }); }, [msgs.length, busy]);
+  // Teclado do celular aberto: a tela encolhe até a parte visível, e a caixa de texto fica logo acima dele.
+  useEffect(() => {
+    const v = window.visualViewport, d = document.documentElement; if (!v) return;
+    const f = () => { const kb = window.innerHeight - v.height > 140 && v.scale < 1.05; if (kb) { d.dataset.kb = "1"; d.style.setProperty("--vvh", `${Math.round(v.height)}px`); window.scrollTo(0, 0); } else { delete d.dataset.kb; d.style.removeProperty("--vvh"); } };
+    f(); v.addEventListener("resize", f); return () => { v.removeEventListener("resize", f); delete d.dataset.kb; d.style.removeProperty("--vvh"); };
+  }, []);
   // Vindo do botão "Analisar com TRADEON AI": envia a pergunta uma vez (ou só preenche, se a IA não estiver conectada).
   const asked = useRef(false);
   useEffect(() => {
@@ -91,7 +97,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
         <button type="button" className="ic ai-plus" aria-label={l["ai.new"]} onClick={newChat}><Icon name="plus" size={19} /></button>
       </div>
       {!p.configured && <p className="note" role="status" data-testid="ai-off">{l["ai.notConfigured"]}</p>}
-      <div className="ai-log" aria-live="polite">
+      <div className="ai-log" aria-live="polite" ref={log}>
         {msgs.length === 0 && <div className="ai-hi"><span className="ai-orb" aria-hidden="true" /><h2>{lang === "en" ? (p.name ? `Hi, ${p.name}.` : "Hi.") : p.name ? `Olá, ${p.name}.` : "Olá."}</h2><p>{lang === "en" ? "What do you want to know about the market?" : "O que você quer saber do mercado?"}</p></div>}
         {msgs.length === 0 && <div className="ai-sug" data-testid="ai-suggestions">{SUGGEST.map((k, i) => <button key={k} type="button" className="ai-sug-i" disabled={busy} onClick={() => send(l[k])}>
           <span className="ai-sug-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={SUGGEST_IC[i]} /></svg></span>{l[k]}</button>)}</div>}
@@ -103,7 +109,6 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
                 <div className="row ai-acts"><button type="button" className={`chip sm ${m.saved ? "on" : ""}`} aria-pressed={m.saved} onClick={() => toggleSave(m)} data-testid="ai-save">{m.saved ? `★ ${l["ai.savedOne"]}` : `☆ ${l["ai.save"]}`}</button>{m.by && <span className="src" data-testid="ai-by">{m.by}{m.switched ? (lang === "en" ? " · your pick was unavailable" : " · a escolhida estava sem limite") : ""}</span>}</div>
               </div></article>)}
         {busy && <div className="ai-msg a" data-testid="ai-busy"><div className="ai-av" aria-hidden="true"><Icon name="sparkle" size={17} /></div><div className="ai-body"><p className="mt ai-dots">{l["ai.thinking"]}</p></div></div>}
-        <div ref={end} />
       </div>
       {err && <p className="note" role="alert" data-testid="ai-err">{err}</p>}
       <div className="ai-foot">

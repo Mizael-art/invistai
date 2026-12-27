@@ -13,5 +13,5 @@ export const prefsInput = z.object({
 /** Compatibilidade com a Etapa 04. */
 export const newsPrefsInput = prefsInput;
 
-export const appPrefsInput = z.object({ theme: z.enum(["dark", "light"]).optional(), lang: z.enum(["pt", "en"]).optional() }).strict()
+export const appPrefsInput = z.object({ theme: z.enum(["dark", "light", "system"]).optional(), lang: z.enum(["pt", "en"]).optional() }).strict()
   .refine((v) => v.theme !== undefined || v.lang !== undefined, { message: "empty" });

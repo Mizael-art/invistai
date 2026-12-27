@@ -1,10 +1,10 @@
-/** Preferência de tema: escuro (padrão), claro ou sistema. Cookie `iv_theme` é a fonte de verdade; o tema efetivo vai em <html data-theme>. */
+/** Preferência de tema: sistema (padrão: acompanha o aparelho), escuro ou claro. Cookie `iv_theme` é a fonte de verdade; o tema efetivo vai em <html data-theme>. */
 export type ThemePref = "dark" | "light" | "system";
 export const THEME_PREFS: ThemePref[] = ["dark", "light", "system"];
-export const parseThemePref = (v: string | undefined | null): ThemePref => (v === "light" || v === "system" ? v : "dark");
+export const parseThemePref = (v: string | undefined | null): ThemePref => (v === "light" || v === "dark" ? v : "system");
 
 /** Roda no <head> antes da pintura: resolve "sistema" pelo SO e acompanha mudanças dele, sem flash de tema errado. */
-export const THEME_SCRIPT = `(function(){try{var d=document.documentElement,m=document.cookie.match(/(?:^|; )iv_theme=([^;]+)/),p=m?m[1]:'dark';if(p!=='light'&&p!=='system')p='dark';d.dataset.themePref=p;var q=matchMedia('(prefers-color-scheme: light)');function a(){var pp=d.dataset.themePref;d.dataset.theme=pp==='system'?(q.matches?'light':'dark'):pp}a();q.addEventListener&&q.addEventListener('change',a);window.__ivTheme=a;var ck=function(n){var x=document.cookie.match(new RegExp('(?:^|; )'+n+'=([a-z]+)'));return x?x[1]:''};var u=ck('iv_ui');u=u==='classic'?'':u==='neon'?'neon':'dia';if(u)d.dataset.ui=u;var old=ck('iv_accent'),ac=ck('iv_tint')||(old!=='gold'?old:'')||(u?'neon':'gold');if(ac!=='gold')d.dataset.accent=ac;var s=document.cookie.match(/(?:^|; )iv_side=([^;]+)/);if(s&&s[1]==='c')d.dataset.side='c'}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var d=document.documentElement,m=document.cookie.match(/(?:^|; )iv_theme=([^;]+)/),p=m?m[1]:'system';if(p!=='light'&&p!=='dark')p='system';d.dataset.themePref=p;var q=matchMedia('(prefers-color-scheme: light)');function a(){var pp=d.dataset.themePref;d.dataset.theme=pp==='system'?(q.matches?'light':'dark'):pp}a();q.addEventListener&&q.addEventListener('change',a);window.__ivTheme=a;var ck=function(n){var x=document.cookie.match(new RegExp('(?:^|; )'+n+'=([a-z]+)'));return x?x[1]:''};var u=ck('iv_ui');u=u==='classic'?'':u==='neon'?'neon':'dia';if(u)d.dataset.ui=u;var old=ck('iv_accent'),ac=ck('iv_tint')||(old!=='gold'?old:'')||(u?'neon':'gold');if(ac!=='gold')d.dataset.accent=ac;var s=document.cookie.match(/(?:^|; )iv_side=([^;]+)/);if(s&&s[1]==='c')d.dataset.side='c'}catch(e){}})();`;
 
 /** Aplica a preferência no navegador (sem recarregar a página) e devolve o tema efetivo. */
 export function applyThemePref(p: ThemePref): "dark" | "light" {

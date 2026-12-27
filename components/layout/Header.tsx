@@ -30,7 +30,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels }:
   const [tp, setTp] = useState<ThemePref>("dark");
   useEffect(() => { setTp(readThemePref()); const h = (e: Event) => setTp((e as CustomEvent<ThemePref>).detail); window.addEventListener("iv:theme", h); return () => window.removeEventListener("iv:theme", h); }, []);
   const tpLabel = (p: ThemePref) => (p === "light" ? labels["pf.light"] ?? "Claro" : p === "system" ? labels["pf.system"] ?? "Sistema" : labels["pf.dark"] ?? "Escuro");
-  const toggleTheme = async () => { const n = nextThemePref(readThemePref()); applyThemePref(n); setTp(n); if (n !== "system") await saveToAccount({ theme: n }); };
+  const toggleTheme = async () => { const n = nextThemePref(readThemePref()); applyThemePref(n); setTp(n); await saveToAccount({ theme: n }); };
   const themeIc = (sz: number) => <span className="th-ic" aria-hidden="true"><span className="i-moon"><Icon name="moon" size={sz} /></span><span className="i-sun"><Icon name="sun" size={sz} /></span><span className="i-sys"><Icon name="monitor" size={sz} /></span></span>;
   const [moreOpen, setMoreOpen] = useState(false); const path = usePathname(); const moreOn = MORE.some((n) => isActive(path, n.href));
   useEffect(() => { const h = (e: Event) => setMoreOpen((e as CustomEvent<boolean>).detail); window.addEventListener("iv:more-state", h); return () => window.removeEventListener("iv:more-state", h); }, []);

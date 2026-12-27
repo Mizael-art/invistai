@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { greet, miniCandles, positionLine } from "@/lib/home/day";
 import { hourNow, sameDay } from "@/lib/format";
-import { lookOf, resolveLook } from "@/lib/theme";
+import { lookOf, parseThemePref, resolveLook, THEME_SCRIPT } from "@/lib/theme";
 
 const look = (c: Record<string, string>) => resolveLook((k) => c[k]);
 describe("Início do visual Dia", () => {
@@ -12,6 +12,12 @@ describe("Início do visual Dia", () => {
     expect(look({ iv_ui: "dia", iv_tint: "mono" })).toEqual({ ui: "dia", accent: "mono" });
     expect(look({ iv_ui: "x\"><", iv_tint: "nada" })).toEqual({ ui: "dia", accent: "neon" });
     expect([lookOf("dia", "mono"), lookOf("dia", "neon"), lookOf("neon", "mono")]).toEqual(["diapb", "dia", "neon"]);
+  });
+  it("sem escolha, a cor segue o aparelho; claro ou escuro escolhido continua", () => {
+    expect([undefined, "x", "system", "light", "dark"].map(parseThemePref)).toEqual(["system", "system", "system", "light", "dark"]);
+    const roda = (cookie: string, claro: boolean) => { const d = { dataset: {} as Record<string, string> }; new Function("document", "matchMedia", "window", THEME_SCRIPT)({ documentElement: d, cookie }, () => ({ matches: claro, addEventListener: () => {} }), {}); return d.dataset; };
+    expect(roda("", true)).toMatchObject({ theme: "light", themePref: "system", ui: "dia", accent: "neon" }); expect(roda("", false).theme).toBe("dark");
+    expect(roda("iv_theme=dark", true).theme).toBe("dark"); expect(roda("iv_theme=light; iv_ui=neon", false)).toMatchObject({ theme: "light", ui: "neon" });
   });
   it("conta a posição sem esconder perda nem falta de stop", () => {
     const p = { symbol: "TAOUSDT", side: "long" as const, entry: 185.8, pnl: 6.531, sl: 174.65 };

@@ -25,7 +25,7 @@ describe("prefsInput (notícias e notificações)", () => {
   it("mantém o alias da Etapa 04 e só oferece categorias que existem no produto", () => { expect(newsPrefsInput).toBe(prefsInput); expect([...NOTIFICATION_CATEGORIES]).toEqual(["market", "news", "account"]); });
 });
 describe("appPrefsInput", () => {
-  it("tema e/ou idioma válidos", () => { expect(appPrefsInput.parse({ theme: "light" })).toEqual({ theme: "light" }); expect(appPrefsInput.parse({ lang: "en", theme: "dark" })).toEqual({ lang: "en", theme: "dark" }); });
+  it("tema e/ou idioma válidos", () => { expect(appPrefsInput.parse({ theme: "light" })).toEqual({ theme: "light" }); expect(appPrefsInput.parse({ theme: "system" })).toEqual({ theme: "system" }); expect(appPrefsInput.parse({ lang: "en", theme: "dark" })).toEqual({ lang: "en", theme: "dark" }); });
   it("rejeita vazio, 'auto', idiomas não suportados e extras", () => { for (const bad of [{}, { theme: "auto" }, { lang: "fr" }, { theme: "dark", x: 1 }]) expect(appPrefsInput.safeParse(bad).success).toBe(false); });
 });
 describe("setPrefCookies", () => {

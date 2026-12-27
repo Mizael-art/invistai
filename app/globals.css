@@ -2150,6 +2150,15 @@ main{max-width:1440px;margin-inline:auto}main:has(>.hm){max-width:1760px}
 @media (max-width:900px){.cm-menu,.cm-menu.up{position:fixed;z-index:60;left:10px;right:10px;top:auto;bottom:calc(10px + env(safe-area-inset-bottom));padding:8px;border-radius:22px;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}.cm-menu button{min-height:50px;font-size:16px}main:has(.cm-menu){position:relative;z-index:50}
 .ai-orb{width:46px;height:46px}.ai-hi{padding-top:0}.ai-hi h2{margin-top:8px;font-size:25px}.ai-hi p{font-size:15.5px}.ai-sug{margin-top:14px}.ai-sug-i{min-height:0;gap:8px;padding:12px}.ai-log{min-height:0}}
 .vip-hub{max-width:none;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+/* TRADEON AI: a tela tem a altura do aparelho e só a conversa rola; título e caixa de texto ficam parados */
+.app>div:has(.ai-wrap){display:flex;flex-direction:column;height:calc(var(--vvh,100dvh) - env(safe-area-inset-top,0px));overflow:hidden}
+.app>div:has(.ai-wrap)>*{flex:none}.app>div:has(.ai-wrap)>main{flex:1 1 0;min-height:0;padding-bottom:0}
+.ai-wrap{flex:1 1 0;min-height:0;align-items:stretch;grid-template-rows:minmax(0,1fr)}.ai-main{min-height:0}.ai-log{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 2px 14px;scrollbar-width:thin}.ai-foot{position:static;flex:none;padding-bottom:14px}
+@media(min-width:900px){.app>div .ai-side{position:static;max-height:none;min-height:0;height:calc(100% - 14px)}}
+@media(max-width:899px){.app>div:has(.ai-wrap)>main{padding-top:10px;padding-bottom:calc(58px + var(--bn-safe,6px))}.ai-foot{padding-bottom:6px;gap:5px}.ai-head{position:relative}
+  html[data-kb] #bn{display:none!important}html[data-kb] .app>div:has(.ai-wrap)>main{padding-bottom:0}html[data-kb] .ai-foot>:not(form){display:none}}
+.va-c label>em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--mt);white-space:nowrap}.va-c label>em.on{color:var(--g-tx)}
+.ap-c{display:grid;gap:12px;margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--am-bg)}.ap-c p{margin:0}.ap-st{display:flex;align-items:center;gap:8px;min-height:24px;margin:14px 0;color:var(--mt)}.ap-st svg{flex:none;color:var(--pos)}
 .sc-a>.btn+.btn,.bal-act>.btn+.btn,.pf-a>.btn+.btn{margin-left:0}
 @media (max-width:360px){.ai-cta{max-width:100%;padding-inline:14px!important;font-size:13.5px}.ast-24,.as-24{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media (max-width:360px){.kv24{grid-template-columns:repeat(2,minmax(0,1fr))}}
