@@ -2,7 +2,7 @@ import { getSupabase } from "@/lib/supabase/server";
 const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
 import { cancel as dCancel, metrics, newState, place, position, setLeverage as dSetLev, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
 import type { BotEx } from "./bots";
-import { BrokerError, ExchangeReject, type AccountSnapshot, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
+import { BrokerError, ExchangeReject, type AccountSnapshot, type ClosedPnl, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
 
 /** Adaptador "corretora" da CONTA DEMO: mesmas funções da Bybit/Binance, mas executando no simulador com preços reais.
  *  O estado fica no banco (uma linha por usuário), gravado com versão (sem perder atualizações simultâneas). Creds.apiKey = id do usuário. */
@@ -69,6 +69,9 @@ export async function demoClose(c: Creds, symbol: string, posSide: "long" | "sho
   if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
   return res(ord)!;
 }
+const closedSince = (st: DState, from: number): ClosedPnl[] => st.closed.filter((x) => Date.parse(x.time) >= from).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" }));
+/** A conta demo guarda os 300 fechamentos mais recentes. */
+export async function demoClosed(c: Creds, days: number): Promise<{ rows: ClosedPnl[]; partial: boolean }> { const from = Date.now() - days * 864e5, st = (await demoLoad(c.apiKey))?.st; if (!st) return { rows: [], partial: false }; const l = st.closed; return { rows: closedSince(st, from), partial: l.length >= 300 && Date.parse(l[l.length - 1].time) > from }; }
 export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
   const { st, marks } = await demoMutate(c.apiKey, null); const m = metrics(st, marks); const now = new Date().toISOString();
   const week = Date.now() - 7 * 864e5;
@@ -79,7 +82,7 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
       pnlPct: pnl != null ? (pnl / ((p.size * p.avg) / p.lev)) * 100 : null, leverage: p.lev, liq: liqPrice(p), tp: p.tp, sl: p.sl, trail: p.trail?.dist ?? null, marginMode: "isolated" as const, margin: (p.size * p.avg) / p.lev, value: mk ? p.size * mk : null, market: "USDT perpétuo" }; }),
     openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.trigger ? "Condicional" : o.type === "limit" ? "Limit" : "Market", price: o.trigger ?? o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
     trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
-    closedPnl: st.closed.filter((x) => Date.parse(x.time) >= week).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" })),
+    closedPnl: closedSince(st, week),
     errors: [], isolated: true };
 }
 /** Operações dos robôs na conta demo. */

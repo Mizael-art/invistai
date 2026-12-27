@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { dayResults, weekTrades } from "@/lib/community";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
-import { accountSnapshot, BrokerError, type AccountSnapshot, type Exchange } from "@/lib/broker";
+import { accountSnapshot, BrokerError, closedHistory, type AccountSnapshot, type Exchange } from "@/lib/broker";
 import { open } from "@/lib/broker/vault";
 import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broker/types";
 import { adjustPositionMargin, cancel as exCancel, cancelById, closePosition, closePositionLimit, partialProtect, preflight, query as exQuery, send, setPositionLeverage, setPositionTpSl, setPositionTrailing } from "@/lib/broker/execute";
@@ -68,6 +68,12 @@ export async function loadSnapshot(userId: string, id: string): Promise<{ ok: tr
     if (["invalid_key", "withdraw_enabled", "read_disabled", "permission_denied"].includes(code)) await sb.rpc("broker_mark", { secret, p_id: id, p_status: "invalid", p_permissions: null, p_error: code });
     return { ok: false, code };
   }
+}
+
+/** Trades fechados em `days` dias. Só leitura; a validade da chave é conferida pelo loadSnapshot, que a tela chama junto. */
+export async function loadClosed(userId: string, id: string, days: number): Promise<Awaited<ReturnType<typeof closedHistory>> | null> {
+  const sb = await getSupabase(), secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) return null; const { data, error } = await sb.rpc("broker_credentials", { secret, p_id: id }), row = Array.isArray(data) ? data[0] : null; if (error || !row) return null;
+  try { return await closedHistory(row.exchange, decrypt(userId, row), days); } catch { return null; }
 }
 
 // ------------------------------------------------------------------ ordens

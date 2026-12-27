@@ -20,7 +20,7 @@ export function BotDesk({ d, now, owner = false }: { d: Desk; now: number; owner
   const s = stats(a), m = monthPct(a, s.eq), curve = d.curva.map((c) => c[1].bot).filter((v) => typeof v === "number"), from = d.curva.find((c) => typeof c[1].bot === "number"), closed = [...a.fechadas].sort((x, y) => y.saiuEm - x.saiuEm).slice(0, 30);
   return (<div className="cld" data-testid="bot-desk">
     <AutoRefresh />
-    <div className="page-h"><h1>Bot</h1><TestLink m="bot" /></div>
+    <div className="page-h"><h1>Bot TRADEON</h1><TestLink m="bot" /></div>
     <p className="mt" style={{ margin: 0 }} data-testid="bot-sim">Conta simulada: preços reais, dinheiro de teste. Nenhuma ordem vai para a corretora.{owner && " Você recebe um aviso no celular quando ele abre um trade."}</p>
     {d.historico && <section className="card a24-lock" data-testid="bot-locked"><h2>Você está vendo o histórico</h2><p className="mt">Os trades abertos do Bot e a cópia para a sua conta são do plano Max.</p><Link className="btn" href="/assinatura">Ver planos</Link></section>}
     <p className={`note${h.ok ? "" : " warn"}`} role="status" data-testid="bot-health">{h.text}</p>

@@ -1,42 +1,58 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { aiPerf } from "@/services/aicalls";
-export const metadata: Metadata = { title: "Desempenho da IA — TRADEON" };
-export const dynamic = "force-dynamic";
-type ModeStat = { closed: number; wins: number; losses: number; avg_r: number | null; sum_r: number | null };
-type Row = { symbol: string; side: "long" | "short"; mode: string; entry: number; entry_type: string; stop: number; target: number; rr: number | null; quality: number | null; fallback: boolean; created_at: string; status: string; exit: number | null; r: number | null };
-const MODE_L: Record<string, string> = { scalp: "Scalp", day: "Day trade", swing: "Swing", hold: "Hold" };
-const ST_L: Record<string, string> = { open: "Aguardando entrada", filled: "Em andamento", target: "Bateu o alvo", stop: "Bateu o stop", expired: "Encerrada no prazo", not_filled: "Entrada não executada" };
-const n = (v: number, d = 2) => v.toLocaleString("pt-BR", { maximumFractionDigits: d });
-const px = (v: number) => Number(v).toLocaleString("pt-BR", { maximumSignificantDigits: 6 });
-const sg = (v: number) => (v > 0 ? "up" : v < 0 ? "dn" : "");
-const dt = (s: string) => new Date(s).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { Coin } from "@/components/ui/Coin";
+import { LineChart } from "@/components/ui/LineChart";
+import { AccountSwitch } from "@/features/broker/AccountSwitch";
+import { clock } from "@/lib/format";
+import { performance } from "@/lib/performance";
+import { acctInfo, activeAccount, EX_NAME, loadClosed, loadSnapshot, type Conn } from "@/services/broker";
+import { isAdmin } from "@/services/calls";
+import { getEntitlements } from "@/services/subscription";
 
-/** Histórico público e completo das análises da IA (inclusive as que deram errado), acompanhado com os candles reais. */
-export default async function Desempenho() {
-  const p = await aiPerf(); const by = (p?.by_mode ?? {}) as Record<string, ModeStat>; const recent = (p?.recent ?? []) as Row[];
-  const all = Object.values(by).reduce((a, m) => ({ closed: a.closed + m.closed, wins: a.wins + m.wins, losses: a.losses + m.losses, sum_r: a.sum_r + Number(m.sum_r ?? 0) }), { closed: 0, wins: 0, losses: 0, sum_r: 0 });
-  return (<article className="gd perf" data-testid="perf">
-    <h1>Desempenho da IA</h1>
-    <p className="mt">Toda análise que a IA entrega em <Link href="/oportunidades">Oportunidades</Link> entra aqui automaticamente — as boas e as ruins. O resultado é medido com os candles reais da corretora: se o preço bateu o alvo 1 ou o stop primeiro. Nada é escolhido a dedo nem apagado.</p>
-    {!p ? <div className="card empty"><p>Histórico indisponível agora. Tente de novo em instantes.</p></div> : Number(p.total ?? 0) === 0 ? (
-      <div className="card empty" data-testid="perf-empty"><p><b>O histórico começou agora.</b></p><p className="mt">Os números aparecem aqui conforme as análises forem encerrando. Volte em alguns dias.</p></div>
-    ) : (<>
-      <div className="perf-kpi card">
-        <div><span className="mt">Análises encerradas</span><b className="mono" data-testid="perf-closed">{all.closed}</b></div>
-        <div><span className="mt">Acerto (alvo)</span><b className="mono">{all.closed ? `${n((all.wins / all.closed) * 100, 1)}%` : "—"}</b></div>
-        <div><span className="mt">Resultado somado</span><b className={`mono ${sg(all.sum_r)}`}>{all.sum_r > 0 ? "+" : ""}{n(all.sum_r)}R</b></div>
-        <div><span className="mt">Em aberto</span><b className="mono">{Number(p.open ?? 0)}</b></div>
+export const metadata: Metadata = { title: "Desempenho — TRADEON" };
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const DAYS = [7, 30, 90] as const, num = (v: number, d = 2) => Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const usd = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}US$ ${num(v)}`, pc = (v: number) => `${v < 0 ? "−" : v > 0 ? "+" : ""}${num(v)}%`, tone = (v: number) => (v > 0 ? "up" : v < 0 ? "dn" : "");
+const px = (v: number) => v.toLocaleString("pt-BR", { maximumSignificantDigits: 7 }), coin = (s: string) => s.replace(/USDT$/, "");
+
+/** Desempenho da conta em uso (real ou demo): P&L e histórico dos trades fechados, direto da corretora. O histórico das análises da IA fica em /desempenho/ia. */
+export default async function Desempenho({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Fdesempenho"); const sp = await searchParams, days = DAYS.find((d) => String(d) === sp.d) ?? 30;
+  const acct = await activeAccount(ent.plan, await isAdmin()), info = await acctInfo(ent.user.id, acct), conn = acct.conns.find((c) => c.id === sp.c) ?? acct.conns.find((c) => c.status === "active") ?? acct.conns[0];
+  return (<div className="pfm" data-testid="pfm">
+    <div className="page-h"><div><h1>Desempenho</h1><p className="mt" style={{ margin: "6px 0 0" }}>O resultado dos seus trades fechados.</p></div></div>
+    <div className="acct-bar"><AccountSwitch info={info} />{acct.mode === "demo" && <span className="demo-flag">DEMO · dinheiro fictício</span>}</div>
+    {!conn ? <section className="card empty" data-testid="pfm-none"><p><b>Nenhuma conta para mostrar</b></p><p className="mt">Conecte sua corretora ou crie a conta demo para acompanhar o resultado dos seus trades.</p><Link className="btn" href="/corretora">Abrir a carteira</Link></section> : <>
+      {acct.conns.length > 1 && <nav className="ctabs" aria-label="Contas">{acct.conns.map((c) => <Link key={c.id} href={`/desempenho?c=${c.id}&d=${days}`} className={c.id === conn.id ? "on" : ""}>{EX_NAME[c.exchange]}{c.label ? ` · ${c.label}` : ""}</Link>)}</nav>}
+      <nav className="pf-seg" aria-label="Período">{DAYS.map((d) => <Link key={d} href={`/desempenho?${acct.conns.length > 1 ? `c=${conn.id}&` : ""}d=${d}`} className={d === days ? "on" : ""} aria-current={d === days ? "page" : undefined} data-testid={`pfm-${d}`}>{d} dias</Link>)}</nav>
+      <Suspense key={`${conn.id}${days}`} fallback={<div className="sk" style={{ height: 320, borderRadius: 22 }} />}><Body userId={ent.user.id} conn={conn} days={days} /></Suspense></>}
+    <p className="src">Resultado passado não garante resultado futuro. Quer ver o acerto das análises da IA? Está no <Link href="/desempenho/ia">histórico da IA</Link>.</p>
+  </div>);
+}
+
+async function Body({ userId, conn, days }: { userId: string; conn: Conn; days: number }) {
+  const [s, h] = await Promise.all([loadSnapshot(userId, conn.id), loadClosed(userId, conn.id, days)]);
+  if (!s.ok || !h) return <p className="note" role="alert" data-testid="pfm-err">Não foi possível ler o histórico {conn.exchange === "demo" ? "da conta demo" : `da ${EX_NAME[conn.exchange]}`} agora. Tente de novo em um minuto ou confira a conexão na <Link href="/corretora">carteira</Link>.</p>;
+  const eq = s.data.equityUsd, open = s.data.unrealizedPnlUsd, p = performance(h.rows, eq === null ? null : eq - (open ?? 0)), bn = conn.exchange === "binance", top = h.rows.slice(0, 100);
+  return (<>
+    <section className="card pfm-h"><span className="mt">Resultado em {days} dias</span><b className={`num pfm-v ${tone(p.total)}`} data-testid="pfm-total">{usd(p.total)}</b>{p.pct !== null && <span className={`num pfm-p ${tone(p.total)}`}>{pc(p.pct)} sobre o saldo do começo</span>}
+      {p.curve.length > 2 && <LineChart values={p.curve} height={150} label={`Resultado acumulado em ${days} dias: ${usd(p.total)}`} labels={{ start: clock(h.rows[h.rows.length - 1].time, "pt"), end: "agora" }} />}
+      <dl className="pfm-o"><div><dt>Saldo agora</dt><dd className="num">{eq === null ? "—" : `US$ ${num(eq)}`}</dd></div><div><dt>Em aberto</dt><dd className={`num ${tone(open ?? 0)}`}>{open === null ? "—" : usd(open)}</dd></div></dl></section>
+    {!p.n ? <section className="card empty" data-testid="pfm-empty"><p><b>Nenhum trade fechado em {days} dias</b></p><p className="mt">Quando um trade fechar, o resultado aparece aqui.</p><Link className="btn s" href="/trade">Abrir o gráfico</Link></section> : <>
+      <div className="cv-kpis pfm-k">
+        <div className="card cv-kpi"><span className="src">{bn ? "Fechamentos" : "Trades fechados"}</span><b className="num" data-testid="pfm-n">{p.n}</b><small className="src">{p.wins} com lucro, {p.losses} com perda</small></div>
+        <div className="card cv-kpi"><span className="src">Acerto</span><b className="num">{p.rate === null ? "—" : `${Math.round(p.rate)}%`}</b><small className="src">dos trades com lucro</small></div>
+        <div className="card cv-kpi"><span className="src">Ganho médio</span><b className="num up">{p.avgWin === null ? "—" : usd(p.avgWin)}</b><small className="src">nos trades bons</small></div>
+        <div className="card cv-kpi"><span className="src">Perda média</span><b className="num dn">{p.avgLoss === null ? "—" : usd(p.avgLoss)}</b><small className="src">nos trades ruins</small></div>
+        <div className="card cv-kpi"><span className="src">Melhor trade</span><b className="num up">{p.best ? usd(p.best.pnl) : "—"}</b><small className="src">{p.best ? coin(p.best.symbol) : "nenhum com lucro"}</small></div>
+        <div className="card cv-kpi"><span className="src">Pior trade</span><b className="num dn">{p.worst ? usd(p.worst.pnl) : "—"}</b><small className="src">{p.worst ? coin(p.worst.symbol) : "nenhum com perda"}</small></div>
       </div>
-      <p className="mt perf-r"><b>R</b> = quanto a análise ganhou ou perdeu medido no risco dela. −1R é bater o stop; +2R é ganhar o dobro do que arriscou. Assim dá para comparar análises de tamanhos diferentes. Taxas e funding não estão incluídos.</p>
-      <div className="perf-modes">{Object.entries(by).map(([m, s]) => (<div key={m} className="card"><b>{MODE_L[m] ?? m}</b><span className="mt">{s.closed} encerradas · {s.wins} alvo · {s.losses} stop</span><span className={`mono ${sg(Number(s.sum_r ?? 0))}`}>{s.closed ? `${Number(s.sum_r) > 0 ? "+" : ""}${n(Number(s.sum_r))}R (média ${n(Number(s.avg_r ?? 0))}R)` : "—"}</span></div>))}</div>
-      <h2>Últimas análises</h2>
-      <div className="perf-list">{recent.map((r, i) => (<div key={i} className="perf-row" data-testid="perf-row">
-        <div><b className="mono">{r.symbol.replace("USDT", "")}</b> <span className={r.side === "long" ? "up" : "dn"}>{r.side === "long" ? "Compra" : "Venda"}</span> <span className="mt">· {MODE_L[r.mode] ?? r.mode} · {dt(r.created_at)}{r.fallback ? " · sem setup forte" : ""}</span></div>
-        <div className="mt mono">entrada {px(r.entry)} · stop {px(r.stop)} · alvo {px(r.target)}</div>
-        <div><span className={`perf-st ${r.status}`}>{ST_L[r.status] ?? r.status}</span>{r.r != null && <b className={`mono ${sg(Number(r.r))}`}> {Number(r.r) > 0 ? "+" : ""}{n(Number(r.r))}R</b>}</div>
-      </div>))}</div>
-    </>)}
-    <p className="mt perf-r">Resultado passado não garante resultado futuro. Isto não é recomendação de investimento. Veja os <Link href="/termos">termos e o aviso de risco</Link>.</p>
-  </article>);
+      {p.coins.length > 1 && <section className="card"><h2 className="cv-h">Por moeda</h2><ul className="pfm-l">{(p.coins.length > 8 ? [...p.coins.slice(0, 4), ...p.coins.slice(-4)] : p.coins).map((c) => <li key={c.symbol}><Coin symbol={c.symbol} size={30} /><div><b>{coin(c.symbol)}</b><small>{c.n} {c.n === 1 ? "trade" : "trades"}, {c.wins} com lucro</small></div><b className={`num ${tone(c.pnl)}`}>{usd(c.pnl)}</b></li>)}</ul>{p.coins.length > 8 && <p className="src">As 4 melhores e as 4 piores de {p.coins.length} moedas.</p>}</section>}
+      <section className="card"><h2 className="cv-h">Histórico de trades</h2><ul className="pfm-l" data-testid="pfm-list">{top.map((c, i) => <li key={i}><Coin symbol={c.symbol} size={30} /><div><b>{coin(c.symbol)}{c.entry !== null && <em className={c.side === "long" ? "up" : "dn"}>{c.side === "long" ? "Long" : "Short"}</em>}</b><small>{c.entry !== null && c.exit !== null ? `${px(c.entry)} → ${px(c.exit)} · ` : ""}{clock(c.time, "pt")}</small></div><b className={`num ${tone(c.pnl)}`}>{usd(c.pnl)}</b></li>)}</ul>{h.rows.length > top.length && <p className="src">Mostrando os 100 mais recentes de {h.rows.length}.</p>}</section></>}
+    {h.partial && <p className="note" role="status">São muitos trades neste período. O resultado acima considera só os que a corretora devolveu; escolha menos dias para o número completo.</p>}
+    <p className="src">{conn.exchange === "demo" ? "Conta demo: preços reais, dinheiro fictício, já com as taxas." : bn ? "Fonte: Binance. Ela informa cada fechamento sem o lado, o preço e as taxas." : "Fonte: Bybit, já com as taxas dos trades."} Depósitos e saques no período mudam a porcentagem, não o valor em dólar.</p>
+  </>);
 }

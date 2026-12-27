@@ -28,6 +28,14 @@ export async function binancePermissions(c: Creds): Promise<Permissions> {
   return { read: r.enableReading !== false, spotTrade: r.enableSpotAndMarginTrading === true, futuresTrade: r.enableFutures === true, withdraw: r.enableWithdrawals === true,
     ipRestricted: r.ipRestrict === true, expiresAt: num(r.tradingAuthorityExpirationTime) ? iso(r.tradingAuthorityExpirationTime) : null };
 }
+/** A Binance informa só o resultado de cada fechamento: sem lado, sem preços e sem as taxas. */
+const closedOf = (x: Record<string, unknown>): ClosedPnl => ({ symbol: String(x.symbol), side: "long", qty: 0, entry: null, exit: null, pnl: num(x.income) ?? 0, time: iso(x.time), market: "Futuros USDT-M" });
+/** Só leitura: resultados realizados dos últimos `days` dias (a API guarda cerca de 3 meses), em até 4 páginas de 1.000. */
+export async function binanceClosed(c: Creds, days: number): Promise<{ rows: ClosedPnl[]; partial: boolean }> {
+  const rows: ClosedPnl[] = []; let from = Date.now() - days * 864e5;
+  for (let i = 0; i < 4; i++) { const l = (await get(c, futBase(c), "/fapi/v1/income", { incomeType: "REALIZED_PNL", startTime: String(from), limit: "1000" })) as Record<string, unknown>[]; rows.push(...l.map(closedOf)); if (l.length < 1000) return { rows, partial: false }; from = Number(l[l.length - 1].time) + 1; }
+  return { rows, partial: true };
+}
 export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<AccountSnapshot> {
   const errors: AccountSnapshot["errors"] = []; const take = async <T>(section: string, f: () => Promise<T>, fb: T): Promise<T> => { try { return await f(); } catch (e) { errors.push({ section, code: e instanceof BrokerError ? e.code : "unavailable" }); return fb; } };
   const since = String(Date.now() - 7 * 86_400_000);
@@ -55,7 +63,7 @@ export async function binanceSnapshot(c: Creds, perms: Permissions): Promise<Acc
   const symbols = [...new Set([...income.map((x) => String(x.symbol)), ...pos.map((p) => p.symbol)])].filter(Boolean).slice(0, 6);
   const trades: Trade[] = (await Promise.all(symbols.map((s) => take("trades", async () => (await get(c, futBase(c), "/fapi/v1/userTrades", { symbol: s, limit: "20" })) as Record<string, unknown>[], [] as Record<string, unknown>[]))))
     .flat().map((t) => ({ id: String(t.id), symbol: String(t.symbol), side: t.side === "SELL" ? "sell" : "buy", price: num(t.price) ?? 0, qty: num(t.qty) ?? 0, fee: num(t.commission), feeAsset: typeof t.commissionAsset === "string" ? t.commissionAsset : null, time: iso(t.time), market: "Futuros USDT-M" }));
-  const cp: ClosedPnl[] = income.map((x) => ({ symbol: String(x.symbol), side: "long", qty: 0, entry: null, exit: null, pnl: num(x.income) ?? 0, time: iso(x.time), market: "Futuros USDT-M" }));
+  const cp: ClosedPnl[] = income.map(closedOf);
   const fEquity = fAcct ? num(fAcct.totalMarginBalance) : null; const spotUsd = balances.filter((b) => b.account === "Spot").reduce((a, b) => a + (b.usdValue ?? 0), 0);
   return { exchange: "binance", fetchedAt: new Date().toISOString(), permissions: perms,
     equityUsd: spot || fAcct ? spotUsd + (fEquity ?? 0) : null, availableUsd: fAcct ? num(fAcct.availableBalance) : null,

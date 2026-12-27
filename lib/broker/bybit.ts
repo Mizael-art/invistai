@@ -36,6 +36,13 @@ export async function bybitPermissions(c: Creds): Promise<Permissions> {
     withdraw: wallet.some((w) => /withdraw/i.test(w)), ipRestricted: ips.length > 0 && !ips.includes("*"), expiresAt: typeof r.expiredAt === "string" && r.expiredAt ? r.expiredAt : null };
 }
 
+const closedOf = (x: Record<string, unknown>): ClosedPnl => ({ symbol: String(x.symbol), side: x.side === "Sell" ? "long" : "short", qty: num(x.closedSize) ?? num(x.qty) ?? 0, entry: num(x.avgEntryPrice), exit: num(x.avgExitPrice), pnl: num(x.closedPnl) ?? 0, time: iso(x.updatedTime ?? x.createdTime), market: "Futuros USDT" });
+/** Só leitura: trades fechados dos últimos `days` dias. A Bybit aceita 7 dias por consulta, então junta várias janelas, até 3 páginas em cada. */
+export async function bybitClosed(c: Creds, days: number): Promise<{ rows: ClosedPnl[]; partial: boolean }> {
+  const now = Date.now(), W = 7 * 864e5, from = now - days * 864e5; let partial = false; const wins: [number, number][] = []; for (let e = now; e > from; e -= W) wins.push([Math.max(from, e - W + 1), e]);
+  const one = async ([a, b]: [number, number]) => { const out: ClosedPnl[] = []; let cursor = ""; for (let i = 0; i < 3; i++) { const r = await get(c, "/v5/position/closed-pnl", { category: "linear", startTime: String(a), endTime: String(b), limit: "100", ...(cursor ? { cursor } : {}) }), l = list(r); out.push(...l.map(closedOf)); cursor = typeof r.nextPageCursor === "string" ? r.nextPageCursor : ""; if (!cursor || l.length < 100) return out; } partial = true; return out; };
+  const rows: ClosedPnl[] = []; for (let i = 0; i < wins.length; i += 4) rows.push(...(await Promise.all(wins.slice(i, i + 4).map(one))).flat()); return { rows, partial };
+}
 export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<AccountSnapshot> {
   const errors: AccountSnapshot["errors"] = []; const take = async <T>(section: string, f: () => Promise<T>, fb: T): Promise<T> => { try { return await f(); } catch (e) { errors.push({ section, code: e instanceof BrokerError ? e.code : "unavailable" }); return fb; } };
   const since = String(Date.now() - 7 * 86_400_000);
@@ -61,7 +68,7 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
   });
   const ord: OpenOrder[] = orders.map((o) => ({ id: String(o.orderId), symbol: String(o.symbol), side: o.side === "Sell" ? "sell" : "buy", type: String(o.orderType ?? ""), price: num(o.price) || num(o.triggerPrice), qty: num(o.qty) ?? 0, filled: num(o.cumExecQty) ?? 0, reduceOnly: o.reduceOnly === true, createdAt: iso(o.createdTime), market: "Futuros USDT" }));
   const tr = (rows: Record<string, unknown>[], market: string): Trade[] => rows.map((t) => ({ id: String(t.execId), symbol: String(t.symbol), side: t.side === "Sell" ? "sell" : "buy", price: num(t.execPrice) ?? 0, qty: num(t.execQty) ?? 0, fee: num(t.execFee), feeAsset: typeof t.feeCurrency === "string" ? t.feeCurrency : null, time: iso(t.execTime), market }));
-  const cp: ClosedPnl[] = closed.map((x) => ({ symbol: String(x.symbol), side: x.side === "Sell" ? "long" : "short", qty: num(x.closedSize) ?? num(x.qty) ?? 0, entry: num(x.avgEntryPrice), exit: num(x.avgExitPrice), pnl: num(x.closedPnl) ?? 0, time: iso(x.updatedTime ?? x.createdTime), market: "Futuros USDT" }));
+  const cp: ClosedPnl[] = closed.map(closedOf);
   return { exchange: "bybit", fetchedAt: new Date().toISOString(), permissions: perms,
     equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: acct ? num(acct.totalAvailableBalance) : null, unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
     realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0),
