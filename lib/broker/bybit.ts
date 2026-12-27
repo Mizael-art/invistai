@@ -70,7 +70,7 @@ export async function bybitSnapshot(c: Creds, perms: Permissions): Promise<Accou
   const tr = (rows: Record<string, unknown>[], market: string): Trade[] => rows.map((t) => ({ id: String(t.execId), symbol: String(t.symbol), side: t.side === "Sell" ? "sell" : "buy", price: num(t.execPrice) ?? 0, qty: num(t.execQty) ?? 0, fee: num(t.execFee), feeAsset: typeof t.feeCurrency === "string" ? t.feeCurrency : null, time: iso(t.execTime), market }));
   const cp: ClosedPnl[] = closed.map(closedOf);
   return { exchange: "bybit", fetchedAt: new Date().toISOString(), permissions: perms,
-    equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: acct ? num(acct.totalAvailableBalance) : null, unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
+    equityUsd: acct ? num(acct.totalEquity) : null, availableUsd: freeUsdt(acct, acctMode), unrealizedPnlUsd: acct ? num(acct.totalPerpUPL) : pos.reduce((a, p) => a + (p.pnl ?? 0), 0),
     realizedPnl7dUsd: errors.some((e) => e.section === "closed_pnl") ? null : cp.reduce((a, x) => a + x.pnl, 0), realizedAllUsd: allTime(acct?.coin),
     balances, positions: pos, openOrders: ord, trades: [...tr(execLinear, "Futuros USDT"), ...tr(execSpot, "Spot")].sort((a, b) => b.time.localeCompare(a.time)).slice(0, 60), closedPnl: cp.sort((a, b) => b.time.localeCompare(a.time)), errors, isolated: acctMode === "isolated" };
 }
@@ -211,4 +211,10 @@ export async function bybitMargin(c: Creds, symbol: string, amount: string): Pro
 /** Acumulado da conta inteira, como a Bybit informa por moeda. Só USDT e USDC, que valem dólar; sem nenhuma das duas, não há número. */
 export function allTime(coins: unknown): number | null {
   const v = (Array.isArray(coins) ? (coins as Record<string, unknown>[]) : []).filter((x) => x.coin === "USDT" || x.coin === "USDC").map((x) => num(x.cumRealisedPnl)).filter((x): x is number => x !== null); return v.length ? v.reduce((a, x) => a + x, 0) : null;
+}
+/** Saldo livre para contratos. Na margem isolada os campos da conta inteira não valem (documentação da Bybit): é o USDT menos a margem de posições e ordens, o travado no spot e o bônus. */
+export function freeUsdt(acct: Record<string, unknown> | undefined, mode: "isolated" | "cross" | null): number | null {
+  if (!acct) return null; const geral = num(acct.totalAvailableBalance); if (mode !== "isolated" && geral !== null) return geral; if (!Array.isArray(acct.coin)) return null;
+  const c = (acct.coin as Record<string, unknown>[]).find((x) => x.coin === "USDT"); if (!c) return 0; const w = num(c.walletBalance), p = num(c.totalPositionIM), o = num(c.totalOrderIM); if (w === null || p === null || o === null) return null;
+  return Math.max(0, w - p - o - (num(c.locked) ?? 0) - (num(c.bonus) ?? 0));
 }

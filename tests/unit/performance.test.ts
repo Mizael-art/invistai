@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { daily, months, performance, ticks } from "@/lib/performance";
-import { allTime, bybitClosed } from "@/lib/broker/bybit";
+import { allTime, bybitClosed, freeUsdt } from "@/lib/broker/bybit";
 import { binanceClosed } from "@/lib/broker/binance";
 const t = (h: number) => new Date(Date.UTC(2026, 11, 20) + h * 36e5).toISOString();
 describe("desempenho da conta", () => {
@@ -15,6 +15,11 @@ describe("desempenho da conta", () => {
   });
 });
 it("total da conta na Bybit: soma USDT e USDC, ignora outras moedas e não inventa zero", () => { expect(allTime([{ coin: "USDT", cumRealisedPnl: "-12.5" }, { coin: "USDC", cumRealisedPnl: "2" }, { coin: "BTC", cumRealisedPnl: "9" }])).toBe(-10.5); expect(allTime([{ coin: "BTC", cumRealisedPnl: "9" }])).toBeNull(); expect(allTime([{ coin: "USDT" }])).toBeNull(); expect(allTime(undefined)).toBeNull(); });
+describe("saldo livre na Bybit", () => {
+  const usdt = { coin: "USDT", walletBalance: "97.02", totalPositionIM: "20.5", totalOrderIM: "4.02", locked: "0", bonus: "0" };
+  it("isolada: saldo menos margem de posições e ordens, mesmo se o campo geral vier vazio ou com outro número", () => { expect(freeUsdt({ totalAvailableBalance: "", coin: [usdt] }, "isolated")).toBeCloseTo(72.5, 6); expect(freeUsdt({ totalAvailableBalance: "999", coin: [usdt] }, "isolated")).toBeCloseTo(72.5, 6); expect(freeUsdt({ coin: [{ ...usdt, locked: "10", bonus: "2.5" }] }, "isolated")).toBeCloseTo(60, 6); });
+  it("cruzada usa o campo da Bybit; sem ele, calcula; nunca negativo; sem conta não inventa", () => { expect(freeUsdt({ totalAvailableBalance: "50.5", coin: [usdt] }, "cross")).toBe(50.5); expect(freeUsdt({ totalAvailableBalance: "", coin: [usdt] }, null)).toBeCloseTo(72.5, 6); expect(freeUsdt({ coin: [{ ...usdt, totalPositionIM: "200" }] }, "isolated")).toBe(0); expect(freeUsdt({ coin: [{ coin: "BTC", walletBalance: "1" }] }, "isolated")).toBe(0); expect(freeUsdt({ coin: [{ ...usdt, totalPositionIM: "" }] }, "isolated")).toBeNull(); expect(freeUsdt(undefined, "isolated")).toBeNull(); });
+});
 describe("gráfico do desempenho", () => {
   const now = Date.parse("2026-12-20T15:00:00Z"), r = (time: string, pnl: number) => ({ symbol: "A", pnl, time });
   it("junta por dia de Brasília, mantém dias sem trade e a soma bate com o total", () => {
