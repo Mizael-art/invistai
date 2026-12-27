@@ -19,7 +19,7 @@ export default async function Vip() {
         <Link key={href} href={href} className="card vip-item" data-testid={`vip-${f === "radar" ? "radar" : f}`}><span className="plan-ic" aria-hidden="true"><Icon name={ic} size={20} /></span><div><b>{name}</b><p className="mt">{text}</p></div>
           <span className={`bd ${can(plan, f) ? "" : "v"}`}>{can(plan, f) ? tr("vip.available" as never) : minPlanFor(f) === "pro" ? "PRO · MAX" : "MAX"}</span></Link>))}
       <Link href="/testar" className="card vip-item" data-testid="vip-test"><span className="plan-ic" aria-hidden="true"><Icon name="radar" size={20} /></span><div><b>Teste no passado</b><p className="mt">Veja quanto o bot, a IA 24h e a Claude teriam feito no período que você escolher, com ganhos e perdas.</p></div><span className="bd">Grátis</span></Link>
-      <Link href="/calculadora" className="card vip-item" data-testid="vip-calc"><span className="plan-ic" aria-hidden="true"><Icon name="market" size={20} /></span><div><b>Simule seus ganhos com VIP</b><p className="mt">Quanto seu dinheiro pode virar com 3 a 5% ao mês, mês a mês. É uma simulação, não promessa de resultado.</p></div><span className="bd">Grátis</span></Link>
+      <Link href="/calculadora" className="card vip-item" data-testid="vip-calc"><span className="plan-ic" aria-hidden="true"><Icon name="market" size={20} /></span><div><b>Calculadora</b><p className="mt">Veja como um valor muda com a porcentagem que você escolher, inclusive com meses de perda. É uma conta, não uma previsão.</p></div><span className="bd">Grátis</span></Link>
     </div>
   </>);
 }

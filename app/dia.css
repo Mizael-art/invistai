@@ -128,17 +128,16 @@
 .hd-s{display:flex;align-items:center;gap:10px;min-height:50px;margin-top:12px;padding:0 16px;border-radius:16px;background:var(--sf2);color:var(--mt);font-size:16px;text-decoration:none}
 .hd-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}.hd-h h2{margin:0}
 .hd-a,.hd-r,.hd-b,.hd-c{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;min-width:0;align-content:start}
-.hd-r .qg{grid-template-columns:repeat(3,minmax(0,1fr));order:-1}
-@media(max-width:899px){[data-ui=dia] .hd .qg-i{flex-direction:column;justify-content:center;gap:7px;min-height:84px!important;padding:8px 4px;font-size:15px;text-align:center}}
+.hd-r .qg{grid-template-columns:1fr 1fr;order:-1}
 .hd-ai .empty{border-radius:22px;background:var(--sf2)}
 .hd .hr{border:0;padding:0;background:none}.hd .hr h2{font-size:20px}.hd .rk-l li:nth-child(n+6){display:none}
 @media(max-width:899px){.hd-b,.hd-b>.hd-c{display:contents}.hd{gap:28px}.hd .dy{order:1}.hd .jy{order:2}.hd section[data-testid=market-tiles]{order:3}.hd .hr{order:4}.hd-ai{order:5}.hd-n{order:6}.hd>.src{order:7}}
-@media(max-width:360px){[data-ui=dia] .hd .qg-i{font-size:14px}}
+@media(max-width:360px){[data-ui=dia] .hd .qg-i{font-size:15px;padding:0 11px;gap:8px}}
 @media(min-width:900px){
   .hd-s{display:none}.hd-r{gap:20px;grid-template-rows:minmax(0,1fr) auto;align-content:stretch}.hd-r .qg{order:0}
   .hd-a{grid-template-columns:minmax(330px,430px) minmax(0,1fr);align-items:stretch}.hd-b{grid-template-columns:1fr 1fr;gap:40px 44px;margin-top:14px}.hd-b>:last-child{grid-column:1/-1}
 }
-@media(min-width:1180px){.hd-b{grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr) minmax(0,1fr)}.hd-b>:last-child{grid-column:auto}}
+@media(min-width:1180px){.hd-r .qg{grid-template-columns:repeat(4,minmax(0,1fr))}.hd-b{grid-template-columns:minmax(0,1.1fr) minmax(0,1.25fr) minmax(0,1fr)}.hd-b>:last-child{grid-column:auto}}
 
 /* Calls VIP: o único bloco amarelo da tela */
 .vd{display:flex;flex-direction:column;gap:18px;padding:24px 26px;border-radius:28px;background:var(--vip);color:var(--vip-k);min-width:0}

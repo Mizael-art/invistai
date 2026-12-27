@@ -25,10 +25,10 @@ describe("regras de senha", () => {
   it("exige todos e limita a 72", () => { expect(passwordOk("Abcdef1!")).toBe(true); for (const p of ["abcdef1!", "Abcdefg!", "Abcdefg1", "Ab1!", `A1!${"a".repeat(80)}`]) expect(passwordOk(p), p).toBe(false); expect(passwordOk(`A1!${"a".repeat(69)}`)).toBe(true); });
 });
 describe("registerInput", () => {
-  const ok = { name: "  Maria  Silva ", email: " Maria@Exemplo.COM ", phone: "(11) 91234-5678", password: "Abcdef1!" };
-  it("normaliza todos os campos", () => expect(registerInput.parse(ok)).toEqual({ name: "Maria Silva", email: "maria@exemplo.com", phone: "+5511912345678", password: "Abcdef1!" }));
+  const ok = { name: "  Maria  Silva ", email: " Maria@Exemplo.COM ", phone: "(11) 91234-5678", password: "Abcdef1!", terms: true };
+  it("normaliza todos os campos", () => expect(registerInput.parse(ok)).toEqual({ name: "Maria Silva", email: "maria@exemplo.com", phone: "+5511912345678", password: "Abcdef1!", terms: true }));
   it("rejeita cada campo inválido e tipos errados", () => {
-    for (const bad of [{ ...ok, name: "A" }, { ...ok, email: "x" }, { ...ok, phone: "123" }, { ...ok, password: "fraca" }, { ...ok, name: undefined }, { ...ok, phone: 119 }, { name: ok.name }, null, "x"])
+    for (const bad of [{ ...ok, terms: false }, { ...ok, terms: undefined }, { ...ok, name: "A" }, { ...ok, email: "x" }, { ...ok, phone: "123" }, { ...ok, password: "fraca" }, { ...ok, name: undefined }, { ...ok, phone: 119 }, { name: ok.name }, null, "x"])
       expect(registerInput.safeParse(bad).success).toBe(false);
   });
   it("não altera a senha", () => expect(registerInput.parse({ ...ok, password: " Abcdef1! " }).password).toBe(" Abcdef1! "));

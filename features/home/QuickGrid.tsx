@@ -5,7 +5,7 @@ const ITEMS: [string, string, string][] = [
   ["/comunidade", "users", "Comunidade"], ["/aprender", "learn", "Aprender"], ["/ia-24h", "radar", "IA 24h"], ["/corretora", "wallet", "Carteira"],
 ];
 /** Atalhos do visual "Dia": só o que não está no card do saldo, no bloco de Calls VIP nem no menu. */
-export const DAY_ITEMS = ITEMS.filter(([h]) => ["/comunidade", "/aprender", "/ia-24h"].includes(h));
+export const DAY_ITEMS: typeof ITEMS = [["/comunidade", "users", "Comunidade"], ["/aprender", "learn", "Aprender"], ["/ia-24h", "radar", "IA 24h"], ["/claude", "sparkle", "Claude"]];
 /** Atalhos em grade, como no app de uma corretora. */
 export function QuickGrid({ extra, day = false }: { extra?: [string, string, string]; day?: boolean }) {
   const items = day ? DAY_ITEMS : extra ? [...ITEMS.slice(0, 7), extra] : ITEMS;

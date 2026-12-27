@@ -1,30 +1,73 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Provider, Updated } from "@/features/legal";
+import { brl, PLANS } from "@/lib/plans";
+
 export const metadata: Metadata = { title: "Termos de uso e aviso de risco — TRADEON" };
-/** Termos de uso e aviso de risco em linguagem simples. Texto-base: deve ser revisado por um advogado antes de campanhas. */
+/** Termos de uso. Descrevem o que o app faz hoje: mudou o app, mude aqui e a versão em lib/legal.ts. Revisão por advogado recomendada. */
 export default function Termos() {
   return (<article className="gd legal">
-    <h1>Termos de uso e aviso de risco</h1><p className="mt">Última atualização: dezembro de 2026. Resumo em linguagem simples.</p>
-    <h2>1. O que o TRADEON é</h2>
-    <p>O TRADEON é uma ferramenta de software: mostra dados de mercado, análises da IA, sinais (Calls), robôs automáticos e uma conta demo, e pode enviar ordens à <b>sua</b> conta na corretora (Bybit ou Binance) quando você conecta uma chave de API e liga o envio de ordens. O TRADEON não é corretora, banco, gestora nem consultoria de valores mobiliários, não recebe nem guarda seu dinheiro e nunca tem permissão de saque.</p>
-    <h2>2. Aviso de risco</h2>
+    <h1>Termos de uso</h1><Updated />
+    <section className="legal-risk" aria-labelledby="risco"><h2 id="risco">Aviso de risco: leia antes de tudo</h2>
+      <ul>
+        <li><b>Você pode perder dinheiro, inclusive tudo o que colocar.</b> Futuros com alavancagem são de alto risco, e a perda pode ser rápida.</li>
+        <li><b>Ninguém aqui promete lucro.</b> Resultado passado, teste no passado, conta demo e ranking não garantem resultado futuro.</li>
+        <li>O stop ajuda, mas pode ser executado em um preço pior que o marcado quando o mercado se move rápido.</li>
+        <li>Use só dinheiro que não vai fazer falta. Na dúvida, fique na conta demo.</li>
+      </ul></section>
+    <h2>1. O que é o TRADEON</h2>
+    <p>É um software. Ele mostra dados de mercado, análises feitas por inteligência artificial, trades publicados pela equipe (Calls VIP), robôs, uma conta demo com dinheiro fictício, aulas e uma comunidade. Se você conectar a sua corretora, também envia ordens para a <b>sua</b> conta nela.</p>
+    <p>O TRADEON não é corretora, banco nem gestora. Não recebe, não guarda e não consegue sacar o seu dinheiro: ele fica na corretora que você escolheu.</p>
+    <h2>2. Análises, Calls e robôs não são conselho para o seu caso</h2>
+    <p>O conteúdo é o mesmo para todos. Não considera sua renda, seus objetivos nem quanto risco você aguenta. A inteligência artificial erra e pode dar informação incompleta. Decidir se entra, com quanto e quando sair é com você.</p>
+    <h2>3. Quem pode usar</h2>
+    <p>Você precisa ter 18 anos ou mais e informar dados verdadeiros. A conta é pessoal: não empreste nem venda o acesso.</p>
+    <h2>4. Conta demo e conta real</h2>
     <ul>
-      <li>Operar contratos futuros com alavancagem é de alto risco: você pode perder todo o valor colocado em margem, e perdas podem acontecer rápido.</li>
-      <li>Análises da IA, Oportunidades, Calls e robôs são informação e automação, <b>não</b> recomendação personalizada de investimento. Resultados passados — inclusive de robôs públicos e do histórico de sinais — não garantem resultados futuros.</li>
-      <li>Preços, execução, taxas, funding e liquidação são da corretora. Falhas de internet, da corretora ou do servidor podem atrasar ou impedir ordens, avisos e robôs.</li>
-      <li>Use apenas dinheiro que você pode perder. Na dúvida, use a conta demo.</li>
+      <li><b>Demo:</b> dinheiro fictício com preços reais. O resultado na conta real pode ser diferente por causa de taxas, velocidade e falta de liquidez.</li>
+      <li><b>Real:</b> exige a sua corretora conectada e a verificação em duas etapas. Crie a chave de API <b>sem permissão de saque</b> e nunca envie sua senha da corretora a ninguém, nem à nossa equipe.</li>
+      <li>Preço, taxa, liquidação e regras da operação são da corretora. Antes de abrir conta em uma corretora, principalmente estrangeira, confira se ela tem autorização para oferecer esse produto no Brasil.</li>
     </ul>
-    <h2>3. Suas responsabilidades</h2>
+    <h2>5. O que opera sozinho</h2>
     <ul>
-      <li>Toda ordem real é confirmada por você, os robôs só rodam depois que você digita ATIVAR, e as calls VIP automáticas só funcionam depois que você liga. As decisões e os resultados são seus.</li>
-      <li>Proteja sua conta: senha forte, verificação em duas etapas (obrigatória para a conta real) e chave de API <b>sem</b> permissão de saque.</li>
-      <li>Ao publicar um robô na vitrine, você autoriza que outras pessoas vejam os parâmetros e o desempenho dele (sem seus dados pessoais) e o copiem.</li>
-      <li>Cumpra as regras da sua corretora e as leis do seu país, inclusive sobre impostos.</li>
+      <li>Nada automático começa sem você ligar. Depois de ligado, <b>o app abre e fecha trades sem perguntar de novo</b>, até você desligar.</li>
+      <li>Hoje, Bot, Claude e IA 24h operam só na conta demo. Calls VIP automáticas e robôs podem operar na conta real, conforme o plano.</li>
+      <li>Ao desligar, os trades já abertos continuam na sua conta. Acompanhe ou feche por conta própria.</li>
+      <li>Internet, corretora, provedores ou o próprio app podem falhar e atrasar ordens, stops e avisos. Não deixe de acompanhar suas posições na corretora.</li>
     </ul>
-    <h2>4. Planos e cancelamento</h2>
-    <p>Recursos pagos (PRO, VIP, MAX) são descritos em <Link href="/assinatura">Assinatura</Link>. Você pode cancelar quando quiser; o acesso segue até o fim do período pago.</p>
-    <h2>5. Dados e privacidade</h2>
-    <p>Guardamos o mínimo para o app funcionar: conta, preferências, histórico de ações e as chaves de API cifradas. Com a corretora conectada, a equipe do TRADEON vê seu saldo, suas posições abertas e se as calls automáticas estão ligadas, para dar suporte e acompanhar o serviço. Não vendemos seus dados. Você pode apagar sua conta e desconectar a corretora a qualquer momento.</p>
-    <h2>6. Contato</h2><p>Dúvidas: <Link href="/suporte">Suporte</Link>.</p>
+    <h2>6. Planos, preço e renovação</h2>
+    <ul>
+      <li>O plano Free é grátis. Pro: {brl(PLANS.pro.priceCents)} por mês ou {brl(PLANS.pro.yearCents)} por ano. Max: {brl(PLANS.max.priceCents)} por mês ou {brl(PLANS.max.yearCents)} por ano. O que cada um inclui está em <Link href="/assinatura">Assinatura</Link>.</li>
+      <li><b>A assinatura renova sozinha</b> no fim de cada período, no mesmo valor, até você cancelar.</li>
+      <li>Se o preço subir, avisamos com pelo menos 30 dias. O novo valor só vale na renovação seguinte, e você pode cancelar antes.</li>
+      <li>A mensalidade paga o software. Perdas em trades e taxas da corretora são à parte.</li>
+    </ul>
+    <h2>7. Cancelar e receber o dinheiro de volta</h2>
+    <ul>
+      <li><b>Até 7 dias depois de assinar:</b> você pode desistir sem dar motivo e recebe todo o valor pago de volta. Peça pelo <Link href="/suporte">Suporte</Link>.</li>
+      <li><b>Depois disso:</b> cancele quando quiser em Assinatura, sem multa. O acesso segue até o fim do período pago.</li>
+      <li>Se um recurso pago ficar indisponível por falha nossa, você tem os direitos do Código de Defesa do Consumidor, inclusive o abatimento ou a devolução proporcional.</li>
+    </ul>
+    <h2>8. Comunidade e robôs públicos</h2>
+    <ul>
+      <li>Seja respeitoso. É proibido ofender, assediar, enganar, prometer lucro, vender sinais, pedir dinheiro, senha ou chave, divulgar links suspeitos ou conteúdo ilegal.</li>
+      <li>Podemos remover mensagens e suspender quem desrespeitar as regras. Use os três pontinhos para denunciar.</li>
+      <li>Apelido, foto, mensagens e resultado em porcentagem aparecem para os outros. Você pode deixar o perfil privado.</li>
+      <li>Ao publicar um robô, você permite que outras pessoas vejam os parâmetros e o desempenho dele e o copiem. O que outros usuários dizem é opinião deles, não do TRADEON.</li>
+    </ul>
+    <h2>9. O que não pode</h2>
+    <p>Tentar invadir ou sobrecarregar o app, copiar o sistema, revender o conteúdo, usar robôs para extrair dados, criar contas falsas ou usar o TRADEON para algo ilegal, como manipular preços.</p>
+    <h2>10. Marcas e conteúdo</h2>
+    <p>A marca, o código, as aulas e as análises são do TRADEON. Seu conteúdo continua seu: você só nos autoriza a mostrá-lo dentro do app. Bybit, Binance, Claude, ChatGPT, Gemini e outras marcas são dos seus donos. Citar essas marcas não significa parceria.</p>
+    <h2>11. Suspensão e encerramento</h2>
+    <p>Você pode apagar sua conta quando quiser em <Link href="/perfil">Perfil</Link>. Podemos suspender uma conta por fraude, risco à segurança ou quebra destes termos. Sempre que possível avisamos antes, dizemos o motivo e você pode responder pelo Suporte.</p>
+    <h2>12. Nossa responsabilidade</h2>
+    <p>Respondemos por falhas do nosso serviço, como manda a lei. Não respondemos por movimento do mercado, por decisões suas, por falhas da corretora ou por resultado diferente do esperado. <b>Nada nestes termos tira um direito que o Código de Defesa do Consumidor garante a você.</b></p>
+    <h2>13. Mudanças nestes termos</h2>
+    <p>Se mudarmos algo importante, avisamos no app ou por e-mail antes de valer. Se você é assinante e não concordar, pode cancelar e receber de volta a parte do período que não usou.</p>
+    <h2>14. Seus dados</h2>
+    <p>O que guardamos, por que e como apagar está na <Link href="/privacidade">Política de privacidade</Link>.</p>
+    <h2>15. Lei e contato</h2>
+    <p>Vale a lei brasileira. Se houver disputa, você pode usar a Justiça da cidade onde mora.</p><Provider />
   </article>);
 }

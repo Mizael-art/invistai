@@ -16,7 +16,7 @@ _n = [0]
 def em(): _n[0] += 1; return f"novo{_n[0]}@teste.com"
 GOOD = "Abcdef1!"
 def fill(pg, name="Maria da Silva", email=None, phone="(11) 91234-5678", pw=GOOD):
-    email = email or em(); pg.fill("#name", name); pg.fill("#email", email); pg.fill("#phone", phone); pg.fill("#password", pw); return email
+    email = email or em(); pg.fill("#name", name); pg.fill("#email", email); pg.fill("#phone", phone); pg.fill("#password", pw); pg.check("#terms"); return email
 def submit(pg): pg.get_by_role("button", name=re.compile("^Criar conta")).click()
 try:
     with sync_playwright() as p:
@@ -89,7 +89,7 @@ try:
         pg.evaluate("(()=>{const f=document.querySelector('form');f.requestSubmit();f.requestSubmit();f.requestSubmit()})()"); pg.wait_for_selector("text=Verifique seu e-mail", timeout=10000)
         check("envio repetido bloqueado (1 chamada ao provedor)", stats()["signupCalls"].get("slowreg@teste.com") == 1, str(stats()["signupCalls"]))
         # API direta
-        good = {"name": "Maria", "email": em(), "phone": "(11) 91234-5678", "password": GOOD}
+        good = {"terms": True, "name": "Maria", "email": em(), "phone": "(11) 91234-5678", "password": GOOD}
         r = pg.request.post(B + "/api/auth/register", data=good, headers={"origin": "http://evil.com"}); check("API: Origin de outro site -> 403", r.status == 403)
         r = pg.request.post(B + "/api/auth/register", headers={"content-type": "application/json"}, data="{x"); check("API: JSON inválido -> 400", r.status == 400)
         for k, bad in [("nome", {**good, "name": "A"}), ("e-mail", {**good, "email": "x"}), ("telefone", {**good, "phone": "123"}), ("senha fraca", {**good, "password": "fraca123"}), ("campo ausente", {k: v for k, v in good.items() if k != "phone"}), ("tipo errado", {**good, "phone": 11912345678})]:

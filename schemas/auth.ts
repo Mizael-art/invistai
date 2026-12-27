@@ -9,6 +9,7 @@ export const registerInput = z.object({
   email: emailField,
   phone: z.string().transform((s, ctx) => { const p = normalizePhone(s); if (!p) { ctx.addIssue({ code: "custom", message: "invalid_phone" }); return z.NEVER; } return p; }),
   password: z.string().max(MAX_PASSWORD).refine(passwordOk, "weak_password"),
+  terms: z.literal(true),   // 18+ e aceite dos termos: obrigatório também no servidor
 });
 export type RegisterInput = z.infer<typeof registerInput>;
 export const resendInput = z.object({ email: emailField.optional() });

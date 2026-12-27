@@ -4,6 +4,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { hourNow } from "@/lib/format";
 import { greet } from "@/lib/home/day";
 import { HomeRank } from "@/features/community/People";
+import { LegalLinks } from "@/features/legal";
 import { NewsBlock, Fallback, Suspense } from "./blocks";
 import { DayCount, DayFeed } from "./DayFeed";
 import { HomeAccount } from "./HomeAccount";
@@ -28,6 +29,6 @@ export async function HomeDay({ first, logged, joined, confirmed }: { first?: st
         <section className="hd-n"><div className="hd-h"><h2>{lang === "pt" ? "Notícias" : "News"}</h2><Link href="/noticias" className="lnk">Ver tudo</Link></div><Suspense fallback={Fallback.List}><NewsBlock /></Suspense></section></div>
       <div className="hd-c"><MarketTiles /><HomeRank joined={joined} /></div>
     </div>
-    <p className="src">Mercados: Bybit (perpétuos USDT), ao vivo. Futuros envolvem alto risco.</p>
+    <p className="src">Mercados: Bybit (perpétuos USDT), ao vivo. Futuros envolvem alto risco.</p><LegalLinks />
   </div>);
 }
