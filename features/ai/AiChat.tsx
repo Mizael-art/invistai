@@ -27,11 +27,21 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
   const ai = useAiModel();
   const exhausted = quota?.limit !== null && quota?.limit !== undefined && (quota.remaining ?? 0) <= 0;
   useEffect(() => { const e = log.current; if (e && msgs.length) e.scrollTo({ top: e.scrollHeight, behavior: "smooth" }); }, [msgs.length, busy]);
-  // Teclado do celular aberto: a tela encolhe até a parte visível, e a caixa de texto fica logo acima dele.
+  // Teclado do celular aberto: a tela acompanha a parte visível (altura e deslocamento), e a caixa de texto fica logo acima dele.
+  // No iPhone o Safari empurra a vista para cima ao focar o campo; sem acompanhar o deslocamento, a caixa sai da tela.
   useEffect(() => {
     const v = window.visualViewport, d = document.documentElement; if (!v) return;
-    const f = () => { const kb = window.innerHeight - v.height > 140 && v.scale < 1.05; if (kb) { d.dataset.kb = "1"; d.style.setProperty("--vvh", `${Math.round(v.height)}px`); window.scrollTo(0, 0); } else { delete d.dataset.kb; d.style.removeProperty("--vvh"); } };
-    f(); v.addEventListener("resize", f); return () => { v.removeEventListener("resize", f); delete d.dataset.kb; d.style.removeProperty("--vvh"); };
+    let raf = 0;
+    const f = () => {
+      const kb = window.innerHeight - v.height > 140 && v.scale < 1.05 && document.activeElement === ta.current;
+      if (window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+      if (!kb) { delete d.dataset.kb; d.style.removeProperty("--vvh"); d.style.removeProperty("--vvt"); return; }
+      const opened = !d.dataset.kb; d.dataset.kb = "1"; d.style.setProperty("--vvh", `${Math.round(v.height)}px`); d.style.setProperty("--vvt", `${Math.max(0, Math.round(v.offsetTop))}px`);
+      const e = log.current; if (opened && e?.querySelector(".ai-msg")) e.scrollTop = e.scrollHeight;
+    };
+    const q = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(f); };
+    f(); v.addEventListener("resize", q); v.addEventListener("scroll", q); window.addEventListener("scroll", q); document.addEventListener("focusin", q); document.addEventListener("focusout", q);
+    return () => { cancelAnimationFrame(raf); v.removeEventListener("resize", q); v.removeEventListener("scroll", q); window.removeEventListener("scroll", q); document.removeEventListener("focusin", q); document.removeEventListener("focusout", q); delete d.dataset.kb; d.style.removeProperty("--vvh"); d.style.removeProperty("--vvt"); };
   }, []);
   // Vindo do botão "Analisar com TRADEON AI": envia a pergunta uma vez (ou só preenche, se a IA não estiver conectada).
   const asked = useRef(false);
@@ -123,7 +133,7 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
         {quota && (quota.limit !== null
           ? <div className="ai-quota" data-testid="ai-quota"><div className="row sp"><span>{l["ai.freeQuota"].replace("{used}", String(Math.min(quota.used, quota.limit))).replace("{limit}", String(quota.limit))}</span>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>
               <div className="ai-bar"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div></div>
-          : <p className="src ai-quota" data-testid="ai-quota">{l["ai.unlimited"].replace("{plan}", quota.plan.toUpperCase())}</p>)}
+          : <p className="src ai-quota free" data-testid="ai-quota">{l["ai.unlimited"].replace("{plan}", quota.plan.toUpperCase())}</p>)}
         <p className="src ai-disc">{l["ai.disclaimer"]}</p>
       </div>
     </section>

@@ -2157,6 +2157,12 @@ main{max-width:1440px;margin-inline:auto}main:has(>.hm){max-width:1760px}
 @media(min-width:900px){.app>div .ai-side{position:static;max-height:none;min-height:0;height:calc(100% - 14px)}}
 @media(max-width:899px){.app>div:has(.ai-wrap)>main{padding-top:10px;padding-bottom:calc(58px + var(--bn-safe,6px))}.ai-foot{padding-bottom:6px;gap:5px}.ai-head{position:relative}
   html[data-kb] #bn{display:none!important}html[data-kb] .app>div:has(.ai-wrap)>main{padding-bottom:0}html[data-kb] .ai-foot>:not(form){display:none}}
+/* A página da IA nunca rola: o espaço da barra de status do iPhone somava 47 a 62px e levava a caixa de texto junto */
+html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :is(body,.app){min-height:0}
+@media(max-width:860px){.app>div:has(.ai-wrap){position:fixed;left:0;right:0;top:0;bottom:0;height:auto;padding-top:env(safe-area-inset-top,0px);overflow:clip}
+  html[data-kb] .app>div:has(.ai-wrap){top:var(--vvt,0px);bottom:auto;height:var(--vvh)}html[data-kb] .app>div:has(.ai-wrap)>:not(main){display:none}
+  .ai-foot{padding:4px 0 8px}.ai-foot>form{order:9}.ai-foot .ai-quota.free{display:none}.ai-foot .ai-disc{margin:0;font-size:11px;line-height:1.35}#ai-in{font-size:16px}
+  .ai-wrap .ai-side{top:calc(112px + env(safe-area-inset-top,0px));align-self:start;max-height:55vh}html[data-kb] .ai-side{display:none}}
 .va-c label>em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--mt);white-space:nowrap}.va-c label>em.on{color:var(--g-tx)}
 .ap-c{display:grid;gap:12px;margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--am-bg)}.ap-c p{margin:0}.ap-st{display:flex;align-items:center;gap:8px;min-height:24px;margin:14px 0;color:var(--mt)}.ap-st svg{flex:none;color:var(--pos)}
 .sc-a>.btn+.btn,.bal-act>.btn+.btn,.pf-a>.btn+.btn{margin-left:0}
