@@ -7,7 +7,7 @@ Modelos que ficam no painel do Supabase (Authentication → Emails). Mudou aqui,
 | Reset password | Crie uma nova senha no Tradeon | `esqueci-a-senha.html` |
 
 URL Configuration → Site URL: `https://tradeonaiapp.com.br`; Redirect URLs: `https://tradeonaiapp.com.br/**` e `https://tradeon-coral.vercel.app/**` (endereço antigo, continua valendo).
-SMTP: `smtp.gmail.com`, porta 465, usuário e remetente `tradeonaiapp@gmail.com`, nome `Tradeon`. A senha é uma "senha de app" do Google, criada e digitada só pelo dono; nunca vai para o código.
+SMTP: Brevo, `smtp-relay.brevo.com`, porta 587, remetente `contato@tradeonaiapp.com.br` (só envia), nome `Equipe Tradeon`. A chave é criada e colada só pelo dono; nunca vai para o código.
 
 ## Resposta automática do contato (Gmail → Configurações → Resposta automática)
 Assunto: Recebemos sua mensagem
