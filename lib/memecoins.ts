@@ -1,0 +1,6 @@
+/** Memecoins: a IA nunca sugere robô nelas; só a criação manual aceita. A lista fixa cobre as conhecidas e a do CoinGecko, as novas. */
+const FIXED = new Set("DOGE SHIB PEPE WIF BONK FLOKI TRUMP MELANIA FARTCOIN PENGU BRETT POPCAT MEW BOME MEME TURBO NEIRO MOG SPX PNUT GOAT ACT MOODENG CHILLGUY PEOPLE BABYDOGE DOGS CAT CATI HMSTR SLERF MYRO PONKE GIGA USELESS PUMP LADYS AIDOGE SUNDOG MUBARAK BROCCOLI TST BANANAS31 BAN HIPPO KOMA DEGEN TOSHI VINE JELLYJELLY SKYAI SKYAI1 SIREN TUT PIPPIN GRIFFAIN ZEREBRO AI16Z SWARMS ARC BUTTCOIN BULLA MEMEFI PIPE WEN SAMO CORGIAI COQ TOMI 1MBABYDOGE CHEEMS LUNC USTC 币安人生 哈基米".split(" "));
+/** Grandes projetos que nunca são memecoin, mesmo que um token de nome igual apareça na lista externa. */
+const SOLID = new Set("BTC ETH SOL XRP BNB ADA AVAX LINK DOT LTC BCH TRX TON NEAR SUI APT ARB OP ATOM UNI AAVE FIL INJ HBAR ICP ETC XLM TIA SEI LDO CRV ENA ONDO JUP RENDER TAO HYPE ZEC XMR DASH ALGO VET MKR SKY POL MATIC STX KAS WLD".split(" "));
+export const baseOf = (symbol: string) => symbol.replace(/USDT$/, "").replace(/^(1000000|100000|10000|1000|1M)(?=[A-Z])/, "");
+export const isMeme = (symbol: string, extra?: ReadonlySet<string> | null) => { const raw = symbol.replace(/USDT$/, ""), b = baseOf(symbol); if (FIXED.has(b) || FIXED.has(raw)) return true; return !SOLID.has(b) && !!extra?.has(b); };

@@ -111,3 +111,8 @@ export function parseSearchCoins(json: unknown, max = 20): CoinSearchHit[] {
   return out;
 }
 export async function searchCoins(query: string, max = 20): Promise<CoinSearchHit[]> { return parseSearchCoins(await cgGet(`/search?query=${encodeURIComponent(query)}`), max); }
+/** Símbolos da categoria memecoin (100 maiores), para a IA de robôs deixar de fora. Um por dia; sem resposta, null e vale a lista fixa. */
+export async function memeSymbols(): Promise<Set<string> | null> {
+  const headers: Record<string, string> = { accept: "application/json" }; if (process.env.COINGECKO_API_KEY) headers["x-cg-demo-api-key"] = process.env.COINGECKO_API_KEY;
+  try { const r = await fetch(`${process.env.COINGECKO_BASE_URL || "https://api.coingecko.com/api/v3"}/coins/markets?vs_currency=usd&category=meme-token&order=market_cap_desc&per_page=100&page=1`, { headers, next: { revalidate: 86_400 }, signal: AbortSignal.timeout(5000) }); return r.ok ? new Set(normalizeMarkets(await r.json()).map((x) => x.symbol)) : null; } catch { return null; }
+}

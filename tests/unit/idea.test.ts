@@ -1,6 +1,7 @@
 /** Escolha do robô DCA/Martingale: simulação conferida à mão, sem olhar o futuro. */
 import { describe, expect, it } from "vitest";
-import { configs, pick, pullbacks, reach, simulate, trend, type Bar, type Cfg } from "@/lib/tradebots/idea";
+import { isMeme } from "@/lib/memecoins";
+import { configs, drift, pick, pullbacks, reach, simulate, trend, type Bar, type Cfg } from "@/lib/tradebots/idea";
 import { validateCombo, validateDca, validateGrid } from "@/lib/tradebots/engine";
 import { baseFor, gridPrices, lossAtStop, minCapital, weight } from "@/lib/tradebots/sizing";
 import { comboOf, decide, gridConfigs, methods, simCombo, simGrid } from "@/lib/tradebots/idea";
@@ -47,4 +48,6 @@ describe("IA que monta robôs", () => {
         const p = { legs: [{ symbol: "A", side: "long" as const, weight: 50 }, { symbol: "B", side: "long" as const, weight: 50 }], slPct: 12, tpPct: 9, rebalancePct: 10 }, m = minCapital({ type: "combo", p }, lev, [lot, lot])!; expect(validateCombo(p, m, lev)).toBeNull(); expect(Math.floor((m * lev) / 2 / lot.mark / lot.qtyStep + 1e-9) * lot.qtyStep).toBeGreaterThanOrEqual(lot.minQty); } }
     expect(minCapital({ type: "grid", p: gridPrices({ dir: "long", half: 5, grids: 10, sl: 7 }, 100) }, 3, [])).toBeNull();
   });
+  it("memecoin fica fora, com ou sem lista externa; moeda grande nunca é barrada por nome igual", () => { for (const s of ["DOGEUSDT", "1000PEPEUSDT", "SKYAI1USDT", "WIFUSDT", "1000BONKUSDT"]) expect(isMeme(s)).toBe(true); for (const s of ["BTCUSDT", "XRPUSDT", "1INCHUSDT", "NEARUSDT"]) expect(isMeme(s, new Set(["BTC", "NEAR"]))).toBe(false); expect(isMeme("NOVAUSDT")).toBe(false); expect(isMeme("1000NOVAUSDT", new Set(["NOVA"]))).toBe(true); });
+  it("vai e vem: perto de 0 de lado e 1 andando reto", () => { const reto = Array.from({ length: 400 }, (_, i) => b(i, 100 + i, 101 + i, 100 + i, 101 + i)), lado = Array.from({ length: 400 }, (_, i) => { const v = 100 + 3 * Math.sin(i / 5); return b(i, v, v, v, v); }); expect(drift(reto)).toBeCloseTo(1, 6); expect(drift(lado)).toBeLessThan(0.1); });
 });

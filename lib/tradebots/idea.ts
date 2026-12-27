@@ -37,6 +37,8 @@ export function pullbacks(c: Bar[], side: "long" | "short", atr: number): { typi
   for (const b of h4(c)) { const hi = d > 0 ? b.h : b.l, lo = d > 0 ? b.l : b.h; if (!(d * (hi - ext) <= 0)) { if (deep >= atr) L.push(deep); ext = hi; deep = 0; } deep = Math.max(deep, (d * (ext - lo) * 100) / ext); }
   if (deep >= atr) L.push(deep); if (L.length < 3) return null; L.sort((a, b) => a - b); const q = (f: number) => L[Math.min(L.length - 1, Math.floor(f * L.length))]; return { typical: q(0.5), big: q(0.8), n: L.length };
 }
+/** Quanto a moeda andou de verdade nos últimos `days` dias, de 0 (só vai e vem) a 1 (só anda para um lado), no 4h. */
+export function drift(c: Bar[], days = 14): number { const v = h4(c).slice(-(days * 6 + 1)).map((b) => b.c); let sum = 0; for (let i = 1; i < v.length; i++) sum += Math.abs(v[i] - v[i - 1]); return sum > 0 ? Math.abs(v[v.length - 1] - v[0]) / sum : 1; }
 const r1 = (v: number) => Math.round(v * 10) / 10;
 export function configs(side: "long" | "short", kind: Kind, atr: number): Cfg[] {
   const out: Cfg[] = []; for (const s of [0.6, 1, 1.5]) for (const safetyCount of [3, 5]) for (const t of [0.6, 1, 1.4]) for (const stepScale of [1, 1.2]) for (const volScale of kind === "avg" ? [1] : [1.3, 1.5]) {
@@ -105,5 +107,5 @@ export const METHOD_NAME: Record<Method, string> = { dca: "DCA", mart: "Martinga
 export interface BotIdea { symbol: string; symbols: string[]; method: Method; side: "long" | "short" | "neutral"; leverage: number; dca?: Cfg; grid?: GridCfg; combo?: Omit<ComboParams, "tpPct"> & { tpPct: number };
   /** menor capital aceito pela corretora com essas ordens, em US$ */ min: number; /** perda no stop, em % do capital */ lossPct: number; why: string; passed: boolean; test: { days: number; cycles: number; stops: number; pct: number } }
 export interface IdeaResult { ideas: BotIdea[]; conn: { id: string; demo: boolean; label: string }; scanned: number; asOf: string }
-/** Resultado do método no nosso teste (pesquisa/robo-metodo.mjs, 578 robôs). Vai escrito na tela. */
-export const IDEA_PROOF = "No nosso teste de 2023 a 2026, 57% dos robôs sugeridos assim deram lucro em 14 dias e 32% bateram no stop. A média ficou perto de zero, e negativa em 2025 e 2026. Use como ponto de partida, não como promessa de lucro.";
+/** Resultado do método no nosso teste (pesquisa/robo-metodo.mjs, 563 robôs). Vai escrito na tela. */
+export const IDEA_PROOF = "No nosso teste de 2023 a 2026, 58% dos robôs sugeridos assim deram lucro em 14 dias e 34% bateram no stop. Somando tudo, a média ficou perto de zero. Use como ponto de partida, não como promessa de lucro.";
