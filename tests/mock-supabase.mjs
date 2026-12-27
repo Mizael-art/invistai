@@ -31,7 +31,7 @@ const session = (email) => {
 const BILLING_SECRET = "test-billing-secret-0123456789abcdef-0123";
 const grants = new Map(); // user_id -> { plan_id, expires_at, note }
 const subs = new Map(), payments = [], subEvents = [], aiUsage = new Map(), webhookEvents = new Set();
-const PLAN_LIMIT = { free: 3, pro: 10, max: null }, AN_LIMIT = { free: 1, pro: 10, max: null }, anUsage = new Map(); const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
+const CRED = { free: [30, null], pro: [300, 1200], max: [500, 2500] }; const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
 const paidPlan = (uid) => { const s = subs.get(uid); return s && ["pro", "max"].includes(s.plan_id) && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || new Date(s.current_period_end) > new Date()) ? s.plan_id : "free"; };
 const liveGrant = (uid) => { const g = grants.get(uid); return g && (!g.expires_at || new Date(g.expires_at) > new Date()) ? g : null; };
 const RANK = { free: 0, pro: 1, max: 2 };
@@ -219,16 +219,11 @@ http.createServer(async (req, res) => {
   if (["/rest/v1/subscriptions", "/rest/v1/subscription_payments", "/rest/v1/subscription_events", "/rest/v1/ai_usage"].includes(u.pathname) && req.method !== "GET") return send(403, { code: "42501", message: "permission denied" });
   if (u.pathname === "/rest/v1/subscription_payments" && req.method === "GET") { const sub = subOf(req); return send(200, payments.filter((p) => p.user_id === sub).slice().reverse().map(({ user_id, ...r }) => r)); }
   if (u.pathname === "/rest/v1/subscription_events" && req.method === "GET") { const sub = subOf(req); return send(200, subEvents.filter((p) => p.user_id === sub).slice().reverse().map(({ user_id, ...r }) => r)); }
-  if (u.pathname === "/rest/v1/rpc/ai_quota" || u.pathname === "/rest/v1/rpc/ai_try_consume") {
+  if (u.pathname === "/rest/v1/rpc/ai_credits" || u.pathname === "/rest/v1/rpc/ai_spend") {   // aiUsage guarda créditos gastos hoje (= na semana, no teste)
     const sub = subOf(req); if (!sub) return send(401, { code: "28000", message: "not_authenticated" });
-    const p = curPlan(sub), lim = PLAN_LIMIT[p]; let used = aiUsage.get(sub) || 0;
-    if (u.pathname.endsWith("ai_quota")) return send(200, [{ plan: p, used, msg_limit: lim, remaining: lim === null ? null : Math.max(lim - used, 0) }]);
-    if (lim !== null && used >= lim) return send(200, [{ allowed: false, plan: p, used, msg_limit: lim, remaining: 0 }]);
-    aiUsage.set(sub, ++used); return send(200, [{ allowed: true, plan: p, used, msg_limit: lim, remaining: lim === null ? null : Math.max(lim - used, 0) }]);
-  }
-  if (u.pathname === "/rest/v1/rpc/ai_analysis_quota" || u.pathname === "/rest/v1/rpc/ai_analysis_try_consume") {
-    const sub = subOf(req); if (!sub) return send(401, { code: "28000", message: "not_authenticated" }); const p = curPlan(sub), lim = AN_LIMIT[p]; let used = anUsage.get(sub) || 0; const q = (x) => send(200, [{ ...x, plan: p, used, max_day: lim, remaining: lim === null ? null : Math.max(lim - used, 0) }]);
-    if (u.pathname.endsWith("quota")) return q({}); if (lim !== null && used >= lim) return q({ allowed: false }); anUsage.set(sub, ++used); return q({ allowed: true });
+    const p = curPlan(sub), [d, w] = CRED[p], view = (n) => ({ plan: p, day_used: n, day_max: d, day_left: Math.max(d - n, 0), week_used: n, week_max: w, week_left: w === null ? null : Math.max(w - n, 0), left: Math.max(Math.min(d - n, w === null ? Infinity : w - n), 0) }), used = aiUsage.get(sub) || 0;
+    if (u.pathname.endsWith("credits")) return send(200, view(used)); const cost = { message: 5, analysis: 15 }[(await readBody(req)).p_kind]; if (!cost) return send(400, { code: "22023", message: "invalid" });
+    if (view(used).left < cost) return send(200, { ...view(used), allowed: false }); aiUsage.set(sub, used + cost); return send(200, { ...view(used + cost), allowed: true });
   }
   // ----- Etapa 2: conversas/mensagens da IA (RLS simulada: só as próprias; mensagens só alteram `saved`) -----
   const aiT = u.pathname.match(/^\/rest\/v1\/(ai_conversations|ai_messages)$/);
@@ -266,10 +261,10 @@ http.createServer(async (req, res) => {
       return rep ? out(rows) : send(204);
     }
   }
-  if (u.pathname === "/rest/v1/rpc/ai_release" || u.pathname === "/rest/v1/rpc/ai_log_request") {
+  if (u.pathname === "/rest/v1/rpc/ai_refund" || u.pathname === "/rest/v1/rpc/ai_log_request") {
     const b = await readBody(req), sub = subOf(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
     aiRpc.push({ fn: u.pathname.split("/").pop(), user: sub, ...Object.fromEntries(Object.entries(b).filter(([k]) => k !== "secret")) });
-    if (u.pathname.endsWith("ai_release") && sub) aiUsage.set(sub, Math.max((aiUsage.get(sub) || 0) - 1, 0));
+    if (u.pathname.endsWith("ai_refund") && sub) aiUsage.set(sub, Math.max((aiUsage.get(sub) || 0) - (b.p_kind === "analysis" ? 15 : 5), 0));
     return send(200, null);
   }
   if (["/rest/v1/call_signals", "/rest/v1/finder_runs"].includes(u.pathname)) {
@@ -397,7 +392,7 @@ http.createServer(async (req, res) => {
     if (fn === "tb_create") {
       const p = b.p; const c = brokers.find((r) => r.id === p.connection_id && r.user_id === sub); if (!c) return err("not_found", "P0002");
       if (c.status !== "active") return err("invalid_key"); if (!c.trading_enabled) return err("trading_disabled"); if (p.leverage > c.max_leverage) return err("leverage_too_high");
-      if (p.public && !isMax(sub)) return err("publish_plan", "42501");
+      if (p.public && !canFinder(sub)) return err("publish_plan", "42501");
       const mine = [...T.bots.values()].filter((x) => x.user_id === sub && ["starting", "running", "stopping"].includes(x.status)); if (mine.length >= 10) return err("too_many_bots");
       if ([...T.bots.values()].some((x) => x.connection_id === c.id && ["starting", "running", "stopping", "error"].includes(x.status) && x.symbols.some((s) => p.symbols.includes(s)))) return err("symbol_busy");
       const src = p.copied_from && T.bots.get(p.copied_from)?.public ? p.copied_from : null; const id = crypto.randomUUID();
@@ -405,7 +400,7 @@ http.createServer(async (req, res) => {
       if (src) T.bots.get(src).copies++; ev(id, "created", src ? "Robô copiado de um robô público." : "Robô criado."); return send(200, id);
     }
     if (fn === "tb_stop") { let n = 0; for (const x of T.bots.values()) if (x.user_id === sub && ["starting", "running", "error"].includes(x.status) && (!b.p_id || x.id === b.p_id)) { x.status = "stopping"; x.stop_reason = "Parado pelo usuário."; n++; } return send(200, n); }
-    if (fn === "tb_publish") { if (b.p_public && !isMax(sub)) return err("publish_plan", "42501"); const x = T.bots.get(b.p_id); if (x && x.user_id === sub) { x.public = !!b.p_public; if (b.p_title) x.title = b.p_title; } return send(200, null); }
+    if (fn === "tb_publish") { if (b.p_public && !canFinder(sub)) return err("publish_plan", "42501"); const x = T.bots.get(b.p_id); if (x && x.user_id === sub) { x.public = !!b.p_public; if (b.p_title) x.title = b.p_title; } return send(200, null); }
     if (fn === "tb_mine") return send(200, [...T.bots.values()].filter((x) => x.user_id === sub).reverse().map((x) => { const { state, user_id: _u, ...rest } = x; return { bot: { ...rest, summary: state?.summary ?? null }, events: T.events.filter((e) => e.bot_id === x.id).slice(0, 30) }; }));
     return send(404, { message: "unknown" });
   }
@@ -444,7 +439,7 @@ http.createServer(async (req, res) => {
   // painel Automático (a regra do banco é testada no PGlite, em automatico.test.ts)
   if (u.pathname === "/rest/v1/rpc/auto_load") return send(200, { open: [], live: [] });
   if (u.pathname === "/rest/v1/auto_choices") { const sub = subOf(req); return send(200, brokers.filter((x) => x.user_id === sub).flatMap((x) => (x.auto_on ?? []).map((strategy) => ({ connection_id: x.id, strategy })))); }
-  if (u.pathname === "/rest/v1/rpc/auto_set") { const b = await readBody(req), sub = subOf(req), row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" }); if (row.exchange !== "demo" && b.p_strategies.some((x) => x !== "vip")) return send(400, { code: "22023", message: "auto_real_locked" }); if (b.p_strategies.includes("vip")) for (const x of brokers) if (x.user_id === sub && x !== row) x.vip_auto = false; Object.assign(row, { vip_auto: b.p_strategies.includes("vip"), vip_auto_split: b.p_strategies.includes("vip"), auto_on: b.p_strategies.filter((x) => x !== "vip"), auto_capital: b.p_capital, trading_enabled: true }); return send(200, null); }
+  if (u.pathname === "/rest/v1/rpc/auto_set") { const b = await readBody(req), sub = subOf(req), row = brokers.find((x) => x.id === b.p_id && x.user_id === sub); if (!row) return send(400, { code: "P0002", message: "not_found" }); if (b.p_strategies.length && !isMax(sub)) return send(400, { code: "22023", message: "plan_required" }); if (row.exchange !== "demo" && b.p_strategies.some((x) => x !== "vip")) return send(400, { code: "22023", message: "auto_real_locked" }); if (b.p_strategies.includes("vip")) for (const x of brokers) if (x.user_id === sub && x !== row) x.vip_auto = false; Object.assign(row, { vip_auto: b.p_strategies.includes("vip"), vip_auto_split: b.p_strategies.includes("vip"), auto_on: b.p_strategies.filter((x) => x !== "vip"), auto_capital: b.p_capital, trading_enabled: true }); return send(200, null); }
   // aba Scalp: robôs e trades inventados; a regra do banco (demo sim, real não) é testada no PGlite
   if (u.pathname === "/rest/v1/scalp_robots") return send(200, [{ robot: "nasdaq", since: new Date(Date.now() - 9e8).toISOString(), low: 101.4, fee: 98.7 }, { robot: "ouro", since: new Date(Date.now() - 9e8).toISOString(), low: 99.6, fee: 98.1 }]);
   if (u.pathname === "/rest/v1/scalp_signals") { const D = 864e5, mk = (i, robot, side, entry, exit, low, fee, st = "closed") => ({ id: `s${i}`, robot, symbol: robot === "ouro" ? "XAUUSDT" : "QQQUSDT", side, entry, stop: entry * 0.998, status: st, opened_at: new Date(Date.now() - i * D).toISOString(), closed_at: st === "closed" ? new Date(Date.now() - i * D + 2e7).toISOString() : null, exit_price: exit, reason: exit ? (low < 0 ? "stop" : "fechamento") : null, pnl_low: low, pnl_fee: fee }); return send(200, [mk(0, "nasdaq", "long", 679.2, null, null, null, "active"), mk(1, "ouro", "short", 3650.1, 3662.4, -1, -1.4), mk(2, "nasdaq", "long", 671.3, 676.9, 2.4, 1.1), mk(3, "ouro", "long", 3620.5, 3628.8, 0.6, -0.5), mk(4, "nasdaq", "short", 668.8, 669.9, -1, -1.4)]); }
@@ -499,13 +494,13 @@ http.createServer(async (req, res) => {
   }
   // ----- Etapa 3: Calls VIP (RLS e funções admin_* simuladas; a lógica SQL real é testada no PGlite) -----
   if (u.pathname === "/rest/v1/rpc/am_admin") { const sub = subOf(req); return send(200, !!sub && admins.has(sub)); }
-  if (u.pathname === "/rest/v1/rpc/agencia_app" || u.pathname === "/rest/v1/rpc/claude_mesa") {   // mesa simulada da Claude: valores inventados para teste
-    const sub = subOf(req), pub = u.pathname.endsWith("claude_mesa"); if (!sub || (!pub && !admins.has(sub))) return send(403, { code: "42501", message: "nao autorizado" });
+  if (["/rest/v1/rpc/agencia_app", "/rest/v1/rpc/claude_mesa", "/rest/v1/rpc/bot_mesa"].includes(u.pathname)) {   // mesa simulada da Claude: valores inventados para teste
+    const sub = subOf(req), pub = !u.pathname.endsWith("agencia_app"), bot = u.pathname.endsWith("bot_mesa"), hist = pub && !isMax(sub); if (!sub || (!pub && !admins.has(sub))) return send(403, { code: "42501", message: "nao autorizado" });
     const t = Date.now(), h = 36e5, pos = { moeda: "BTCUSDT", lado: 1, entrada: 100, agora: 104, stop: 96, stop0: 95, alvo: null, qtd: 1, risco: 5, setup: "Exemplo: fechou acima da zona com volume.", em: t - 5 * h, funding: 0 };
     const conta = (caixa) => ({ caixa, abertas: [], fechadas: [] });
-    return send(200, { scalpB: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100, topo: 100, parado: false }, bybit: { inicio: 100, caixa: 100, topo: 100, parado: false } }, aberta: null, fechadas: [] }, scalp: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100.8, topo: 101, parado: false }, bybit: { inicio: 100, caixa: 98.9, topo: 100, parado: false } }, aberta: null, fechadas: [{ lado: 1, entrada: 600, saida: 601, em: t - 20 * h, saiuEm: t - 19.5 * h, motivo: "tempo", bruto: 0.0017, pnl: { cfd: 0.8, bybit: -1.1 } }] }, atualizado: new Date(t - 12e4).toISOString(), parada: null, ligada: true, saude: { ok: true, falhas: [] }, sessoes: pub ? {} : { c2: "https://claude.ai/code/session_exemplo" },
-      contas: { mesa: { caixa: 503, abertas: [pos], fechadas: [{ ...pos, moeda: "ETHUSDT", lado: -1, saida: 97, saiuEm: t - 9 * h, pnl: 3, r: 0.6, motivo: "alvo" }] }, ...(pub ? {} : { bot: { caixa: 1012, mes: { id: "2026-12", inicio: 1000, parado: false }, abertas: [{ ...pos, moeda: "SOLUSDT", margem: 50, alav: 5, qtd: 2.5 }], fechadas: [{ ...pos, moeda: "AVAXUSDT", lado: -1, saida: 95, saiuEm: t - 30 * h, pnl: 12, r: 2.4, motivo: "stop movel" }] } }) },
-      claude: { vigias: [{ id: "v1", moeda: "SOLUSDT", lado: 1, quando: { tipo: "fecha_acima", valor: 210.5, tf: 60 }, invalida: 198, criada: t - h, expira: t + 20 * h, nota: "Exemplo: só interessa se fechar acima da resistência.", etapa: 2, estado: "ativa" }],
+    return send(200, { ...(hist ? { historico: true } : {}), scalpB: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100, topo: 100, parado: false }, bybit: { inicio: 100, caixa: 100, topo: 100, parado: false } }, aberta: null, fechadas: [] }, scalp: { desde: t - 48 * h, contas: { cfd: { inicio: 100, caixa: 100.8, topo: 101, parado: false }, bybit: { inicio: 100, caixa: 98.9, topo: 100, parado: false } }, aberta: null, fechadas: [{ lado: 1, entrada: 600, saida: 601, em: t - 20 * h, saiuEm: t - 19.5 * h, motivo: "tempo", bruto: 0.0017, pnl: { cfd: 0.8, bybit: -1.1 } }] }, atualizado: new Date(t - 12e4).toISOString(), parada: null, ligada: true, saude: { ok: true, falhas: [] }, sessoes: pub ? {} : { c2: "https://claude.ai/code/session_exemplo" },
+      contas: { mesa: { caixa: 503, abertas: hist ? [] : [pos], fechadas: [{ ...pos, moeda: "ETHUSDT", lado: -1, saida: 97, saiuEm: t - 9 * h, pnl: 3, r: 0.6, motivo: "alvo" }] }, ...(pub && !bot ? {} : { bot: { caixa: 1012, mes: { id: "2026-12", inicio: 1000, parado: false }, abertas: hist ? [] : [{ ...pos, moeda: "SOLUSDT", margem: 50, alav: 5, qtd: 2.5 }], fechadas: [{ ...pos, moeda: "AVAXUSDT", lado: -1, saida: 95, saiuEm: t - 30 * h, pnl: 12, r: 2.4, motivo: "stop movel" }] } }) },
+      claude: hist ? { vigias: [], chamadas: [] } : { vigias: [{ id: "v1", moeda: "SOLUSDT", lado: 1, quando: { tipo: "fecha_acima", valor: 210.5, tf: 60 }, invalida: 198, criada: t - h, expira: t + 20 * h, nota: "Exemplo: só interessa se fechar acima da resistência.", etapa: 2, estado: "ativa" }],
         chamadas: [{ id: "c1", em: t - 7 * h, tipo: "fixa", situacao: "respondida", leitura: "Exemplo: mercado de lado, sem pressa.", notas: ["SOLUSDT: vigia criada"] }, { id: "c2", em: t - 5 * h, tipo: "vigia", moeda: "BTCUSDT", lado: 1, situacao: "respondida", leitura: "Exemplo: a zona segurou e o volume confirmou.", trade: "entrou", notas: [] }] },
       curva: Array.from({ length: 48 }, (_, i) => [Math.floor((t - (48 - i) * h) / 1e3), { mesa: 500 + Math.sin(i / 6) * 3 + i / 8 }]) });
   }
@@ -513,7 +508,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/rest/v1/vip_calls" || u.pathname === "/rest/v1/vip_call_events") {
     const sub = subOf(req); if (!sub) return send(401, { code: "42501", message: "permission denied" }); if (req.method !== "GET") return send(403, { code: "42501", message: "permission denied" });
     const adm = admins.has(sub), paid = ["pro", "max"].includes(curPlan(sub));
-    const visible = (c) => adm || (paid && c.status !== "draft");
+    const visible = (c) => adm || (paid && c.status !== "draft" && (curPlan(sub) === "max" || c.status !== "active"));
     let rows = u.pathname.endsWith("vip_calls") ? vipCalls.filter(visible) : vipEvents.filter((e) => { const c = vipCalls.find((x) => x.id === e.call_id); return c && visible(c) && (adm || e.type !== "created"); });
     for (const [k, v] of u.searchParams.entries()) {
       if (["select", "order", "limit", "offset"].includes(k)) continue;
@@ -563,7 +558,7 @@ http.createServer(async (req, res) => {
       if (!gt(c.entry, c.stop) || !gt(c.tp1, c.entry)) return false; for (let i = 1; i < 4; i++) { if (t[i] == null) continue; if (t[i - 1] == null || !gt(t[i], t[i - 1])) return false; } return c.leverage == null || ["crypto_futures", "forex"].includes(c.market); };
     const fromP = (p) => { const n = (v) => (v === "" || v == null ? null : Number(v)); return { market: p.market, symbol: String(p.symbol).toUpperCase(), direction: p.direction, entry: n(p.entry), stop: n(p.stop), tp1: n(p.tp1), tp2: n(p.tp2), tp3: n(p.tp3), tp4: n(p.tp4), leverage: n(p.leverage), notes: p.notes || null, analyst: p.analyst || null }; };
     const publish = (c) => { if (c.status !== "draft") return "not_draft"; c.status = "active"; c.published_at = now(); ev(c.id, "published", { price: c.entry });
-      for (const [uid] of subs) if (["pro", "max"].includes(curPlan(uid))) addNotif(uid, { kind: "vip_call", category: "market", title: `Nova call: ${c.direction.toUpperCase()} ${c.symbol}`, message: `Entrada ${c.entry} · Stop ${c.stop} · TP1 ${c.tp1}`, target: `/calls/${c.id}` });
+      for (const [uid] of subs) if (curPlan(uid) === "max") addNotif(uid, { kind: "vip_call", category: "market", title: `Nova call: ${c.direction.toUpperCase()} ${c.symbol}`, message: `Entrada ${c.entry} · Stop ${c.stop} · TP1 ${c.tp1}`, target: `/calls/${c.id}` });
       log("vip_call.publish", c.id); return null; };
     if (fn === "admin_create_call") { const c = { id: crypto.randomUUID(), ...fromP(b.p), status: "draft", targets_hit: 0, stop_hit: false, exit_price: null, close_reason: null, fees_pct: null, gross_result_pct: null, net_result_pct: null, created_at: now(), published_at: null, closed_at: null, updated_at: now(), seq: ++evSeq };
       if (!levelsOk(c)) return err("violates check constraint vip_calls_levels", "23514"); vipCalls.push(c); ev(c.id, "created"); log("vip_call.create", c.id, b.p); if (b.p_publish) publish(c); return send(200, c.id); }

@@ -17,7 +17,7 @@ export default async function Oportunidades() {
   const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Foportunidades");
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>;
   const admin = await isAdmin();
-  if (!can(ent.plan, "calls") && !admin) return <Paywall l={l} feature="finder" />;
+  if (!can(ent.plan, "finder") && !admin) return <Paywall l={l} feature="finder" />;
   const conns = (await activeAccount(ent.plan, admin)).conns;
   return (<>
     <div className="page-h"><div><span className="kicker">TRADEON AI</span><h1>Oportunidades</h1>

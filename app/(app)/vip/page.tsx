@@ -14,7 +14,7 @@ export default async function Vip() {
     <div className="page-h"><div><h1>VIP</h1><p className="mt" style={{ margin: "6px 0 0" }}>{tr("vip.sub" as never)}</p></div></div>
     <div className="vip-hub">
       <Link href="/calls" className="card vip-item" data-testid="vip-calls"><span className="plan-ic" aria-hidden="true"><Icon name="vip" size={20} /></span><div><b>Calls VIP</b><p className="mt">{tr("vip.calls" as never)}</p></div>
-        <span className={`bd ${can(plan, "calls") ? "" : "v"}`}>{can(plan, "calls") ? tr("vip.available" as never) : "PRO · MAX"}</span></Link>
+        <span className={`bd ${can(plan, "calls") ? "" : "v"}`}>{can(plan, "calls") ? tr("vip.available" as never) : can(plan, "calls_history") ? "Histórico" : "MAX"}</span></Link>
       {([["/corretora", "wallet", "Conta real", "Conecte sua Bybit ou Binance e opere pelo TRADEON, sem permissão de saque.", "broker_api"], ["/ia-24h", "radar", "IA 24h ao vivo", "Operações abertas, o que ela está esperando e avisos na hora. O histórico é aberto a todos.", "ai24_live"], ["/robos", "bot", "Robôs na conta real", tr("vip.botsText" as never), "bots"], ["/vip/radar", "monitor", "TRADEON Radar", tr("vip.radar" as never), "radar"]] as const).map(([href, ic, name, text, f]) => (
         <Link key={href} href={href} className="card vip-item" data-testid={`vip-${f === "radar" ? "radar" : f}`}><span className="plan-ic" aria-hidden="true"><Icon name={ic} size={20} /></span><div><b>{name}</b><p className="mt">{text}</p></div>
           <span className={`bd ${can(plan, f) ? "" : "v"}`}>{can(plan, f) ? tr("vip.available" as never) : minPlanFor(f) === "pro" ? "PRO · MAX" : "MAX"}</span></Link>))}

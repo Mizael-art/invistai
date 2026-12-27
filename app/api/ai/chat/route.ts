@@ -3,7 +3,7 @@ import { z } from "zod";
 import { sameOrigin } from "@/lib/originCheck";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
-import { getEntitlements } from "@/services/subscription";
+import { aiCredits, getEntitlements, spendCredits } from "@/services/subscription";
 import { llmEnv, llmChain, modelId, modelLabel, withChain, runChat, LlmError, type ChatTurn, type LlmEnv, type RunResult } from "@/lib/ai/llm";
 import { systemPrompt, trainingFor } from "@/lib/ai/prompt";
 import { kbSearch, loadTraining, readersFirst } from "@/lib/ai/knowledge";
@@ -13,8 +13,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 const Body = z.object({ conversationId: z.string().uuid().optional(), message: z.string().trim().min(1).max(2000), model: z.string().max(120).optional() }).strict();
 
-/** Envia uma mensagem à TRADEON AI. Ordem: sessão → configuração → cota no banco (atômica) → modelo + ferramentas → persistência.
- *  Falha do modelo devolve a mensagem consumida (ai_release, protegido por segredo de servidor). */
+/** Envia uma mensagem à TRADEON AI. Ordem: sessão → configuração → créditos no banco (atômico) → modelo + ferramentas → persistência.
+ *  Falha do modelo devolve os créditos (ai_refund, protegido por segredo de servidor). */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -35,11 +35,10 @@ export async function POST(req: Request) {
     const { data: m } = await sb.from("ai_messages").select("role,content").eq("conversation_id", convId).order("created_at", { ascending: false }).limit(12);
     history = ((m ?? []) as ChatTurn[]).reverse();
   }
-  const { data: q, error: qe } = await sb.rpc("ai_try_consume");
-  const quota = (Array.isArray(q) ? q[0] : q) as { allowed: boolean; plan: string; used: number; msg_limit: number | null; remaining: number | null } | null;
-  if (qe || !quota) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  if (!quota.allowed) { await log("blocked", { err: "quota_exhausted" }); return NextResponse.json({ error: "quota_exhausted", plan: quota.plan, limit: quota.msg_limit, used: quota.used }, { status: 402 }); }
-  const release = async () => { if (secret) await sb.rpc("ai_release", { secret }).then(() => {}, () => {}); };
+  const { ok: paid, credits } = await spendCredits("message");
+  if (!credits) return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  if (!paid) { await log("blocked", { err: "quota_exhausted" }); return NextResponse.json({ error: "quota_exhausted", credits }, { status: 402 }); }
+  const release = async () => { if (secret) await sb.rpc("ai_refund", { secret, p_kind: "message" }).then(() => {}, () => {}); };
 
   if (!convId) {
     const { data: c, error } = await sb.from("ai_conversations").insert({ user_id: ent.user.id, title: p.data.message.slice(0, 60) }).select("id").single();
@@ -63,7 +62,7 @@ export async function POST(req: Request) {
     await logAs(used, "ok", { in: r.inputTokens, out: r.outputTokens, tools: r.tools, ms: Date.now() - t0 });
     return NextResponse.json({ conversationId: convId, userMessage: { id: um.id, created_at: um.created_at },
       message: { id: am.id, role: "assistant", content: r.text, blocks: r.blocks, saved: false, created_at: am.created_at, by: modelLabel(used.model), switched: !!p.data.model && modelId(used) !== p.data.model },
-      quota: { plan: quota.plan, used: quota.used, limit: quota.msg_limit, remaining: quota.remaining } }, { headers: { "cache-control": "no-store" } });
+      credits: (await aiCredits()) ?? credits }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const code = e instanceof LlmError ? e.code : "unexpected";
     console.error("[ai] falha", code);

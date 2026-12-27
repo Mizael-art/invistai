@@ -113,23 +113,23 @@ describe("RLS: cada usuário só acessa os próprios dados", () => {
 
 describe("Etapa 1 — planos, assinaturas e cota da IA (Postgres real)", () => {
   const C = "33333333-3333-4333-8333-333333333333", D = "44444444-4444-4444-8444-444444444444";
-  const consume = (uid: string) => as(uid, async () => (await db.query<{ allowed: boolean; plan: string; used: number; remaining: number | null }>("select * from public.ai_try_consume()")).rows[0]);
+  type Cr = { allowed?: boolean; plan: string; day_used: number; day_left: number; week_used: number; week_left: number | null; left: number };
+  const spend = (uid: string, kind = "message") => as(uid, async () => (await db.query<{ r: Cr }>("select public.ai_spend($1) r", [kind])).rows[0].r), credits = (uid: string) => as(uid, async () => (await db.query<{ r: Cr }>("select public.ai_credits() r")).rows[0].r);
   beforeAll(async () => {
     await db.query("insert into auth.users (id, email) values ($1,'c@t.com'), ($2,'d@t.com')", [C, D]);
   });
-  it("catálogo com FREE R$0 (3 mensagens), PRO R$39,90 e MAX R$79,90, com cotas por dia", async () => {
-    const r = await db.query("select id, price_cents, ai_message_limit m, ai_analysis_limit a from public.subscription_plans order by sort");
-    expect(r.rows).toEqual([{ id: "free", price_cents: 0, m: 3, a: 1 }, { id: "pro", price_cents: 3990, m: 10, a: 10 }, { id: "max", price_cents: 7990, m: null, a: null }]);
+  it("catálogo: FREE 30 por dia, PRO 300/dia e 1.200/semana, MAX 500/dia e 2.500/semana", async () => {
+    const r = await db.query("select id, price_cents, credits_day d, credits_week w from public.subscription_plans order by sort");
+    expect(r.rows).toEqual([{ id: "free", price_cents: 0, d: 30, w: null }, { id: "pro", price_cents: 3990, d: 300, w: 1200 }, { id: "max", price_cents: 7990, d: 500, w: 2500 }]);
   });
   it("toda conta nova nasce com assinatura FREE", async () => {
     const r = await db.query<{ plan_id: string; status: string }>("select plan_id, status from public.subscriptions where user_id = $1", [C]);
     expect(r.rows).toEqual([{ plan_id: "free", status: "none" }]);
   });
-  it("FREE: exatamente 3 mensagens; a 4ª é bloqueada no banco (inclusive em nova 'sessão')", async () => {
-    const r = [await consume(C), await consume(C), await consume(C), await consume(C), await consume(C)];
-    expect(r.map((x) => x.allowed)).toEqual([true, true, true, false, false]);
-    expect(r[2]).toMatchObject({ plan: "free", used: 3, remaining: 0 });
-    expect((await db.query("select messages_used from public.ai_usage where user_id = $1", [C])).rows[0]).toEqual({ messages_used: 3 });
+  it("FREE: 30 créditos dão 6 mensagens; a 7ª é bloqueada no banco", async () => {
+    const r = []; for (let i = 0; i < 7; i++) r.push(await spend(C));
+    expect(r.map((x) => x.allowed)).toEqual([true, true, true, true, true, true, false]); expect(r[5]).toMatchObject({ plan: "free", day_used: 30, left: 0, week_left: null }); expect(r[6]).toMatchObject({ day_used: 30, left: 0 });
+    expect((await db.query("select messages_used from public.ai_usage where user_id = $1", [C])).rows[0]).toEqual({ messages_used: 6 });
   });
   it("o cliente não consegue zerar/alterar o contador, nem se dar um plano", async () => {
     await as(C, async () => {
@@ -141,34 +141,36 @@ describe("Etapa 1 — planos, assinaturas e cota da IA (Postgres real)", () => {
     });
   });
   it("cada usuário só vê a própria assinatura, pagamentos e uso", async () => {
-    await consume(D);
+    await spend(D);
     await as(D, async () => {
       expect((await db.query("select user_id from public.subscriptions")).rows).toEqual([{ user_id: D }]);
       expect((await db.query("select user_id from public.ai_usage")).rows).toEqual([{ user_id: D }]);
       expect(await fails(db.query("select * from public.payment_webhook_events"))).toBe(true);
       expect(await fails(db.query("select * from public.admin_audit_logs"))).toBe(true);
     });
-    await as(null, async () => { expect(await fails(db.query("select * from public.ai_try_consume()"))).toBe(true); });
+    await as(null, async () => { expect(await fails(db.query("select public.ai_spend('message')"))).toBe(true); expect(await fails(db.query("select public.ai_credits()"))).toBe(true); });
   });
-  it("PRO pago e no período: 10 por dia; ao vencer volta ao FREE e o bloqueio retorna", async () => {
+  it("PRO pago e no período tem 300; ao vencer volta ao FREE e o bloqueio retorna", async () => {
     await db.query("update public.subscriptions set plan_id='pro', status='active', provider='stripe', current_period_end = now() + interval '30 days' where user_id = $1", [C]);
-    const r = await consume(C); expect(r).toMatchObject({ allowed: true, plan: "pro", msg_limit: 10 });
+    expect(await spend(C)).toMatchObject({ allowed: true, plan: "pro", day_used: 35, day_left: 265, week_left: 1165, left: 265 });
     await db.query("update public.subscriptions set current_period_end = now() - interval '1 minute' where user_id = $1", [C]);
-    expect((await consume(C)).allowed).toBe(false);
+    expect((await spend(C)).allowed).toBe(false);
   });
-  it("cotas por dia: análises e mensagens contam separado, viram o dia zeradas e o MAX não tem limite", async () => {
-    const an = async () => (await as(C, () => db.query<{ allowed: boolean; used: number; max_day: number | null; remaining: number | null }>("select * from public.ai_analysis_try_consume()"))).rows[0];
-    expect(await an()).toMatchObject({ allowed: true, used: 1, max_day: 1, remaining: 0 }); expect((await an()).allowed).toBe(false); expect((await consume(C)).allowed).toBe(false);
-    const total = (await db.query<{ n: number }>("select messages_used n from public.ai_usage where user_id = $1", [C])).rows[0].n;
-    await db.query("update public.ai_usage set day = day - 1 where user_id = $1", [C]);
-    expect((await as(C, () => db.query("select used, remaining from public.ai_quota()"))).rows[0]).toEqual({ used: 0, remaining: 3 });
-    expect((await as(C, () => db.query("select used, remaining from public.ai_analysis_quota()"))).rows[0]).toEqual({ used: 0, remaining: 1 });
-    expect(await consume(C)).toMatchObject({ allowed: true, used: 1, remaining: 2 }); expect((await an()).allowed).toBe(true);
-    expect((await db.query<{ n: number }>("select messages_used n from public.ai_usage where user_id = $1", [C])).rows[0].n).toBe(total + 1);
-    await db.query("update public.subscriptions set plan_id='max', status='active', current_period_end = now() + interval '30 days' where user_id = $1", [C]);
-    for (let i = 0; i < 15; i++) expect((await an()).allowed).toBe(true);
-    expect(await fails(as(null, () => db.query("select * from public.ai_analysis_try_consume()")))).toBe(true);
-    expect(await fails(as(C, () => db.query("select public._ai_usage_today($1)", [C])))).toBe(true); expect(await fails(as(C, () => db.query("update public.ai_usage set day_analyses = 0")))).toBe(true);
+  it("mensagem 5 e análise 15 saem do mesmo saldo; nunca passa do limite; tipo inventado é recusado", async () => {
+    const set = (d: number, w: number) => db.query("update public.ai_usage set day_credits = $2, week_credits = $3 where user_id = $1", [C, d, w]);
+    await set(0, 0); expect(await spend(C, "analysis")).toMatchObject({ allowed: true, left: 15 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 10 });
+    expect(await spend(C, "analysis"), "faltam 5 para a análise").toMatchObject({ allowed: false, left: 10 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 5 });
+    for (const k of ["", "gratis"]) expect(await fails(spend(C, k))).toBe(true); expect(await fails(as(C, () => db.query("select public.ai_spend(null)")))).toBe(true);
+  });
+  it("teto da semana vale mesmo com saldo no dia; dia e semana viram sozinhos", async () => {
+    await db.query("update public.subscriptions set plan_id='pro', status='active', current_period_end = now() + interval '30 days' where user_id = $1", [C]);
+    await db.query("update public.ai_usage set day_credits = 290, week_credits = 1190 where user_id = $1", [C]);
+    expect(await spend(C, "analysis")).toMatchObject({ allowed: false, left: 10 }); expect(await spend(C)).toMatchObject({ allowed: true }); expect(await spend(C)).toMatchObject({ allowed: true, left: 0, week_left: 0 });
+    await db.query("update public.ai_usage set day = day - 1 where user_id = $1", [C]); expect(await credits(C), "dia novo, semana cheia").toMatchObject({ day_used: 0, day_left: 300, week_left: 0, left: 0 }); expect((await spend(C)).allowed).toBe(false);
+    await db.query("update public.ai_usage set week = week - 7 where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ day_left: 300, week_used: 0, week_left: 1200, left: 300 }); expect(await spend(C, "analysis")).toMatchObject({ allowed: true, day_used: 15, week_used: 15 });
+    expect((await db.query<{ d: number }>("select extract(isodow from public._br_week())::int d")).rows[0].d, "semana começa na segunda").toBe(1);
+    await db.query("update public.subscriptions set plan_id='max' where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ plan: "max", day_left: 485, week_left: 2485 });
+    expect(await fails(as(C, () => db.query("select public._ai_usage_today($1)", [C])))).toBe(true); expect(await fails(as(C, () => db.query("select public._ai_credits_view($1, 0, 0)", [C])))).toBe(true); expect(await fails(as(C, () => db.query("update public.ai_usage set day_credits = 0")))).toBe(true);
   });
   it("status sem pagamento (incomplete/canceled/unpaid) não libera recurso; past_due mantém até o fim do período pago", async () => {
     for (const [st, plan] of [["incomplete", "free"], ["canceled", "free"], ["unpaid", "free"], ["past_due", "max"], ["trialing", "max"]] as const) {
@@ -247,12 +249,12 @@ describe("Etapa 2 — conversas da TRADEON AI (Postgres real)", () => {
     });
     await as(null, async () => { expect(await fails(db.query("select * from public.ai_conversations"))).toBe(true); });
   });
-  it("devolução de cota e log de uso só com o segredo do servidor", async () => {
-    await as(C, async () => { await db.query("select * from public.ai_try_consume()"); await db.query("select * from public.ai_try_consume()"); });
+  it("devolução de créditos e log de uso só com o segredo do servidor", async () => {
+    await as(C, async () => { await db.query("select public.ai_spend('message')"); await db.query("select public.ai_spend('analysis')"); });
     await as(C, async () => {
-      expect(await fails(db.query("select public.ai_release($1)", ["t".repeat(40)]))).toBe(true);
-      await db.query("select public.ai_release($1)", [S]);
-      expect((await db.query<{ used: number }>("select used from public.ai_quota()")).rows[0].used).toBe(1);
+      expect(await fails(db.query("select public.ai_refund($1, 'message')", ["t".repeat(40)]))).toBe(true);
+      await db.query("select public.ai_refund($1, 'message')", [S]);
+      expect((await db.query<{ r: { day_used: number; week_used: number } }>("select public.ai_credits() r")).rows[0].r).toMatchObject({ day_used: 15, week_used: 15 });
       expect(await fails(db.query("select public.ai_log_request($1, 'openai', 'm', 1, 2, '{snapshot}', 'ok', null, 10)", ["t".repeat(40)]))).toBe(true);
       await db.query("select public.ai_log_request($1, 'openai', 'gpt', 10, 20, '{get_asset_indicators}', 'ok', null, 900)", [S]);
       expect(await fails(db.query("select * from public.ai_requests"))).toBe(true);
@@ -262,11 +264,11 @@ describe("Etapa 2 — conversas da TRADEON AI (Postgres real)", () => {
 });
 
 describe("Etapa 3 — Calls VIP e funções administrativas (Postgres real)", () => {
-  const ADM = "88888888-8888-4888-8888-888888888888", PRO = "99999999-9999-4999-8999-999999999999", FREE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", S = "s".repeat(40);
+  const ADM = "88888888-8888-4888-8888-888888888888", PRO = "99999999-9999-4999-8999-999999999999", FREE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", TOP = "abababab-abab-4bab-8bab-abababababab", S = "s".repeat(40);
   const call = { market: "crypto_futures", symbol: "btc/usdt", direction: "long", entry: "95000", stop: "93000", tp1: "96000", tp2: "97000", tp3: "98000", tp4: "100000", leverage: "10", notes: "teste", analyst: "Fulano (CNPI 0000)" };
   const id = async (q: Promise<{ rows: { id: string }[] }>) => (await q).rows[0].id;
   beforeAll(async () => {
-    await db.query("insert into auth.users (id, email) values ($1, 'adm@t.com'), ($2, 'pro@t.com'), ($3, 'free@t.com')", [ADM, PRO, FREE]);
+    await db.query("insert into auth.users (id, email) values ($1, 'adm@t.com'), ($2, 'pro@t.com'), ($3, 'free@t.com'), ($4, 'top@t.com')", [ADM, PRO, FREE, TOP]); await db.query("insert into public.plan_grants (user_id, plan_id) values ($1, 'max')", [TOP]);
     await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
     await db.query(`select public.billing_sync_subscription($1, $2, 'pro', 'active', 'stripe', 'cus_p', 'sub_p', now(), now(), now() + interval '30 days', false, null, 'teste')`, [S, PRO]);
   });
@@ -280,11 +282,12 @@ describe("Etapa 3 — Calls VIP e funções administrativas (Postgres real)", ()
       expect(await fails(db.query("select public.admin_create_call($1::jsonb) id", [JSON.stringify({ ...call, direction: "short" })]))).toBe(true);     // SHORT com níveis de LONG
     });
   });
-  it("rascunho invisível aos assinantes; publicação notifica PRO/MAX e registra auditoria", async () => {
+  it("rascunho invisível; publicação avisa e aparece só para o MAX; o PRO vê depois de encerrada e registra auditoria", async () => {
     const cid = await as(ADM, () => id(db.query<{ id: string }>("select public.admin_create_call($1::jsonb) id", [JSON.stringify(call)])));
     await as(PRO, async () => { expect((await db.query("select * from public.vip_calls")).rows).toEqual([]); });
     await as(ADM, async () => { await db.query("select public.admin_publish_call($1)", [cid]); });
-    await as(PRO, async () => {
+    await as(PRO, async () => { expect((await db.query("select * from public.vip_calls")).rows, "PRO não vê call aberta").toEqual([]); expect((await db.query("select * from public.vip_call_events")).rows).toEqual([]); expect((await db.query("select * from public.notifications where kind = 'vip_call'")).rows).toEqual([]); });
+    await as(TOP, async () => {
       const r = await db.query<{ symbol: string; status: string; leverage: string }>("select symbol, status, leverage::text from public.vip_calls");
       expect(r.rows).toEqual([{ symbol: "BTC/USDT", status: "active", leverage: "10" }]);
       expect((await db.query<{ type: string }>("select type from public.vip_call_events")).rows.map((x) => x.type)).toEqual(["published"]);
@@ -301,6 +304,8 @@ describe("Etapa 3 — Calls VIP e funções administrativas (Postgres real)", ()
     const c = await db.query<{ status: string; exit_price: string; gross_result_pct: string; net_result_pct: string; targets_hit: number }>("select status, exit_price::text, gross_result_pct::text, net_result_pct::text, targets_hit from public.vip_calls where id = $1", [cid]);
     // saída padrão = TP2 (97000): (97000-95000)/95000 = 2,1053% × 10x = 21,0526%; líquido (2,1053 − 0,1) × 10 = 20,0526%
     expect(c.rows[0]).toEqual({ status: "closed", exit_price: "97000", gross_result_pct: "21.0526", net_result_pct: "20.0526", targets_hit: 2 });
+    await as(PRO, async () => { expect((await db.query("select status from public.vip_calls")).rows).toEqual([{ status: "closed" }]); expect((await db.query("select * from public.vip_call_events")).rows.length).toBeGreaterThan(1); });
+    await as(FREE, async () => { expect((await db.query("select * from public.vip_calls")).rows).toEqual([]); expect((await db.query("select * from public.vip_call_events")).rows).toEqual([]); });
     await as(ADM, async () => { expect(await fails(db.query("select public.admin_update_call($1, $2::jsonb)", [cid, JSON.stringify(call)]))).toBe(true); });   // encerrada não é editável
   });
   it("SHORT com stop: resultado negativo; cancelamento; manual exige preço de saída", async () => {
@@ -638,8 +643,8 @@ describe("TRADEON Radar (app de desktop VIP): versões, downloads e bucket priva
     expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", ["e".repeat(40), P()])))).toBe(true);
     expect(await fails(as(O, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P()])))).toBe(true);                       // conexão de outro usuário
     expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P({ leverage: 9 })])))).toBe(true);        // acima do limite da conexão
-    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P()])))).toBe(true);                       // conta real sem MAX
-    await plan(U, "pro"); expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P()])))).toBe(true); await plan(U, "max");
+    expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P()])))).toBe(true);                       // conta real no FREE
+    await plan(U, "pro");
     const id = (await as(U, () => db.query<{ id: string }>("select public.tb_create($1, $2::jsonb) id", [S, P()]))).rows[0].id;
     expect(await fails(as(U, () => db.query("select public.tb_create($1, $2::jsonb)", [S, P({ type: "combo", symbols: ["ETHUSDT", "BTCUSDT"] })])))).toBe(true); // contrato ocupado
     expect(await fails(as(U, () => db.query("select * from public.trade_bots")))).toBe(true);

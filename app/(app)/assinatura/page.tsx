@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getPrefs } from "@/lib/i18n/server";
 import { dict } from "@/lib/i18n/dictionary";
-import { getEntitlements, listPayments, listPlanEvents, aiQuota } from "@/services/subscription";
+import { getEntitlements, listPayments, listPlanEvents, aiCredits } from "@/services/subscription";
 import { stripeEnv } from "@/lib/billing/stripe";
 import { PLANS, brl, isPlanId } from "@/lib/plans";
 import { PlanCards } from "@/features/billing/PlanCards";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function Assinatura({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const ent = await getEntitlements(); if (!ent) redirect("/login?next=%2Fassinatura");
   const sp = await searchParams; const { lang, tr } = await getPrefs(); const labels = dict[lang] as unknown as Record<string, string>;
-  const [payments, events, quota] = await Promise.all([listPayments(), listPlanEvents(), aiQuota()]);
+  const [payments, events, credits] = await Promise.all([listPayments(), listPlanEvents(), aiCredits()]);
   const s = ent.sub; const env = stripeEnv(); const configured = !!env;
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(lang === "pt" ? "pt-BR" : "en-US", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" }) : "—");
   const st = s?.status ?? "none";
@@ -30,7 +30,7 @@ export default async function Assinatura({ searchParams }: { searchParams: Promi
       <div><small>Status</small><b><span className={`bd ${st === "active" || st === "trialing" ? "" : st === "past_due" ? "a" : st === "none" ? "v" : "r"}`} data-testid="cur-status">{tr(`pl.st.${st}` as never)}</span></b></div>
       <div><small>{tr("pl.since")}</small><b>{date(s?.started_at ?? null)}</b></div>
       <div><small>{s?.cancel_at_period_end || st === "canceled" ? tr("pl.ends") : tr("pl.renews")}</small><b>{ent.plan === "free" ? "—" : ent.grant?.plan_id === ent.plan ? date(ent.grant.expires_at) : date(s?.current_period_end ?? null)}</b></div>
-      <div><small>{tr("pl.aiUsage")}</small><b data-testid="ai-quota">{quota ? (quota.limit === null ? tr("pl.aiUnlimited") : tr("pl.aiUsed", { used: String(Math.min(quota.used, quota.limit)), limit: String(quota.limit) })) : "—"}</b></div>
+      <div><small>{tr("pl.aiUsage")}</small><b data-testid="ai-quota">{credits ? tr("pl.aiUsed", { left: String(credits.left), limit: String(credits.dayMax) }) : "—"}</b></div>
     </section>
     {ent.grant && ent.grant.plan_id === ent.plan && <p className="note" role="status" data-testid="plan-grant">{lang === "pt" ? `Plano ${PLANS[ent.grant.plan_id].name} liberado pela equipe TRADEON, sem cobrança${ent.grant.expires_at ? `, até ${date(ent.grant.expires_at)}` : ""}.` : `${PLANS[ent.grant.plan_id].name} plan granted by the TRADEON team, free of charge${ent.grant.expires_at ? `, until ${date(ent.grant.expires_at)}` : ""}.`}</p>}
     {s?.cancel_at_period_end && ent.plan !== "free" && <p className="note" role="status">{tr("pl.cancelNote", { date: date(s.current_period_end) })}</p>}

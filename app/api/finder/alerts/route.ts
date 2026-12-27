@@ -11,7 +11,7 @@ const Body = z.object({ inapp: z.boolean(), push: z.boolean(), min_quality: z.nu
 export async function PUT(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  if (!can(ent.plan, "calls") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
+  if (!can(ent.plan, "ai24_live") && !(await isAdmin())) return NextResponse.json({ error: "plan_required" }, { status: 403 });
   const b = Body.safeParse(await req.json().catch(() => null)); if (!b.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const sb = await getSupabase(); if (!sb) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const { error } = await sb.from("finder_alerts").upsert({ user_id: ent.user.id, ...b.data, updated_at: new Date().toISOString() }, { onConflict: "user_id" });

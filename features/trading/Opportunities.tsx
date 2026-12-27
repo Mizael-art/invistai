@@ -5,7 +5,8 @@ import { TradeTicket } from "./TradeTicket";
 import type { ConnLite, Mode, Opportunity, Result } from "./types";
 
 const MODES: [Mode, string, string][] = [["scalp", "Scalp", "minutos a horas · 1h/15m/5m"], ["day", "Day trade", "no dia · 4h/1h/15m"], ["swing", "Swing", "dias a semanas · 1d/4h/1h"], ["hold", "Hold", "semanas a meses · futuros 1x, só compra"]];
-const ERR: Record<string, string> = { unauthorized: "Entre na sua conta para usar.", plan_required: "Disponível nos planos Pro e Max.", analysis_quota: "Suas análises de hoje acabaram. Elas voltam à meia-noite; no Max não há limite diário.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", invalid: "Revise os parâmetros.", unavailable: "Os dados de mercado não responderam agora. Tente de novo." };
+import { creditsOut } from "@/lib/plans";
+const ERR: Record<string, string> = { unauthorized: "Entre na sua conta para usar.", plan_required: "Disponível nos planos Pro e Max.", analysis_quota: "Seus créditos de IA acabaram.", rate_limited: "Muitas análises seguidas. Aguarde um minuto.", invalid: "Revise os parâmetros.", unavailable: "Os dados de mercado não responderam agora. Tente de novo." };
 type R = Result & { understood: string[] };
 
 /** IA de oportunidades: o usuário escolhe só o estilo (scalp, day, swing ou hold). A IA define ativo, entrada, stop, alvos,
@@ -18,12 +19,12 @@ export function Opportunities({ conns }: { conns: ConnLite[]; defaultCapital?: n
   const send = conns.find((c) => c.tradingEnabled) ?? null;
   async function run(extra: Record<string, unknown> = {}) {
     const r = await fetch("/api/trading/opportunities", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ mode, ...extra }) });
-    const j = await r.json().catch(() => ({ error: "unavailable" })); if (!r.ok) throw new Error(j.error ?? "unavailable"); return j as R;
+    const j = await r.json().catch(() => ({ error: "unavailable" })); if (!r.ok) throw new Error(j.error === "analysis_quota" && j.credits ? creditsOut(j.credits, "analysis") : ERR[j.error] ?? ERR.unavailable); return j as R;
   }
   async function submit(m: Mode = mode, allowFallback = false) {
     setMode(m); setState("loading"); setErr("");
     try { const j = await run({ mode: m, ...(allowFallback ? { allowFallback: true } : {}) }); setRes(j); setState("idle"); }
-    catch (x) { setErr(ERR[(x as Error).message] ?? ERR.unavailable); setState("error"); }
+    catch (x) { setErr(x instanceof TypeError ? ERR.unavailable : (x as Error).message); setState("error"); }
   }
   async function refresh(op: Opportunity) {
     setBusyId(op.id);

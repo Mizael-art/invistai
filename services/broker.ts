@@ -38,7 +38,7 @@ export async function brokerAllowed(plan: PlanId, admin: () => Promise<boolean>,
   const c = ((await listConnections()) ?? []).find((x) => x.id === connId); if (c?.exchange === "demo") return true;
   return admin();
 }
-/** Robôs: na demo, todos; na conta real, só MAX (ou admin). O banco repete a checagem em tb_create. */
+/** Robôs: na demo, todos; na conta real, PRO e MAX (ou admin). O banco repete a checagem em tb_create. */
 export async function botsAllowed(plan: PlanId, admin: () => Promise<boolean>, connId: string): Promise<boolean> {
   if (can(plan, "bots")) return true;
   const c = ((await listConnections()) ?? []).find((x) => x.id === connId); if (c?.exchange === "demo") return true;

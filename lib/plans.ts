@@ -2,16 +2,25 @@
  *  A interface apenas reflete; toda liberação é verificada no backend (gate()) e no banco (RLS/funções). */
 export const PLAN_IDS = ["free", "pro", "max"] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
-export const FEATURES = ["ai_unlimited", "calls", "broker_api", "bots", "ai24_live", "radar"] as const;
+export const FEATURES = ["calls", "calls_history", "finder", "broker_api", "bots", "auto", "ai24_live", "radar"] as const;
 export type Feature = (typeof FEATURES)[number];
 
-/** Cotas de IA por dia (horário de Brasília). O banco é quem conta; aqui é o espelho para a interface. null = sem limite diário (uso justo). */
-export const AI_LIMITS: Record<PlanId, { messages: number | null; analyses: number | null }> = { free: { messages: 3, analyses: 1 }, pro: { messages: 10, analyses: 10 }, max: { messages: null, analyses: null } };
+/** Créditos de IA. O banco é quem conta (ai_spend); aqui é o espelho para a interface. Dia vira à meia-noite e a semana na segunda-feira (Brasília). week null = sem teto semanal. */
+export const COST = { message: 5, analysis: 15 } as const;
+export type SpendKind = keyof typeof COST;
+export const CREDITS: Record<PlanId, { day: number; week: number | null }> = { free: { day: 30, week: null }, pro: { day: 300, week: 1200 }, max: { day: 500, week: 2500 } };
+export interface Credits { plan: PlanId; dayUsed: number; dayMax: number; dayLeft: number; weekUsed: number; weekMax: number | null; weekLeft: number | null; left: number }
+/** Por que não deu para gastar, em uma frase: diz o que falta e quando volta. */
+export function creditsOut(c: Pick<Credits, "left" | "dayLeft" | "weekLeft">, kind: SpendKind, en = false): string {
+  const week = c.weekLeft !== null && c.weekLeft < COST[kind] && c.weekLeft <= c.dayLeft;
+  if (en) return `${c.left ? `This costs ${COST[kind]} credits and you have ${c.left}.` : week ? "You used all your credits for this week." : "You used all your credits for today."} ${week ? "They renew on Monday." : "They renew at midnight."}`;
+  return `${c.left ? `Isto custa ${COST[kind]} créditos e você tem ${c.left}.` : week ? "Seus créditos da semana acabaram." : "Seus créditos de hoje acabaram."} ${week ? "Eles voltam na segunda-feira." : "Eles voltam à meia-noite."}`;
+}
 /** Preço mensal e anual (anual com desconto: Pro R$ 299 e Max R$ 599 por ano, ~37% a menos que 12 mensalidades). */
 export const PLANS: Record<PlanId, { name: string; priceCents: number; yearCents: number; rank: number; features: Record<Feature, boolean> }> = {
-  free: { name: "Free", priceCents: 0, yearCents: 0, rank: 0, features: { ai_unlimited: false, calls: false, broker_api: false, bots: false, ai24_live: false, radar: false } },
-  pro: { name: "Pro", priceCents: 3990, yearCents: 29900, rank: 1, features: { ai_unlimited: false, calls: true, broker_api: true, bots: false, ai24_live: false, radar: false } },
-  max: { name: "Max", priceCents: 7990, yearCents: 59900, rank: 2, features: { ai_unlimited: true, calls: true, broker_api: true, bots: true, ai24_live: true, radar: true } },
+  free: { name: "Free", priceCents: 0, yearCents: 0, rank: 0, features: { calls: false, calls_history: false, finder: false, broker_api: false, bots: false, auto: false, ai24_live: false, radar: false } },
+  pro: { name: "Pro", priceCents: 3990, yearCents: 29900, rank: 1, features: { calls: false, calls_history: true, finder: true, broker_api: true, bots: true, auto: false, ai24_live: false, radar: false } },
+  max: { name: "Max", priceCents: 7990, yearCents: 59900, rank: 2, features: { calls: true, calls_history: true, finder: true, broker_api: true, bots: true, auto: true, ai24_live: true, radar: true } },
 };
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && (PLAN_IDS as readonly string[]).includes(v);
 export const can = (plan: PlanId, f: Feature) => PLANS[plan].features[f];

@@ -7,7 +7,7 @@ export type CallLog = { id: string; em: number; tipo: string; situacao: string; 
 export type ScalpTrade = { lado: 1 | -1; entrada: number; saida: number; em: number; saiuEm: number; motivo: string; bruto: number; pnl: { cfd: number; bybit: number } };
 export type ScalpAcc = { inicio: number; caixa: number; topo: number; parado: boolean };
 export type Scalp = { desde: number; contas: { cfd: ScalpAcc; bybit: ScalpAcc }; aberta: { lado: 1 | -1; entrada: number; stop: number; em: number; fim: number; agora?: number } | null; fechadas: ScalpTrade[] };
-export type Desk = { scalp?: Scalp | null; scalpB?: Scalp | null; atualizado: string | null; parada: unknown; ligada: boolean; saude: { ok: boolean; falhas: string[] } | null; contas: Record<string, Acc>; claude: { vigias: Watch[]; chamadas: CallLog[] } | null; sessoes: Record<string, string>; curva: [number, Record<string, number>][] };
+export type Desk = { /** só o que já terminou (planos sem acesso ao vivo) */ historico?: boolean; scalp?: Scalp | null; scalpB?: Scalp | null; atualizado: string | null; parada: unknown; ligada: boolean; saude: { ok: boolean; falhas: string[] } | null; contas: Record<string, Acc>; claude: { vigias: Watch[]; chamadas: CallLog[] } | null; sessoes: Record<string, string>; curva: [number, Record<string, number>][] };
 
 const FEE = 0.00055;
 /** Resultado de uma posição aberta se saísse no preço de agora, já com as taxas (mesma conta do motor). */

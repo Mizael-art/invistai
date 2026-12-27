@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getPrefs } from "@/lib/i18n/server";
 import { dict } from "@/lib/i18n/dictionary";
-import { getEntitlements, aiQuota } from "@/services/subscription";
+import { getEntitlements, aiCredits } from "@/services/subscription";
 import { getConversation, listConversations, listSaved } from "@/services/ai";
 import { llmEnv } from "@/lib/ai/llm";
 import { stripeEnv } from "@/lib/billing/stripe";
@@ -28,6 +28,6 @@ export default async function IA({ searchParams }: { searchParams: Promise<Recor
     </div>);
   }
   const c = typeof sp.c === "string" ? sp.c : null;
-  const [convs, conv, quota] = await Promise.all([listConversations(), c ? getConversation(c) : Promise.resolve(null), aiQuota()]);
-  return <AiChat key={conv?.conv.id ?? "new"} lang={lang} l={l} configured={!!llmEnv()} billingConfigured={!!stripeEnv()} quota={quota} convs={convs} conv={conv ? { id: conv.conv.id, messages: conv.messages } : null} ask={conv ? null : ask} name={ent.user.name?.trim().split(/\s+/)[0] ?? null} />;
+  const [convs, conv, credits] = await Promise.all([listConversations(), c ? getConversation(c) : Promise.resolve(null), aiCredits()]);
+  return <AiChat key={conv?.conv.id ?? "new"} lang={lang} l={l} configured={!!llmEnv()} billingConfigured={!!stripeEnv()} credits={credits} convs={convs} conv={conv ? { id: conv.conv.id, messages: conv.messages } : null} ask={conv ? null : ask} name={ent.user.name?.trim().split(/\s+/)[0] ?? null} />;
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createHmac } from "node:crypto";
-import { can, effectivePlan, minPlanFor, PLANS, brl } from "@/lib/plans";
+import { can, creditsOut, effectivePlan, minPlanFor, PLANS, brl } from "@/lib/plans";
 import { formEncode, verifyStripeSignature, mapStatus, readSub, stripeEnv, planFromPrice } from "@/lib/billing/stripe";
 
 const env = { secretKey: "sk_test_x", webhookSecret: "whsec_x", prices: { pro: "price_pro", max: "price_max" }, pricesYear: { pro: "price_pro_y" }, apiBase: "https://api.stripe.com", dbSecret: "d".repeat(40) };
@@ -8,10 +8,15 @@ const sign = (payload: string, t: number, secret = env.webhookSecret) => `t=${t}
 
 describe("planos e permissões", () => {
   it("matriz FREE/PRO/MAX conforme especificação", () => {
-    expect(["ai_unlimited", "calls", "broker_api", "bots", "ai24_live", "radar"].map((f) => [can("free", f as never), can("pro", f as never), can("max", f as never)])).toEqual([[false, false, true], [false, true, true], [false, true, true], [false, false, true], [false, false, true], [false, false, true]]);
+    expect(["calls", "calls_history", "finder", "broker_api", "bots", "auto", "ai24_live", "radar"].map((f) => [can("free", f as never), can("pro", f as never), can("max", f as never)])).toEqual([[false, false, true], [false, true, true], [false, true, true], [false, true, true], [false, true, true], [false, false, true], [false, false, true], [false, false, true]]);
     expect([PLANS.free.priceCents, PLANS.pro.priceCents, PLANS.max.priceCents]).toEqual([0, 3990, 7990]); expect([PLANS.pro.yearCents, PLANS.max.yearCents]).toEqual([29900, 59900]);
-    expect(minPlanFor("calls")).toBe("pro"); expect(minPlanFor("bots")).toBe("max");
+    expect(minPlanFor("calls")).toBe("max"); expect(minPlanFor("bots")).toBe("pro");
     expect(brl(3000).replace(/\s/g, " ")).toBe("R$ 30"); expect(brl(4990).replace(/\s/g, " ")).toBe("R$ 49,90");
+  });
+  it("aviso de créditos diz o que falta e quando volta", () => {
+    expect(creditsOut({ left: 0, dayLeft: 0, weekLeft: null }, "message")).toBe("Seus créditos de hoje acabaram. Eles voltam à meia-noite.");
+    expect(creditsOut({ left: 10, dayLeft: 10, weekLeft: 700 }, "analysis")).toBe("Isto custa 15 créditos e você tem 10. Eles voltam à meia-noite.");
+    expect(creditsOut({ left: 0, dayLeft: 300, weekLeft: 0 }, "message")).toBe("Seus créditos da semana acabaram. Eles voltam na segunda-feira.");
   });
   it("plano efetivo (mesma regra do banco): pago e no período", () => {
     const now = Date.parse("2026-11-14T12:00:00Z"), fut = "2026-12-14T12:00:00Z", past = "2026-11-01T00:00:00Z";

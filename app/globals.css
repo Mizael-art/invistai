@@ -1488,7 +1488,7 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .bp-track.s{background:linear-gradient(90deg,rgba(76,191,110,.55),rgba(160,160,160,.25) 50%,rgba(229,72,77,.55))}
 
 /* ---------- Robôs de trade (vitrine, meus robôs, folha de criação) ---------- */
-.tbz{display:grid;gap:14px}
+.tbz{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .tbz-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .tbz-view{flex:1 1 260px;width:auto}
 .tbz-new{flex:0 0 auto}
@@ -1497,9 +1497,9 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 .tbz-types button.on{color:var(--tx);border-bottom-color:var(--g)}
 .tbz-hint{margin:0;font-size:12.5px}
 .tbz-list,.tbz-mine{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
-.tbz-mine{grid-template-columns:1fr}
-.tbz-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:14px 14px 12px;display:grid;gap:8px}
-.tbz-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tbz-mine{grid-template-columns:minmax(0,1fr)}
+.tbz-card{background:var(--sf);border:1px solid var(--bd);border-radius:14px;padding:14px 14px 12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.tbz-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}.tbz-card header .coin-l{flex:1 1 0;min-width:0;flex-wrap:wrap;row-gap:4px}.tbz-card header b{overflow-wrap:anywhere}.tbz-st{flex:none;white-space:nowrap}
 .tbz-card header b{font-size:16px}
 .tbz-tag{font-size:11.5px;padding:3px 8px;border-radius:6px;background:var(--sf2);color:var(--mt);white-space:nowrap}
 .tbz-side{font-size:13px;font-weight:600}

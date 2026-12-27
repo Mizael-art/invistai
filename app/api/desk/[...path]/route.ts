@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase/server";
-import { getEntitlements, aiQuota } from "@/services/subscription";
+import { getEntitlements, aiCredits } from "@/services/subscription";
 import { isAdmin, listCalls, getCall } from "@/services/calls";
 import { listNotifications, unreadCount } from "@/services/notifications";
 import { listFavorites } from "@/services/favorites";
@@ -30,9 +30,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
 
   switch (what) {
     case "me": {
-      const [unread, quota] = await Promise.all([unreadCount(ent.user.id), aiQuota()]);
-      return json({ email: ent.user.email, name: ent.user.name, plan: ent.plan, admin, unread, ai: quota,
-        features: { calls: paid, finder: paid, radar: can(ent.plan, "radar") || admin, ai_unlimited: can(ent.plan, "ai_unlimited") } });
+      const [unread, c] = await Promise.all([unreadCount(ent.user.id), aiCredits()]);
+      return json({ email: ent.user.email, name: ent.user.name, plan: ent.plan, admin, unread, ai: c && { plan: c.plan, used: c.dayUsed, limit: c.dayMax, remaining: c.left },
+        features: { calls: paid, finder: paid, radar: can(ent.plan, "radar") || admin, ai_unlimited: false } });
     }
     case "calls": {
       if (!paid) return json({ error: "plan_required", required: "max" }, 403);

@@ -14,7 +14,7 @@ export const botEx = (ex: Exchange, c: Creds): BotEx => alwaysIsolated(ex === "b
 type R<T> = { ok: true; data: T } | { ok: false; code: string; detail?: string };
 export const TB_ERR: Record<string, string> = {
   not_found: "Conexão não encontrada.", invalid_key: "A conexão com a corretora está inválida. Reconecte a chave.", trading_disabled: "Ligue o envio de ordens desta conexão em Corretora antes de usar robôs.",
-  leverage_too_high: "Alavancagem acima do limite que você definiu para esta conexão.", publish_plan: "Publicar robôs é exclusivo dos planos VIP e MAX.", too_many_bots: "Limite de 10 robôs ativos.",
+  leverage_too_high: "Alavancagem acima do limite que você definiu para esta conexão.", publish_plan: "Publicar robôs é dos planos Pro e Max.", too_many_bots: "Limite de 10 robôs ativos.",
   symbol_busy: "Já existe um robô seu neste contrato. Na corretora a posição é única por contrato, então só um robô por vez.", invalid: "Parâmetros inválidos.",
   isolated_blocked: "Robôs só operam em margem isolada, e a sua conta está em cruzada com posição ou ordem aberta. Feche ou cancele o que está aberto, ou mude para isolada na corretora, e tente de novo.",
   no_symbol: "Contrato indisponível na corretora.", insufficient: "Saldo disponível insuficiente para este capital.", unavailable: "A corretora ou o banco não responderam agora.", vault_unavailable: "Cofre de credenciais indisponível.",

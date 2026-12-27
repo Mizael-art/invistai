@@ -20,8 +20,8 @@ export default async function CallDetail({ params }: { params: Promise<{ id: str
   const ent = await getEntitlements(); if (!ent) redirect(`/login?next=${encodeURIComponent(`/calls/${id}`)}`);
   const { lang } = await getPrefs(); const l = dict[lang] as unknown as Record<string, string>;
   const admin = await isAdmin();
-  if (!can(ent.plan, "calls") && !admin) return <Paywall l={l} feature="calls" />;
-  const r = await getCall(id); if (!r) notFound();
+  const live = can(ent.plan, "calls") || admin; if (!live && !can(ent.plan, "calls_history")) return <Paywall l={l} feature="calls" />;
+  const r = await getCall(id); if (!r) { if (!live) return <Paywall l={l} feature="calls" />; notFound(); }
   const { call: c, events } = r; const ratios = rr(c);
   return (<>
     <div className="page-h"><div><Link href="/calls" className="src">← Calls VIP</Link><h1 style={{ marginTop: 6 }}>{c.direction.toUpperCase()} · {c.symbol}</h1></div>{admin && <Link href={`/admin/calls/${c.id}`} className="btn s">{l["cv.manage"]}</Link>}</div>

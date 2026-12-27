@@ -6,7 +6,8 @@ import { trainingFor } from "@/lib/ai/prompt";
 import { kbSearch, loadTraining, readersFirst } from "@/lib/ai/knowledge";
 import { rateLimit } from "@/lib/rateLimit";
 import { getSupabase } from "@/lib/supabase/server";
-import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
+import { aiCredits, getEntitlements, spendCredits } from "@/services/subscription";
+import { COST } from "@/lib/plans";
 import { isAdmin } from "@/services/calls";
 import { instruments, klines } from "@/lib/futures/server";
 import { isInterval, type Candle, type IntervalKey } from "@/lib/futures/market";
@@ -56,7 +57,7 @@ REGRAS
 
 /** Bilhete da análise: o parecer escrito (comment) só sai para uma análise que já foi descontada da cota. */
 const ticketOf = (user: string, symbol: string, interval: string, asOf: unknown) => { const k = process.env.BILLING_DB_SECRET; return k ? createHmac("sha256", k).update(`chart:${user}:${symbol}:${interval}:${asOf}`).digest("hex").slice(0, 40) : null; };
-/** IA do gráfico (todos os planos, com cota por dia). Sem pergunta: devolve a leitura para desenhar e gasta 1 análise. Com pergunta: responde sobre essa leitura e gasta 1 mensagem. Não envia ordens. */
+/** IA do gráfico (todos os planos, com créditos). Sem pergunta: devolve a leitura para desenhar e custa 1 análise. Com pergunta: responde sobre essa leitura e custa 1 mensagem. Não envia ordens. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return NextResponse.json({ error: "forbidden" }, { status: 403 });
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -65,15 +66,15 @@ export async function POST(req: Request) {
   if (!rateLimit(`chart:${ent.user.id}`, Number(process.env.OPP_RATE_PER_MIN) || 12, 60_000)) return NextResponse.json({ error: "rate_limited" }, { status: 429 });
   const admin = await isAdmin();
   if (comment) { const t = ticketOf(ent.user.id, symbol, interval, asOf); if (!t || p.data.ticket !== t) return NextResponse.json({ answer: null }); }
-  if (!question && !admin) { const q = await analysisQuota(); if (!q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (q.remaining === 0) return NextResponse.json({ error: "analysis_quota", quota: q }, { status: 402 }); }
+  if (!question && !admin) { const c = await aiCredits(); if (!c) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (c.left < COST.analysis) return NextResponse.json({ error: "analysis_quota", credits: c }, { status: 402 }); }
   let r: ChartRead | null;
   try { r = await read(symbol, interval, question ? asOf : undefined); } catch { return NextResponse.json({ error: "unavailable" }, { status: 503 }); }
   if (!r) return NextResponse.json({ error: "insufficient_data" }, { status: 422 });
   const hist = await test(r);
-  if (!question) { const t = admin ? null : await takeAnalysis(); if (t && !t.ok) return NextResponse.json({ error: t.quota ? "analysis_quota" : "unavailable", quota: t.quota }, { status: t.quota ? 402 : 503 });
-    return NextResponse.json({ read: r, history: hist, quota: t?.quota ?? null, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
+  if (!question) { const t = admin ? null : await spendCredits("analysis"); if (t && !t.ok) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
+    return NextResponse.json({ read: r, history: hist, credits: t?.credits ?? null, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
   // cada pergunta vale 1 mensagem, na mesma conta do chat
-  if (!comment && !admin) { const s0 = await getSupabase(), { data, error } = s0 ? await s0.rpc("ai_try_consume") : { data: null, error: true }, q = (Array.isArray(data) ? data[0] : data) as { allowed: boolean } | null; if (error || !q) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (!q.allowed) return NextResponse.json({ error: "message_quota" }, { status: 402 }); }
+  if (!comment && !admin) { const t = await spendCredits("message"); if (!t.credits) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (!t.ok) return NextResponse.json({ error: "message_quota", credits: t.credits }, { status: 402 }); }
 
   // Sem nenhuma IA disponível (ou a pedido), a resposta sai da própria leitura: não gasta token e nunca acaba.
   const local = (switched: boolean) => comment ? NextResponse.json({ answer: null }) : NextResponse.json({ answer: answerLocal(question, r), by: "TRADEON", switched }, { headers: { "cache-control": "no-store" } });

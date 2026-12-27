@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Provider, Updated } from "@/features/legal";
-import { brl, PLANS } from "@/lib/plans";
+import { brl, COST, CREDITS, PLANS } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Termos de uso e aviso de risco — TRADEON" };
 /** Termos de uso. Descrevem o que o app faz hoje: mudou o app, mude aqui e a versão em lib/legal.ts. Revisão por advogado recomendada. */
@@ -31,13 +31,14 @@ export default function Termos() {
     <h2>5. O que opera sozinho</h2>
     <ul>
       <li>Nada automático começa sem você ligar. Depois de ligado, <b>o app abre e fecha trades sem perguntar de novo</b>, até você desligar.</li>
-      <li>Hoje, Bot, Claude e IA 24h operam só na conta demo. Calls VIP automáticas e robôs podem operar na conta real, conforme o plano.</li>
+      <li>Hoje, Bot, Claude e IA 24h operam só na conta demo. Calls VIP automáticas (Max) e robôs (Pro e Max) podem operar na conta real.</li>
       <li>Ao desligar, os trades já abertos continuam na sua conta. Acompanhe ou feche por conta própria.</li>
       <li>Internet, corretora, provedores ou o próprio app podem falhar e atrasar ordens, stops e avisos. Não deixe de acompanhar suas posições na corretora.</li>
     </ul>
     <h2>6. Planos, preço e renovação</h2>
     <ul>
       <li>O plano Free é grátis. Pro: {brl(PLANS.pro.priceCents)} por mês ou {brl(PLANS.pro.yearCents)} por ano. Max: {brl(PLANS.max.priceCents)} por mês ou {brl(PLANS.max.yearCents)} por ano. O que cada um inclui está em <Link href="/assinatura">Assinatura</Link>.</li>
+      <li>A IA funciona com créditos: cada mensagem custa {COST.message} e cada análise custa {COST.analysis}. O Free tem {CREDITS.free.day} por dia; o Pro, {CREDITS.pro.day} por dia e até {CREDITS.pro.week!.toLocaleString("pt-BR")} por semana; o Max, {CREDITS.max.day} por dia e até {CREDITS.max.week!.toLocaleString("pt-BR")} por semana. Créditos não usados não acumulam e não viram dinheiro.</li>
       <li><b>A assinatura renova sozinha</b> no fim de cada período, no mesmo valor, até você cancelar.</li>
       <li>Se o preço subir, avisamos com pelo menos 30 dias. O novo valor só vale na renovação seguinte, e você pode cancelar antes.</li>
       <li>A mensalidade paga o software. Perdas em trades e taxas da corretora são à parte.</li>

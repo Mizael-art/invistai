@@ -8,8 +8,8 @@ import { getAssetNews, getLatestNews } from "@/services/news";
 import { listFavorites } from "@/services/favorites";
 import { toItems } from "@/lib/favorites";
 import { findOpportunities, DEFAULT_REQ, type Mode } from "@/lib/trading/opportunities";
-import { analysisQuota, getEntitlements, takeAnalysis } from "@/services/subscription";
-import { can } from "@/lib/plans";
+import { aiCredits, getEntitlements, spendCredits } from "@/services/subscription";
+import { can, COST, creditsOut } from "@/lib/plans";
 import { activeAccount, loadSnapshot } from "@/services/broker";
 import { isAdmin } from "@/services/calls";
 
@@ -148,11 +148,11 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
         return { result: hits.length ? { items: hits.map((h) => ({ document: h.title, source: h.source, text: h.content })) } : { items: [], message: "Nada encontrado na base para essa busca." }, blocks: [] };
       }
       case "find_trade_setups": {
-        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "calls")) return { result: { error: "plan_required", message: "A IA de oportunidades é dos planos Pro e Max." }, blocks: [] };
-        const adm = await isAdmin(), aq = adm ? null : await analysisQuota(); if (!adm && (!aq || aq.remaining === 0)) return { result: { error: "analysis_quota", message: "As análises de IA de hoje acabaram. Elas voltam à meia-noite; no Max não há limite diário." }, blocks: [] };
+        const ent = await getEntitlements(); if (!ent || !can(ent.plan, "finder")) return { result: { error: "plan_required", message: "A IA de oportunidades é dos planos Pro e Max." }, blocks: [] };
+        const adm = await isAdmin(), aq = adm ? null : await aiCredits(); if (!adm && (!aq || aq.left < COST.analysis)) return { result: { error: "analysis_quota", message: aq ? creditsOut(aq, "analysis") : "Créditos indisponíveis agora." }, blocks: [] };
         const r = await findOpportunities({ ...DEFAULT_REQ, mode: a.mode as Mode, market: a.market as "futures" | "spot", symbols: (a.symbols as string[] | undefined)?.length ? (a.symbols as string[]).map((x) => x.replace(/USDT$/, "")) : null,
           riskUsd: a.risk_usdt as number, capitalUsd: (a.capital_usdt as number | undefined) ?? null, maxLeverage: a.max_leverage as number, minRR: (a.min_rr as number | undefined) ?? null });
-        if (!adm && !(await takeAnalysis()).ok) return { result: { error: "analysis_quota", message: "As análises de IA de hoje acabaram." }, blocks: [] };
+        if (!adm && !(await spendCredits("analysis")).ok) return { result: { error: "analysis_quota", message: "Os créditos de IA acabaram." }, blocks: [] };
         const items = r.opportunities.map((o) => ({ rank: o.rank, display: o.display, side: o.side, setup: o.setup, entry: o.entry, stop: o.stop, targets: o.targets, rr: o.rr, qty: o.sizing.qty, lossAtStop: Number(o.sizing.lossAtStop.toFixed(2)), leverage: o.sizing.leverage, status: o.status, score: o.score }));
         return { result: { ...r, opportunities: r.opportunities.map((o) => ({ ...o, sizing: { qty: o.sizing.qty, notional: o.sizing.notional, leverage: o.sizing.leverage, margin: o.sizing.margin, lossAtStop: o.sizing.lossAtStop, feesEst: o.sizing.feesEst } })), note: "Para operar, o usuário abre /oportunidades e confirma no ticket. A TRADEON ainda não envia ordens." },
           blocks: [{ type: "setups", mode: r.request.mode, items, scanned: r.scanned, source: r.source, asOf: r.generatedAt }] };

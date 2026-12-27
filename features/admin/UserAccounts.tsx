@@ -20,7 +20,7 @@ export function UserAccounts({ id, ids }: { id: string; ids: string[] }) {
       {x.positions?.length ? <ul>{x.positions.map((p) => <li key={p.symbol + p.side}><b>{p.symbol.replace("USDT", "")}</b> {p.side === "long" ? "Long" : "Short"}{p.leverage ? ` ${p.leverage}x` : ""} · entrada {px(p.entry)}{p.pnl !== null && <b className={`num ${p.pnl < 0 ? "dn" : "up"}`}> {usd(p.pnl)}</b>}</li>)}</ul> : <span className="src">Nenhum trade aberto</span>}</>}<AutoButton a={x} onDone={() => { last = null; void load(key.split(",")).then(setM); }} /></div>)}</div>);
 }
 
-const AERR: Record<string, string> = { plan_required: "Precisa do plano Pro ou Max.", invalid_reason: "Já está ligado em outra conta deste usuário. Desligue lá primeiro." };
+const AERR: Record<string, string> = { plan_required: "Precisa do plano Max.", invalid_reason: "Já está ligado em outra conta deste usuário. Desligue lá primeiro." };
 /** Na demo o admin liga direto. Na conta real ele envia o convite: quem liga é o dono do dinheiro, com a perda máxima e o código dele. */
 function AutoButton({ a, onDone }: { a: Acc; onDone: () => void }) {
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); if (!a.ready && !a.auto) return <span className="src">Esta chave não permite negociar futuros.</span>;

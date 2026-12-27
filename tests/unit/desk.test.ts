@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 /** API de leitura do TRADEON Radar (/api/desk/*): mesma sessão e mesmas regras de plano do site. */
 const ent = { current: null as null | { user: { id: string; email: string; name: string | null }; plan: string } };
-vi.mock("@/services/subscription", () => ({ getEntitlements: async () => ent.current, aiQuota: async () => ({ plan: "pro", used: 1, limit: null, remaining: null }) }));
+vi.mock("@/services/subscription", () => ({ getEntitlements: async () => ent.current, aiCredits: async () => ({ plan: "max", dayUsed: 5, dayMax: 500, dayLeft: 495, weekUsed: 5, weekMax: 2500, weekLeft: 2495, left: 495 }) }));
 vi.mock("@/services/calls", () => ({ isAdmin: async () => false, listCalls: async () => [{ id: "c1" }], getCall: async () => null }));
 vi.mock("@/services/notifications", () => ({ listNotifications: async () => ({ ok: true, rows: [], total: 0 }), unreadCount: async () => 3 }));
 vi.mock("@/services/favorites", () => ({ listFavorites: async () => ({ ok: true, rows: [] }) }));

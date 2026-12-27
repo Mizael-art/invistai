@@ -2,7 +2,7 @@ import { cache } from "react";
 import { NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase/server";
 import { getSessionUser, type SessionUser } from "./session";
-import { PLANS, can, effectivePlan, isPlanId, minPlanFor, type Feature, type PlanId } from "@/lib/plans";
+import { PLANS, can, effectivePlan, isPlanId, minPlanFor, type Credits, type Feature, type PlanId, type SpendKind } from "@/lib/plans";
 
 export interface SubscriptionRow { plan_id: string; status: string; provider: string | null; provider_customer_id: string | null; started_at: string | null; current_period_start: string | null; current_period_end: string | null; cancel_at_period_end: boolean; canceled_at: string | null; updated_at: string }
 export interface PlanGrant { plan_id: "pro" | "max"; expires_at: string | null }
@@ -41,15 +41,9 @@ export async function listPlanEvents(limit = 20) {
   const { data } = await sb.from("subscription_events").select("from_plan,to_plan,from_status,to_status,reason,created_at").eq("user_id", u.id).order("created_at", { ascending: false }).limit(limit);
   return (data ?? []) as { from_plan: string | null; to_plan: string | null; from_status: string | null; to_status: string | null; reason: string; created_at: string }[];
 }
-export interface AnalysisQuota { plan: PlanId; used: number; limit: number | null; remaining: number | null }
-const aq = (d: unknown): AnalysisQuota | null => { const r = (Array.isArray(d) ? d[0] : d) as { plan: PlanId; used: number; max_day: number | null; remaining: number | null } | null; return r ? { plan: r.plan, used: r.used, limit: r.max_day, remaining: r.remaining } : null; };
-/** Análises de IA de hoje (gráfico e Oportunidades somam na mesma cota). */
-export async function analysisQuota(): Promise<AnalysisQuota | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("ai_analysis_quota"); return error ? null : aq(data); }
-/** Desconta 1 análise de forma atômica no banco. Chamar só depois que a análise ficou pronta: falha não gasta. */
-export async function takeAnalysis(): Promise<{ ok: boolean; quota: AnalysisQuota | null }> { const sb = await getSupabase(); if (!sb) return { ok: false, quota: null }; const { data, error } = await sb.rpc("ai_analysis_try_consume"); const q = error ? null : aq(data); return { ok: !!q && ((Array.isArray(data) ? data[0] : data) as { allowed: boolean }).allowed, quota: q }; }
-export async function aiQuota(): Promise<{ plan: PlanId; used: number; limit: number | null; remaining: number | null } | null> {
-  const sb = await getSupabase(); if (!sb) return null;
-  const { data, error } = await sb.rpc("ai_quota"); if (error || !data) return null;
-  const r = (Array.isArray(data) ? data[0] : data) as { plan: PlanId; used: number; msg_limit: number | null; remaining: number | null };
-  return { plan: r.plan, used: r.used, limit: r.msg_limit, remaining: r.remaining };
-}
+type CreditRow = { plan: PlanId; day_used: number; day_max: number; day_left: number; week_used: number; week_max: number | null; week_left: number | null; left: number; allowed?: boolean };
+const cr = (r: CreditRow | null): Credits | null => r ? { plan: r.plan, dayUsed: r.day_used, dayMax: r.day_max, dayLeft: r.day_left, weekUsed: r.week_used, weekMax: r.week_max, weekLeft: r.week_left, left: r.left } : null;
+/** Créditos de IA da conta logada (chat, gráfico e Oportunidades gastam do mesmo lugar). */
+export async function aiCredits(): Promise<Credits | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("ai_credits"); return error ? null : cr(data as CreditRow | null); }
+/** Desconta de forma atômica no banco. Análise: chamar só depois de pronta (falha não gasta). credits null = banco fora do ar. */
+export async function spendCredits(kind: SpendKind): Promise<{ ok: boolean; credits: Credits | null }> { const sb = await getSupabase(); if (!sb) return { ok: false, credits: null }; const { data, error } = await sb.rpc("ai_spend", { p_kind: kind }); const r = error ? null : (data as CreditRow | null); return { ok: !!r?.allowed, credits: cr(r) }; }

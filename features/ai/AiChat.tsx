@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Block } from "@/lib/ai/tools";
 import type { Lang } from "@/lib/format";
+import { COST, creditsOut, type Credits } from "@/lib/plans";
 import { Markdown } from "./Markdown";
 import { Blocks } from "./Blocks";
 import { UpgradeModal } from "./UpgradeModal";
@@ -12,20 +13,19 @@ import { ModelPicker, useAiModel } from "./ModelPicker";
 type L = Record<string, string>;
 export interface Msg { id: string; role: "user" | "assistant"; content: string; blocks: Block[]; saved: boolean; created_at: string; pending?: boolean; by?: string; switched?: boolean }
 export interface Conv { id: string; title: string; updated_at: string }
-export interface Quota { plan: string; used: number; limit: number | null; remaining: number | null }
 const SUGGEST = ["ai.s1", "ai.s2", "ai.s3", "ai.s4"];
 const SUGGEST_IC = ["M4 19h16M7 15.5v-4M12 15.5V6.5M17 15.5v-7", "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01"];
 
-/** Chat da TRADEON AI. O servidor decide cota, plano e dados; aqui só se envia a pergunta e se exibe a resposta em blocos. */
-export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfigured: boolean; quota: Quota | null; convs: Conv[]; conv: { id: string; messages: Msg[] } | null; ask?: string | null; name?: string | null }) {
+/** Chat da TRADEON AI. O servidor decide créditos, plano e dados; aqui só se envia a pergunta e se exibe a resposta em blocos. */
+export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfigured: boolean; credits: Credits | null; convs: Conv[]; conv: { id: string; messages: Msg[] } | null; ask?: string | null; name?: string | null }) {
   const { l, lang } = p;
   const [convs, setConvs] = useState(p.convs); const [convId, setConvId] = useState<string | null>(p.conv?.id ?? null);
-  const [msgs, setMsgs] = useState<Msg[]>(p.conv?.messages ?? []); const [quota, setQuota] = useState(p.quota);
+  const [msgs, setMsgs] = useState<Msg[]>(p.conv?.messages ?? []); const [credits, setCredits] = useState(p.credits);
   const [text, setText] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [lock, setLock] = useState(false); const [menu, setMenu] = useState(false);
   const log = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null);
   const ai = useAiModel();
-  const exhausted = quota?.limit !== null && quota?.limit !== undefined && (quota.remaining ?? 0) <= 0;
+  const exhausted = !!credits && credits.left < COST.message;
   useEffect(() => { const e = log.current; if (e && msgs.length) e.scrollTo({ top: e.scrollHeight, behavior: "smooth" }); }, [msgs.length, busy]);
   // Teclado do celular aberto: a tela acompanha a parte visível (altura e deslocamento), e a caixa de texto fica logo acima dele.
   // No iPhone o Safari empurra a vista para cima ao focar o campo; sem acompanhar o deslocamento, a caixa sai da tela.
@@ -70,11 +70,11 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         setMsgs((m) => [...m.map((x) => (x.id === tmp.id ? { ...x, id: j.userMessage.id, pending: false } : x)), j.message]);
-        if (j.quota) setQuota(j.quota);
+        if (j.credits) setCredits(j.credits);
         track(j.conversationId, msg);
       } else {
         setMsgs((m) => m.filter((x) => x.id !== tmp.id)); setText(msg);
-        if (r.status === 402) { setQuota((qq) => (qq ? { ...qq, remaining: 0, used: j.used ?? qq.used } : qq)); setLock(true); }
+        if (r.status === 402) { if (j.credits) setCredits(j.credits); setLock(true); }
         else setErr(j.error === "rate_limited" ? l["ai.rate"] : j.error === "ai_not_configured" ? l["ai.notConfigured"] : r.status === 401 ? l["ai.session"] : l["ai.fail"]);
         if (j.conversationId) track(j.conversationId, msg);
       }
@@ -130,13 +130,11 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
           <button type="submit" className="btn ai-send" aria-label={l["ai.send"]} disabled={busy || !text.trim()} data-testid="ai-send">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12l16-8-6 16-2.5-6.5z" /></svg></button></div>
         </form>
-        {quota && (quota.limit !== null
-          ? <div className="ai-quota" data-testid="ai-quota"><div className="row sp"><span>{l["ai.freeQuota"].replace("{used}", String(Math.min(quota.used, quota.limit))).replace("{limit}", String(quota.limit))}</span>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>
-              <div className="ai-bar"><i style={{ width: `${Math.min(100, (quota.used / quota.limit) * 100)}%` }} /></div></div>
-          : <p className="src ai-quota free" data-testid="ai-quota">{l["ai.unlimited"].replace("{plan}", quota.plan.toUpperCase())}</p>)}
+        {credits && <div className="ai-quota" data-testid="ai-quota"><div className="row sp"><span>{l["ai.freeQuota"].replace("{left}", credits.left.toLocaleString("pt-BR")).replace("{limit}", String(credits.dayMax))}{credits.weekMax !== null && <> · {l["ai.unlimited"].replace("{left}", credits.weekLeft!.toLocaleString("pt-BR")).replace("{limit}", credits.weekMax.toLocaleString("pt-BR"))}</>}</span>{exhausted && <button type="button" className="lnk" onClick={() => setLock(true)}>{l["pl.compare"]}</button>}</div>
+              <div className="ai-bar"><i style={{ width: `${Math.min(100, (credits.left / credits.dayMax) * 100)}%` }} /></div></div>}
         <p className="src ai-disc">{l["ai.disclaimer"]}</p>
       </div>
     </section>
-    {lock && <UpgradeModal l={l} limit={quota?.limit ?? 3} plan={quota?.plan} billingConfigured={p.billingConfigured} onClose={() => setLock(false)} />}
+    {lock && <UpgradeModal l={l} why={credits ? creditsOut(credits, "message", lang === "en") : ""} plan={credits?.plan} billingConfigured={p.billingConfigured} onClose={() => setLock(false)} />}
   </div>);
 }

@@ -30,7 +30,7 @@ beforeAll(async () => {
   await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
   await db.query("insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values ($1,'adm@t.com','h','{}'), ($2,'u@t.com','h','{}'), ($3,'f@t.com','h','{}')", [ADM, U, F]);
   await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
-  await db.query("insert into public.subscriptions (user_id, plan_id, status, provider, current_period_end) values ($1, 'pro', 'active', 'stripe', now() + interval '30 days') on conflict (user_id) do update set plan_id = 'pro', status = 'active', current_period_end = excluded.current_period_end", [U]);
+  await db.query("insert into public.subscriptions (user_id, plan_id, status, provider, current_period_end) values ($1, 'max', 'active', 'stripe', now() + interval '30 days') on conflict (user_id) do update set plan_id = 'max', status = 'active', current_period_end = excluded.current_period_end", [U]);
   const { exchange } = (await import("../mock-exchange.mjs" as string)) as { exchange: (...a: unknown[]) => Promise<boolean> };
   srv = createServer(async (req, res) => { const u = new URL(req.url!, "http://x"), send = (c: number, b: unknown) => { res.writeHead(c, { "content-type": "application/json" }); res.end(JSON.stringify(b)); }; if (!(await exchange(req, res, u, send))) send(404, {}); });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`; process.env.BYBIT_BASE_URL = `${base}/bybitx`;
@@ -45,6 +45,7 @@ describe("calls VIP automáticas", () => {
     const id = await publish(); await run(); expect(await trade(id)).toBeUndefined(); await close(id);
     await login(F); const cf = (await q<{ id: string }>("select id from public.broker_connections where user_id = $1", [F]))[0].id;
     expect((await rpc("vip_auto_set", { p_id: cf, p_on: true, p_max_risk: 20 })).error?.message).toContain("plan_required"); expect((await rpc("vip_auto_set", { p_id: conn, p_on: true })).error?.message).toContain("not_found");
+    await db.query("update public.subscriptions set plan_id = 'pro', status = 'active', current_period_end = now() + interval '9 days' where user_id = $1", [F]); expect((await rpc("vip_auto_set", { p_id: cf, p_on: true, p_max_risk: 20 })).error?.message, "Pro só vê o histórico").toContain("plan_required"); await db.query("update public.subscriptions set plan_id = 'free', status = 'none' where user_id = $1", [F]);
     const antes = await publish();
     await login(U); expect((await rpc("vip_auto_set", { p_id: conn, p_on: true, p_max_risk: 0 })).error?.message).toContain("invalid"); expect((await rpc("vip_auto_set", { p_id: conn, p_on: true, p_max_risk: 50 })).error).toBeNull();
     await run(); expect((await ex("__exstate")).orders.length, "call publicada antes de ligar não entra").toBe(0); await close(antes);
