@@ -1,6 +1,7 @@
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
 import { Toaster } from "@/features/notifications/Toaster";
+import { Welcome } from "@/features/guide/Welcome";
 import { StepUpHost } from "@/features/security/StepUpHost";
 import { BottomNav } from "./BottomNav";
 import { getPrefs } from "@/lib/i18n/server";
@@ -31,6 +32,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <BottomNav labels={labels} admin={admin} />
       {initials ? <><Toaster /><StepUpHost /></> : null}
+      <Welcome auto={!!user?.needsTour} name={user?.name ?? null} />
       <NavTracker />
     </div>
   );

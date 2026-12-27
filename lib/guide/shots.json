@@ -5,26 +5,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 8.72,
-    "y": 35.82,
+    "x": 3.85,
+    "y": 36.32,
     "label": "Seu e-mail"
    },
    {
     "n": 2,
-    "x": 8.72,
-    "y": 46.19,
+    "x": 3.85,
+    "y": 47.9,
     "label": "Sua senha"
    },
    {
     "n": 3,
-    "x": 8.72,
-    "y": 53.54,
+    "x": 3.85,
+    "y": 56.19,
     "label": "Entrar"
    },
    {
     "n": 4,
-    "x": 8.72,
-    "y": 68.59,
+    "x": 3.85,
+    "y": 72.13,
     "label": "Criar conta grátis"
    }
   ]
@@ -89,7 +89,7 @@
    },
    {
     "n": 5,
-    "x": 63.85,
+    "x": 65.28,
     "y": 2,
     "label": "Avisos (sino)"
    },
@@ -311,27 +311,27 @@
   "pins": [
    {
     "n": 1,
-    "x": 3.4,
-    "y": 17.19,
-    "label": "Vitrine: robôs de outras pessoas"
-   },
-   {
-    "n": 2,
     "x": 45.56,
     "y": 17.19,
     "label": "Seus robôs"
    },
    {
-    "n": 3,
+    "n": 2,
     "x": 3.4,
     "y": 22.88,
     "label": "Criar um robô"
    },
    {
+    "n": 3,
+    "x": 3.4,
+    "y": 31.65,
+    "label": "A IA monta para você"
+   },
+   {
     "n": 4,
     "x": 3.4,
-    "y": 30.22,
-    "label": "Tipos: Grid, DCA e Combo"
+    "y": 48.86,
+    "label": "Tipos de robô"
    }
   ]
  },
@@ -342,32 +342,26 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 32.5,
+    "y": 28.05,
     "label": "Tipo de robô"
    },
    {
     "n": 2,
     "x": 3.4,
-    "y": 41.47,
+    "y": 50,
     "label": "Conta (demo ou real)"
    },
    {
     "n": 3,
     "x": 3.4,
-    "y": 51.96,
+    "y": 60.49,
     "label": "Direção"
    },
    {
     "n": 4,
     "x": 3.4,
-    "y": 83.98,
+    "y": 92.51,
     "label": "Preencher a faixa sozinho"
-   },
-   {
-    "n": 5,
-    "x": 50,
-    "y": 93.78,
-    "label": "Quanto investir"
    }
   ]
  },
@@ -576,19 +570,19 @@
    {
     "n": 2,
     "x": 3.4,
-    "y": 37.09,
+    "y": 38.12,
     "label": "Perguntas prontas"
    },
    {
     "n": 3,
-    "x": 3.4,
-    "y": 70.36,
+    "x": 3.85,
+    "y": 83.16,
     "label": "Seus créditos"
    },
    {
     "n": 4,
-    "x": 5.13,
-    "y": 79.5,
+    "x": 18.72,
+    "y": 86.49,
     "label": "Escreva sua pergunta"
    },
    {
@@ -606,13 +600,13 @@
    {
     "n": 1,
     "x": 3.4,
-    "y": 15.58,
+    "y": 23.64,
     "label": "A resposta da IA"
    },
    {
     "n": 2,
     "x": 3.4,
-    "y": 63.23,
+    "y": 71.28,
     "label": "Guardar a resposta"
    }
   ]
@@ -695,14 +689,26 @@
   "pins": [
    {
     "n": 1,
-    "x": 3.4,
-    "y": 33.47,
-    "label": "Saldo, mês e trades"
+    "x": 25.38,
+    "y": 16,
+    "label": "Se está funcionando agora"
    },
    {
     "n": 2,
-    "x": 49.22,
-    "y": 9.83,
+    "x": 8.46,
+    "y": 20.73,
+    "label": "Saldo simulado e resultado"
+   },
+   {
+    "n": 3,
+    "x": 8.46,
+    "y": 33.73,
+    "label": "Mês, abertos e fechados"
+   },
+   {
+    "n": 4,
+    "x": 50,
+    "y": 58.37,
     "label": "Ver no passado"
    }
   ]
@@ -713,45 +719,57 @@
   "pins": [
    {
     "n": 1,
-    "x": 3.4,
-    "y": 25.12,
+    "x": 25.38,
+    "y": 16,
     "label": "Se está funcionando agora"
    },
    {
     "n": 2,
-    "x": 3.4,
-    "y": 33.47,
-    "label": "Saldo e resultado"
+    "x": 8.46,
+    "y": 20.73,
+    "label": "Saldo simulado e resultado"
+   },
+   {
+    "n": 3,
+    "x": 8.46,
+    "y": 67.61,
+    "label": "Ligar na sua demo"
    }
   ]
  },
  "desempenho": {
   "w": 390,
-  "h": 844,
+  "h": 1080,
   "pins": [
    {
     "n": 1,
     "x": 3.4,
-    "y": 15,
+    "y": 5.7,
     "label": "Qual conta"
    },
    {
     "n": 2,
     "x": 3.85,
-    "y": 23.06,
+    "y": 12,
     "label": "Período"
    },
    {
     "n": 3,
     "x": 7.18,
-    "y": 35.08,
-    "label": "Quanto ganhou ou perdeu"
+    "y": 21.4,
+    "label": "Resultado do período"
    },
    {
     "n": 4,
-    "x": 3.4,
-    "y": 70.25,
-    "label": "Acerto e médias"
+    "x": 7.18,
+    "y": 29.21,
+    "label": "Hoje e total da conta"
+   },
+   {
+    "n": 5,
+    "x": 7.18,
+    "y": 60.2,
+    "label": "Toque para ver cada dia"
    }
   ]
  },
@@ -805,19 +823,199 @@
  },
  "planos": {
   "w": 390,
-  "h": 1026,
+  "h": 1084,
   "pins": [
    {
     "n": 1,
     "x": 7.18,
-    "y": 6.92,
+    "y": 6.55,
     "label": "Os três planos"
    },
    {
     "n": 2,
     "x": 7.18,
-    "y": 10.41,
+    "y": 9.85,
     "label": "Créditos de IA por dia"
+   }
+  ]
+ },
+ "trade-ia": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 60.89,
+    "y": 38.74,
+    "label": "Lado: sobe ou desce"
+   },
+   {
+    "n": 2,
+    "x": 11.03,
+    "y": 45.14,
+    "label": "Entrada, stop e alvo"
+   },
+   {
+    "n": 3,
+    "x": 11.03,
+    "y": 61.74,
+    "label": "Motivo e riscos"
+   },
+   {
+    "n": 4,
+    "x": 49.74,
+    "y": 61.74,
+    "label": "Abre a ordem preenchida"
+   }
+  ]
+ },
+ "robo-ia": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 23.85,
+    "y": 38.51,
+    "label": "Moeda e método"
+   },
+   {
+    "n": 2,
+    "x": 61.79,
+    "y": 39.1,
+    "label": "Lado e alavancagem"
+   },
+   {
+    "n": 3,
+    "x": 11.03,
+    "y": 48.02,
+    "label": "Menor capital aceito"
+   },
+   {
+    "n": 4,
+    "x": 11.03,
+    "y": 52.46,
+    "label": "Por que e configurações"
+   },
+   {
+    "n": 5,
+    "x": 49.74,
+    "y": 52.46,
+    "label": "Abre tudo preenchido"
+   }
+  ]
+ },
+ "robo-ia-copiar": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 37.86,
+    "label": "Conta: demo ou real"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 50.92,
+    "label": "Quanto investir"
+   },
+   {
+    "n": 3,
+    "x": 3.4,
+    "y": 59.22,
+    "label": "Valor sugerido"
+   },
+   {
+    "n": 4,
+    "x": 64.36,
+    "y": 69.45,
+    "label": "Perda se bater no stop"
+   },
+   {
+    "n": 5,
+    "x": 3.4,
+    "y": 77.61,
+    "label": "Ver as configurações"
+   }
+  ]
+ },
+ "ativos": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 15,
+    "label": "Conta em uso"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 26.67,
+    "label": "Saldo e quanto está livre"
+   }
+  ]
+ },
+ "noticias": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 3.4,
+    "y": 34.58,
+    "label": "Procurar"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 50.52,
+    "label": "As notícias"
+   }
+  ]
+ },
+ "indicar": {
+  "w": 390,
+  "h": 495,
+  "pins": [
+   {
+    "n": 1,
+    "x": 11.28,
+    "y": 35.66,
+    "label": "Seu código"
+   },
+   {
+    "n": 2,
+    "x": 7.18,
+    "y": 50.4,
+    "label": "Mandar o convite"
+   },
+   {
+    "n": 3,
+    "x": 64.27,
+    "y": 67.27,
+    "label": "Suas moedas"
+   }
+  ]
+ },
+ "ia24": {
+  "w": 390,
+  "h": 844,
+  "pins": [
+   {
+    "n": 1,
+    "x": 8.46,
+    "y": 20.73,
+    "label": "Saldo simulado e resultado"
+   },
+   {
+    "n": 2,
+    "x": 3.4,
+    "y": 73.77,
+    "label": "Abertas, esperando e encerradas"
    }
   ]
  }

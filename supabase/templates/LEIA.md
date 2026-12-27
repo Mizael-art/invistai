@@ -6,7 +6,7 @@ Modelos que ficam no painel do Supabase (Authentication → Emails). Mudou aqui,
 | Confirm signup | Confirme seu e-mail no TRADEON | `confirmar-email.html` |
 | Reset password | Crie uma nova senha no TRADEON | `esqueci-a-senha.html` |
 
-URL Configuration → Site URL: `https://tradeon-coral.vercel.app`; Redirect URLs: `https://tradeon-coral.vercel.app/**`.
+URL Configuration → Site URL: `https://tradeonaiapp.com.br`; Redirect URLs: `https://tradeonaiapp.com.br/**` e `https://tradeon-coral.vercel.app/**` (endereço antigo, continua valendo).
 SMTP: `smtp.gmail.com`, porta 465, usuário e remetente `tradeonaiapp@gmail.com`, nome `TRADEON`. A senha é uma "senha de app" do Google, criada e digitada só pelo dono; nunca vai para o código.
 
 ## Resposta automática do contato (Gmail → Configurações → Resposta automática)

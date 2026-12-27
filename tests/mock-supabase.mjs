@@ -19,7 +19,8 @@ const DEFAULT_PROFILE = { name: "Maria Teste", phone: null, lang: null, theme: n
 const lookup = (email) => USERS[email] || created.get(email) || (/^ok\d+@teste\.com$/.test(email) ? { id: uuid(email), name: "Maria Teste" } : undefined);
 let lifetime = 3600, revoked = new Set(), refreshTokens = new Map(), invalidateAll = false;
 const stats = { passwordCalls: {}, refreshCalls: 0, logouts: 0, userCalls: 0, signupCalls: {}, signups: [], resends: [], verifies: 0, recovers: [], passwordUpdates: [], logoutScopes: [], profileWrites: [], prefWrites: [], favoriteWrites: [], favoriteDeletes: [] };
-const userObj = (email, u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email, email_confirmed_at: u.unconfirmed || u.pending ? null : new Date().toISOString(), user_metadata: { name: u.name, ...(u.phone ? { phone: u.phone } : {}) }, app_metadata: {}, identities: [{ id: u.id, provider: "email" }], created_at: new Date().toISOString() });
+const metaOf = new Map();
+const userObj = (email, u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email, email_confirmed_at: u.unconfirmed || u.pending ? null : new Date().toISOString(), user_metadata: { name: u.name, ...(u.phone ? { phone: u.phone } : {}), ...(metaOf.get(email) ?? {}) }, app_metadata: {}, identities: [{ id: u.id, provider: "email" }], created_at: new Date().toISOString() });
 const idEmail = new Map();
 const session = (email) => {
   const u = lookup(email); idEmail.set(u.id, email); const now = Math.floor(Date.now() / 1000), exp = now + lifetime;
@@ -141,7 +142,7 @@ http.createServer(async (req, res) => {
         const body = await readBody(req), cur = pwOverride.get(email) ?? us.password ?? "Senha@123";
         if (body.password === "Weak@123") return send(422, { code: 422, error_code: "weak_password", msg: "Password is known to be weak and easy to guess", weak_password: { reasons: ["pwned"] } });
         if (body.password === cur) return send(422, { code: 422, error_code: "same_password", msg: "New password should be different from the old password." });
-        pwOverride.set(email, body.password); stats.passwordUpdates.push(email);
+        if (body.password) { pwOverride.set(email, body.password); stats.passwordUpdates.push(email); } if (body.data) metaOf.set(email, { ...(metaOf.get(email) ?? {}), ...body.data });
       }
       return send(200, userObj(email, us));
     } catch { return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" }); }

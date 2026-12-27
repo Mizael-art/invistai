@@ -14,6 +14,7 @@ export const GUIDES: Guide[] = [
       { title: "A barra de baixo", text: "Os 5 atalhos que ficam sempre à mão. O círculo verde é a IA:", shot: "barra" },
       { title: "O menu completo", text: "Toque nos três risquinhos, no alto à esquerda, para ver todas as áreas do app.", shot: "menu" },
       { title: "A lista de mercados", text: "Em Mercados ficam os contratos com o preço e a variação do dia.", shot: "mercados" },
+      { title: "Precisa de ajuda?", text: "Todos os guias ficam em Aprender. Para falar com a gente, abra o menu e toque em Suporte." },
     ] },
   { slug: "instalar", title: "Colocar na tela inicial do celular", icon: "monitor", time: "1 min", group: "Primeiros passos", summary: "Deixe o TRADEON como um app no iPhone ou no Android, sem loja.",
     steps: [
@@ -54,6 +55,12 @@ export const GUIDES: Guide[] = [
       { title: "Como ler", text: "O número grande é o resultado dos trades que já fecharam. O que ainda está aberto aparece separado, em “Em aberto”.", tip: "Acerto alto não basta. Compare o ganho médio com a perda média: perder pouco e ganhar mais vale mais que acertar muito." },
       { title: "Histórico de trades", text: "No fim da tela fica a lista de trades, com a entrada, a saída e o resultado de cada um." },
     ] },
+  { slug: "ativos", title: "Ativos: sua carteira", icon: "wallet", time: "1 min", group: "Operar", summary: "Saldo, posições, ordens e trades da conta em uso.",
+    steps: [
+      { title: "Onde fica", text: "É o último botão da barra de baixo. No alto você vê e troca a conta: demo ou real.", shot: "ativos" },
+      { title: "O que tem ali", text: "O saldo total, o que está livre para usar, as posições abertas, as ordens esperando e os últimos trades." },
+      { title: "Limites da conta real", text: "Com a corretora conectada, é aqui que você liga o envio de ordens e define a perda máxima por trade." },
+    ] },
   { slug: "corretora", title: "Conectar sua corretora", icon: "wallet", time: "4 min", group: "Operar", summary: "Ligue sua Bybit ou Binance sem permissão de saque.",
     steps: [
       { title: "Antes de começar", text: "Conectar a corretora é dos planos Pro e Max. Você vai criar uma “chave de API” no site da corretora. Ela é como uma senha só para o TRADEON ler sua conta e, se você quiser, enviar ordens. Ela nunca permite saque." },
@@ -66,8 +73,25 @@ export const GUIDES: Guide[] = [
       { title: "Converse com a IA", text: "Toque no círculo verde da barra de baixo. Escreva sua pergunta ou use uma das prontas.", shot: "ia-chat" },
       { title: "A resposta", text: "Ela usa dados reais do mercado e mostra o que está a favor e contra. Toque em “Salvar análise” para guardar.", shot: "ia-resposta" },
       { title: "Analise um gráfico", text: "No Operar, abra a aba “IA TRADEON” e toque em “Analisar meu gráfico”. Ela marca as regiões nas velas e desenha a ideia com entrada, stop e alvo. Se não houver um trade bom, ela responde “aguardar”.", shot: "ia-terminal" },
-      { title: "Peça uma ideia de trade", text: "Em Oportunidades, escolha o estilo e toque em “Encontrar trade”. A IA procura entre todos os contratos. É dos planos Pro e Max.", shot: "oportunidades" },
+      { title: "Peça um trade ou um robô", text: "Nos planos Pro e Max, escreva “quero um trade” ou “monte um robô”. Ela responde com um cartão pronto para copiar. Cada um tem o próprio guia." },
+      { title: "Escolha o modelo", text: "O ícone à esquerda da caixa de texto troca a IA que responde. Deixe em TRADEON para ela usar a melhor disponível." },
       { title: "Quem decide é você", text: "A IA não envia ordens. Você revisa a sugestão e escolhe se quer usar. Ela pode errar." },
+    ] },
+  { slug: "trade-ia", title: "Peça um trade à IA", icon: "target", time: "2 min", group: "IA e automático", summary: "A IA procura no mercado e entrega o trade pronto, com entrada, stop e alvo.",
+    steps: [
+      { title: "Peça no chat", text: "Escreva, por exemplo, “quero um trade para hoje”. O cartão mostra a moeda, o lado, a entrada, o stop, o alvo e quanto você perde ou ganha em dólar.", shot: "trade-ia", tip: "Seta para cima é Long, ganha na alta. Seta para baixo é Short, ganha na queda." },
+      { title: "Quando nenhum passa nos critérios", text: "A IA avisa e manda o melhor que encontrou, mais fraco que o normal. Esperar também é uma boa escolha." },
+      { title: "Veja os detalhes", text: "Toque em “Detalhes” para ver o motivo, os alvos, o tamanho e os riscos." },
+      { title: "Copie o trade", text: "“Copiar trade” abre a ordem preenchida. Confira a conta e a perda no stop. Nada é enviado sem você confirmar." },
+      { title: "Outro caminho: Oportunidades", text: "No menu, abra Oportunidades, escolha o estilo e toque em “Encontrar trade”. É dos planos Pro e Max.", shot: "oportunidades" },
+    ] },
+  { slug: "robo-ia", title: "Monte um robô com a IA", icon: "bot", time: "2 min", group: "IA e automático", summary: "Ela escolhe a moeda, o lado e o método. Você só põe o capital.",
+    steps: [
+      { title: "Peça um robô", text: "No chat, escreva “monte um robô para mim”, ou toque em “Montar com a IA” em Robôs. É dos planos Pro e Max e custa 15 créditos.", shot: "robo-ia" },
+      { title: "O que olhar no cartão", text: "O capital mínimo é o menor valor que a corretora aceita para aquele robô. “Se bater no stop” é a parte do capital que você perde se der errado." },
+      { title: "Copie e ponha o capital", text: "“Copiar robô” abre a criação com tudo preenchido. Digite o valor, ou use o sugerido, e confira a perda em dólar.", shot: "robo-ia-copiar" },
+      { title: "Crie", text: "Na demo é só tocar em “Criar na demo”. Na conta real, digite ATIVAR para confirmar.", tip: "Robô não garante lucro. No nosso teste, cerca de 1 em cada 3 bateu no stop em 14 dias. Comece pela demo." },
+      { title: "E as memecoins?", text: "A IA não monta robô nelas, porque podem despencar em minutos. Quem quiser usa a criação manual." },
     ] },
   { slug: "calls", title: "Calls VIP", icon: "vip", time: "2 min", group: "IA e automático", summary: "Trades publicados pela equipe, com entrada, stop e alvos.",
     steps: [
@@ -86,14 +110,14 @@ export const GUIDES: Guide[] = [
     steps: [
       { title: "Bot TRADEON", text: "Segue a tendência no gráfico de 4 horas, com até 3 trades abertos. Pode passar dias sem operar.", shot: "bot" },
       { title: "Claude", text: "Uma IA que lê o mercado em horários marcados e só entra depois de confirmar numa segunda análise.", shot: "claude" },
-      { title: "IA 24h", text: "Lê as criptos mais negociadas o dia todo e registra cada entrada e saída." },
+      { title: "IA 24h", text: "Lê as criptos mais negociadas o dia todo e registra cada entrada e saída.", shot: "ia24" },
       { title: "O que aparece no seu plano", text: "No Free e no Pro você vê o histórico: trades fechados e resultado. No Max você vê os trades abertos e pode ligar a cópia na sua demo.", tip: "As contas são simuladas, com preços reais. Resultado simulado não garante resultado futuro." },
     ] },
   { slug: "robos", title: "Robôs: crie ou copie", icon: "bot", time: "3 min", group: "IA e automático", summary: "Copie um robô da vitrine ou crie o seu: Grid, DCA, Martingale ou Combo.",
     steps: [
       { title: "Onde fica", text: "No Início, toque em “Robôs”. Na Vitrine estão robôs de outras pessoas; em “Meus robôs”, os seus.", shot: "robos-vitrine" },
       { title: "Os 4 tipos, em uma frase", text: "Grid: compra mais barato e vende mais caro várias vezes dentro de uma faixa de preço. DCA: compra aos poucos se o preço cair e vende tudo num alvo. Martingale: igual ao DCA, mas cada compra é maior que a anterior, e a perda no stop também. Combo: abre vários contratos juntos, com pesos." },
-      { title: "Montar com a IA", text: "Nos planos Pro e Max, peça na TRADEON AI ou toque em “Montar com a IA”. Ela procura moedas de oscilação pequena ou média que sobem e descem sem andar muito, e escolhe o lado, o método e as configurações. Memecoin fica só na criação manual. Veja os detalhes, toque em “Copiar robô” e ponha o capital, acima do mínimo que aparece. Custa 15 créditos e não garante lucro." },
+      { title: "Montar com a IA", text: "Nos planos Pro e Max, a IA escolhe a moeda, o método e as configurações. Veja o guia “Monte um robô com a IA”." },
       { title: "Criar ou copiar", text: "Escolha a conta (comece pela demo), o contrato e o capital. Todo robô tem stop obrigatório. Na conta real, digite ATIVAR para ligar.", shot: "robos-criar" },
       { title: "Acompanhar e parar", text: "Em “Meus robôs” você vê o resultado, os ciclos e o registro do que o robô fez. “Parar” cancela as ordens dele e fecha a posição. “Parar todos” desliga tudo de uma vez." },
       { title: "Publicar", text: "Nos planos Pro e Max você pode publicar o seu robô na vitrine para outras pessoas copiarem." },
@@ -102,12 +126,25 @@ export const GUIDES: Guide[] = [
     steps: [
       { title: "Escolha e veja", text: "Marque o método, o período e o valor inicial. A tela mostra o saldo, as perdas e o pior momento.", shot: "testar" },
       { title: "Leia com cuidado", text: "É uma simulação com preços que já aconteceram. Ela ajuda a comparar métodos e a ver o tamanho das quedas, mas não diz quanto você vai ganhar." },
+      { title: "Calculadora", text: "No fim da tela há um link para a calculadora. Ela mostra como um valor muda mês a mês com a porcentagem que você escolher. É uma conta, não uma previsão." },
     ] },
   { slug: "avisos", title: "Avisos e alertas de preço", icon: "bell", time: "1 min", group: "Conta e avisos", summary: "Saiba na hora quando um trade abre, fecha ou o preço chega onde você quer.",
     steps: [
       { title: "O que avisa", text: "Ordem executada, alvo, stop, liquidação, robô parado, calls e alertas de preço. Aparece no sino e, se você ativar, no celular." },
       { title: "Criar um alerta de preço", text: "Em Notificações, escolha o contrato, “acima de” ou “abaixo de”, o preço e toque em “Criar alerta”. Marque “Repetir” para avisar toda vez que cruzar.", shot: "alertas" },
       { title: "Ativar no celular", text: "Toque em “Ativar avisos no celular” e permita as notificações. No iPhone, primeiro coloque o TRADEON na tela inicial (veja o guia)." },
+    ] },
+  { slug: "noticias", title: "Notícias e favoritos", icon: "news", time: "1 min", group: "Conta e avisos", summary: "Acompanhe o que move o mercado e guarde as moedas que importam para você.",
+    steps: [
+      { title: "Notícias", text: "No menu, abra Notícias. Filtre por assunto ou procure uma moeda. Toque para ler no site de origem.", shot: "noticias" },
+      { title: "Favoritos", text: "Toque na estrela de uma moeda, em Mercados ou na página dela. Todas ficam juntas em Favoritos, no menu." },
+    ] },
+  { slug: "indicar", title: "Indique e ganhe Reset Coins", icon: "share", time: "1 min", group: "Conta e avisos", summary: "Convide pessoas e renove seus créditos da IA de graça.",
+    steps: [
+      { title: "Pegue seu código", text: "Ele fica no Perfil. Toque em “Compartilhar convite” para mandar o link com o código já preenchido.", shot: "indicar" },
+      { title: "O que você ganha", text: "3 Reset Coins quando a pessoa indicada pagar o primeiro plano. Se ela receber o dinheiro de volta, as moedas são retiradas." },
+      { title: "Como usar", text: "Toque nos créditos, no alto da tela, e depois em “Renovar créditos agora”. Uma moeda enche os créditos do dia e da semana. Ela não vence." },
+      { title: "Foi indicado por alguém?", text: "Coloque o código ao criar a conta ou no Perfil, em até 30 dias e antes de assinar." },
     ] },
   { slug: "comunidade", title: "Comunidade, ranking e perfil", icon: "users", time: "2 min", group: "Conta e avisos", summary: "Converse com outras pessoas e acompanhe quem está indo bem.",
     steps: [
