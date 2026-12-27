@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Icon } from "@/components/ui/Icon";
+import { CoinField } from "./CoinField";
+import { DcaBuilder } from "./DcaBuilder";
 
 /** Robôs de trade (estilo Bybit Trading Bots): vitrine de robôs públicos para copiar, criação e "Meus robôs".
  *  Tudo aqui envia ordens REAIS na corretora conectada — por isso há confirmação digitada, stop obrigatório e "Parar todos". */
@@ -15,7 +17,7 @@ interface MyBot { bot: { id: string; type: BType; symbol: string; symbols: strin
 interface Conn { id: string; exchange: string; label: string; env: string; status: string; trading_enabled: boolean; max_leverage: number; futures_trade: boolean }
 interface Preview { items: { symbol: string; mark: number | null; rules: { qtyStep: number; minQty: number; minNotional: number; tickSize: number; maxLeverage: number } | null }[]; available: number | null; maxLeverage: number; tradingEnabled: boolean; exchange: string; env: string }
 
-const TYPE_L: Record<BType, string> = { grid: "Grid de futuros", dca: "DCA (Martingale)", combo: "Combo de futuros" };
+const TYPE_L: Record<BType, string> = { grid: "Grid de futuros", dca: "Preço médio (DCA e Martingale)", combo: "Combo de futuros" };
 const n = (v: unknown, d = 2) => (typeof v === "number" && isFinite(v) ? v.toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: Math.min(d, 2) }) : "—");
 const sgn = (v: number) => (v > 0 ? "up" : v < 0 ? "dn" : "");
 const dur = (a: string | null, b?: string | null) => { if (!a) return "—"; const s = Math.max(0, ((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 1000); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m` : `${m}m`; };
@@ -173,10 +175,10 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
     <div className="tbs" role="dialog" aria-modal="true" aria-labelledby="tbs-h" data-testid="tb-sheet">
       <header><h2 id="tbs-h">{from ? `Copiar ${TYPE_L[type]}` : `Criar ${TYPE_L[type]}`}</h2><button className="ic" aria-label="Fechar" onClick={onClose}><Icon name="close" size={18} /></button></header>
       <p className="note warn tbs-warn">{sel?.exchange === "demo" ? <>Este robô roda na <b>conta demo</b> (saldo fictício, preços reais). </> : null}Na conta real, o robô envia <b>ordens reais</b> na sua corretora, 24h, até você parar. Pode dar prejuízo, inclusive no stop. {from ? "Os parâmetros foram copiados; o resultado de quem criou não se repete necessariamente." : ""} Um robô por contrato: operar manualmente o mesmo contrato mistura as posições.</p>
-      {!from && <div className="seg tbs-type">{(["grid", "dca", "combo"] as BType[]).map((x) => <button key={x} className={type === x ? "on" : ""} onClick={() => setType(x)}>{TYPE_L[x]}</button>)}</div>}
+      {!from && <div className="seg tbs-type">{(["grid", "dca", "combo"] as BType[]).map((x) => <button key={x} className={type === x ? "on" : ""} onClick={() => setType(x)}>{x === "dca" ? "Preço médio" : x === "grid" ? "Grid" : "Combo"}</button>)}</div>}
       <div className="tbs-grid">
         <label className="field"><span>Conexão</span>{conns === null ? <span className="sk" style={{ height: 38 }} /> : conns.length === 0 ? <Link href="/corretora" className="btn s">Conectar corretora</Link> : <select value={conn} onChange={(e) => setConn(e.target.value)} aria-label="Conexão">{conns.map((c) => <option key={c.id} value={c.id}>{c.exchange === "demo" ? "Conta demo" : `${c.label} · ${c.exchange}`}{c.env === "testnet" ? " (testnet)" : ""}{c.trading_enabled ? "" : " — envio desligado"}</option>)}</select>}</label>
-        {type !== "combo" && <label className="field"><span>Contrato</span><input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))} disabled={!!from} aria-label="Contrato" /></label>}
+        {type !== "combo" && <div className="field"><span>Contrato</span><CoinField value={symbol} onChange={setSymbol} disabled={!!from} /></div>}
       </div>
       {type !== "combo" && <p className="mt tbs-mark">Preço de marcação: <b className="mono" data-testid="tb-mark">{mark ? n(mark, 6) : "—"}</b>{pv && !rules ? " · contrato indisponível nesta corretora" : ""}</p>}
 
@@ -196,23 +198,13 @@ function CreateSheet({ type: t0, from, initialSymbol, plan, signedIn, onClose, o
       </>)}
 
       {type === "dca" && (<>
-        <div className="seg tbs-dir">{(["long", "short"] as const).map((x) => <button key={x} className={d.side === x ? "on" : ""} disabled={!!from} onClick={() => setD({ ...d, side: x })}>{SIDE_L[x]}</button>)}</div>
-        <div className="tbs-grid">
-          <label className="field"><span>Ordem inicial (USDT)</span><input inputMode="decimal" value={d.baseUsd} onChange={set(d, setD, "baseUsd")} aria-label="Ordem inicial" /></label>
-          <label className="field"><span>Reforços (0–12)</span><input inputMode="numeric" value={d.safetyCount} onChange={set(d, setD, "safetyCount")} aria-label="Reforços" /></label>
-          <label className="field"><span>Distância entre reforços (%)</span><input inputMode="decimal" value={d.stepPct} onChange={set(d, setD, "stepPct")} aria-label="Distância" /></label>
-          <label className="field"><span>Multiplicador da distância</span><input inputMode="decimal" value={d.stepScale} onChange={set(d, setD, "stepScale")} aria-label="Multiplicador da distância" /></label>
-          <label className="field"><span>Multiplicador do tamanho (martingale)</span><input inputMode="decimal" value={d.volScale} onChange={set(d, setD, "volScale")} aria-label="Multiplicador do tamanho" /></label>
-          <label className="field"><span>Alvo sobre o preço médio (%)</span><input inputMode="decimal" value={d.tpPct} onChange={set(d, setD, "tpPct")} aria-label="Alvo %" /></label>
-          <label className="field"><span>Stop do ciclo (%) *</span><input inputMode="decimal" value={d.slPct} onChange={set(d, setD, "slPct")} aria-label="Stop %" /></label>
-          <label className="field"><span>Ciclos (0 = sem fim)</span><input inputMode="numeric" value={d.cycles} onChange={set(d, setD, "cycles")} aria-label="Ciclos" /></label>
-        </div>
+        <DcaBuilder d={d} onChange={setD} lev={lev} mark={mark} locked={!!from} />
         {calc?.totalUsd != null && calc.maxDev != null && calc.margin != null && <p className="mt">Último reforço a <b className="mono">{n(calc.maxDev)}%</b> da entrada · posição máxima <b className="mono">{n(calc.totalUsd)} USDT</b> · margem do ciclo <b className="mono" data-testid="tb-dca-margin">{n(calc.margin)} USDT</b></p>}
       </>)}
 
       {type === "combo" && (<>
         {legs.map((l, i) => (<div className="tbs-leg" key={i}>
-          <input value={l.symbol} onChange={(e) => setLegs(legs.map((x, k) => (k === i ? { ...x, symbol: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") } : x)))} aria-label={`Contrato ${i + 1}`} disabled={!!from} />
+          <CoinField value={l.symbol} onChange={(v) => setLegs(legs.map((x, k) => (k === i ? { ...x, symbol: v } : x)))} label={`Contrato ${i + 1}`} disabled={!!from} />
           <select value={l.side} onChange={(e) => setLegs(legs.map((x, k) => (k === i ? { ...x, side: e.target.value as "long" | "short" } : x)))} disabled={!!from} aria-label={`Lado ${i + 1}`}><option value="long">Long</option><option value="short">Short</option></select>
           <input inputMode="decimal" value={String(l.weight)} onChange={(e) => setLegs(legs.map((x, k) => (k === i ? { ...x, weight: Number(e.target.value) || 0 } : x)))} aria-label={`Peso ${i + 1}`} /><span className="mt">%</span>
           {!from && legs.length > 2 && <button className="ic" aria-label="Remover" onClick={() => setLegs(legs.filter((_, k) => k !== i))}><Icon name="close" size={14} /></button>}

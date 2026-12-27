@@ -6,7 +6,7 @@ import type { Lang } from "@/lib/format";
 import { Markdown } from "./Markdown";
 import { Blocks } from "./Blocks";
 import { UpgradeModal } from "./UpgradeModal";
-import { ModelPicker, useAiModel } from "./ModelPicker";
+import { CLAUDE, CLAUDE_ERR, ModelPicker, useAiModel } from "./ModelPicker";
 
 type L = Record<string, string>;
 export interface Msg { id: string; role: "user" | "assistant"; content: string; blocks: Block[]; saved: boolean; created_at: string; pending?: boolean; by?: string; switched?: boolean }
@@ -43,21 +43,23 @@ export function AiChat(p: { lang: Lang; l: L; configured: boolean; billingConfig
   }
   async function send(q: string) {
     const msg = q.trim(); if (!msg || busy) return;
-    if (!p.configured) { setErr(l["ai.notConfigured"]); return; }
-    if (exhausted) { setLock(true); return; }
+    if (!p.configured && ai.pick !== CLAUDE) { setErr(l["ai.notConfigured"]); return; }
+    if (exhausted && ai.pick !== CLAUDE) { setLock(true); return; }
     setErr(null); setBusy(true); setText("");
     const tmp: Msg = { id: `tmp-${Date.now()}`, role: "user", content: msg, blocks: [], saved: false, created_at: new Date().toISOString(), pending: true };
     setMsgs((m) => [...m, tmp]);
     try {
       const r = await fetch("/api/ai/chat", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: msg, ...(convId ? { conversationId: convId } : {}), ...(ai.pick ? { model: ai.pick } : {}) }) });
       const j = await r.json().catch(() => ({}));
+      ai.setCredits(j.credits);
       if (r.ok) {
         setMsgs((m) => [...m.map((x) => (x.id === tmp.id ? { ...x, id: j.userMessage.id, pending: false } : x)), j.message]);
-        setQuota(j.quota);
+        if (j.quota) setQuota(j.quota);
         track(j.conversationId, msg);
       } else {
         setMsgs((m) => m.filter((x) => x.id !== tmp.id)); setText(msg);
-        if (r.status === 402) { setQuota((qq) => (qq ? { ...qq, remaining: 0, used: j.used ?? qq.used } : qq)); setLock(true); }
+        if (CLAUDE_ERR[j.error]) setErr(CLAUDE_ERR[j.error]);
+        else if (r.status === 402) { setQuota((qq) => (qq ? { ...qq, remaining: 0, used: j.used ?? qq.used } : qq)); setLock(true); }
         else setErr(j.error === "rate_limited" ? l["ai.rate"] : j.error === "ai_not_configured" ? l["ai.notConfigured"] : r.status === 401 ? l["ai.session"] : l["ai.fail"]);
         if (j.conversationId) track(j.conversationId, msg);
       }

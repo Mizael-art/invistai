@@ -435,6 +435,10 @@ http.createServer(async (req, res) => {
     Object.assign(row, { vip_auto: b.p_on, vip_auto_seen_at: new Date().toISOString(), ...(b.p_on ? { trading_enabled: true, max_order_risk_usd: b.p_max_risk ?? row.max_order_risk_usd } : {}) }); return send(200, null);
   }
   if (u.pathname === "/rest/v1/vip_auto_trades") return send(200, []);
+  // Claude Credits (a regra do banco é testada no PGlite, em claude.test.ts)
+  if (/^\/rest\/v1\/rpc\/claude_/.test(u.pathname)) { const K = (globalThis.__cl ||= new Map()), b = await readBody(req), sub = subOf(req), fn = u.pathname.split("claude_")[1]; if (!sub) return send(401, { code: "28000" }); const lim = admins.has(sub) ? 100000 : 50, ml = admins.has(sub) ? 100000 : 500, me = [...K.values()].filter((x) => x.u === sub && x.s !== "refunded").reduce((a, x) => a + x.c, 0), cr = (x = 0) => ({ day_limit: lim, month_limit: ml, day_left: Math.max(0, lim - me - x), month_left: Math.max(0, ml - me - x), left: Math.max(0, lim - me - x), chat: 5, analysis: 15 });
+    if (fn === "credits") return send(200, cr()); if (fn === "spend") { const c = b.p_kind === "chat" ? 5 : 15; if (cr().left < c) return send(200, { ok: false, reason: "day", credits: cr() }); const id = crypto.randomUUID(); K.set(id, { u: sub, c, s: "held" }); return send(200, { ok: true, id, credits: cr(c) }); }
+    if (fn === "claim") { const x = K.get(b.p_id); const ok = x?.u === sub && x.s === "held"; if (ok) x.s = "running"; return send(200, ok); } if (fn === "settle") { const x = K.get(b.p_id); if (x) x.s = b.p_ok ? "ok" : "refunded"; const g = [...K.values()].filter((y) => y.u === sub && y.s !== "refunded").reduce((a, y) => a + y.c, 0); return send(200, { ...cr(), day_left: lim - g, month_left: ml - g, left: lim - g }); } }
   // painel Automático (a regra do banco é testada no PGlite, em automatico.test.ts)
   if (u.pathname === "/rest/v1/rpc/auto_load") return send(200, { open: [], live: [] });
   if (u.pathname === "/rest/v1/auto_choices") { const sub = subOf(req); return send(200, brokers.filter((x) => x.user_id === sub).flatMap((x) => (x.auto_on ?? []).map((strategy) => ({ connection_id: x.id, strategy })))); }
