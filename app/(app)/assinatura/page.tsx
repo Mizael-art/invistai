@@ -24,7 +24,7 @@ export default async function Assinatura({ searchParams }: { searchParams: Promi
     {sp.checkout === "cancel" && <p className="note" role="status">{tr("pl.cancelled")}</p>}
     {!configured && <p className="note" role="status" data-testid="billing-off">{tr("pl.notConfigured")}</p>}
 
-    <PlanCards current={ent.plan} configured={configured} hasCustomer={!!s?.provider_customer_id} labels={labels} lang={lang === "pt" ? "pt" : "en"} yearly={{ pro: !!env?.pricesYear.pro, max: !!env?.pricesYear.max }} />
+    <PlanCards current={ent.plan} configured={configured} hasCustomer={!!s?.provider_customer_id} canCancel={!!s?.provider_customer_id && !s.cancel_at_period_end && ["active", "trialing", "past_due"].includes(st)} labels={labels} lang={lang === "pt" ? "pt" : "en"} yearly={{ pro: !!env?.pricesYear.pro, max: !!env?.pricesYear.max }} />
     <section className="card sub-sum" aria-label={tr("pl.currentPlan")} data-testid="sub-summary">
       <div><small>{tr("pl.currentPlan")}</small><b data-testid="cur-plan">{PLANS[ent.plan].name}</b></div>
       <div><small>Status</small><b><span className={`bd ${st === "active" || st === "trialing" ? "" : st === "past_due" ? "a" : st === "none" ? "v" : "r"}`} data-testid="cur-status">{tr(`pl.st.${st}` as never)}</span></b></div>
@@ -33,7 +33,7 @@ export default async function Assinatura({ searchParams }: { searchParams: Promi
       <div><small>{tr("pl.aiUsage")}</small><b data-testid="ai-quota">{credits ? tr("pl.aiUsed", { left: String(credits.left), limit: String(credits.dayMax) }) : "—"}</b></div>
     </section>
     {ent.grant && ent.grant.plan_id === ent.plan && <p className="note" role="status" data-testid="plan-grant">{lang === "pt" ? `Plano ${PLANS[ent.grant.plan_id].name} liberado pela equipe TRADEON, sem cobrança${ent.grant.expires_at ? `, até ${date(ent.grant.expires_at)}` : ""}.` : `${PLANS[ent.grant.plan_id].name} plan granted by the TRADEON team, free of charge${ent.grant.expires_at ? `, until ${date(ent.grant.expires_at)}` : ""}.`}</p>}
-    {s?.cancel_at_period_end && ent.plan !== "free" && <p className="note" role="status">{tr("pl.cancelNote", { date: date(s.current_period_end) })}</p>}
+    {s?.cancel_at_period_end && ent.plan !== "free" && <p className="note" role="status">{tr("pl.cancelNote", { date: date(s.current_period_end) })} <a href="/assinatura/cancelar">{lang === "pt" ? "Mudei de ideia" : "Undo"}</a></p>}
     {st === "past_due" && ent.plan !== "free" && <p className="note" role="alert">{tr("pl.pastDueNote", { date: date(s?.current_period_end ?? null) })}</p>}
 
 

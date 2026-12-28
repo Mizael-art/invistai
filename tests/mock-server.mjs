@@ -186,6 +186,7 @@ http.createServer(async (req, res) => {
     if (u.pathname === "/stripe/v1/checkout/sessions" && req.method === "POST") { const id = "cs_test_" + (st.checkouts.length + 1); st.checkouts.push({ id, form, idem: req.headers["idempotency-key"] || null }); return send(200, { id, url: "https://checkout.stripe.test/c/pay/" + id }); }
     if (u.pathname === "/stripe/v1/billing_portal/sessions" && req.method === "POST") { st.portals.push(form); return send(200, { id: "bps_test", url: "https://billing.stripe.test/p/session/bps_test" }); }
     const m = u.pathname.match(/^\/stripe\/v1\/subscriptions\/([^/]+)$/);
+    if (m && req.method === "POST") { const o = st.subs[m[1]]; if (!o) return send(404, { error: { type: "invalid_request_error", code: "resource_missing" } }); o.cancel_at_period_end = form.cancel_at_period_end === "true"; return send(200, o); }
     if (m && req.method === "GET") return st.subs[m[1]] ? send(200, st.subs[m[1]]) : send(404, { error: { type: "invalid_request_error", code: "resource_missing" } });
     return send(404, { error: { type: "invalid_request_error" } });
   }

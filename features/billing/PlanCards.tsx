@@ -74,7 +74,7 @@ const Check = ({ v }: { v: Cell }) => typeof v === "string" ? <span className="p
   : <span className="pz-no" aria-label="não">—</span>;
 
 /** Tela de planos: alternância mensal/anual, cartões FREE/PRO/MAX, comparação, garantias e perguntas. O servidor decide tudo; aqui só se inicia o fluxo. */
-export function PlanCards({ current, configured, hasCustomer, labels, lang = "pt", yearly = { pro: false, max: false } }: { current: PlanId; configured: boolean; hasCustomer: boolean; labels: L; lang?: Lang; yearly?: Record<"pro" | "max", boolean> }) {
+export function PlanCards({ current, configured, hasCustomer, canCancel = false, labels, lang = "pt", yearly = { pro: false, max: false } }: { current: PlanId; configured: boolean; hasCustomer: boolean; canCancel?: boolean; labels: L; lang?: Lang; yearly?: Record<"pro" | "max", boolean> }) {
   const t = T[lang] ?? T.pt; const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [iv, setIv] = useState<"month" | "year">("month");
   async function go(path: string, body?: object, key = path) {
@@ -115,7 +115,7 @@ export function PlanCards({ current, configured, hasCustomer, labels, lang = "pt
       })}
     </div>
     <div aria-live="polite">{msg && <p className="note" role="alert" style={{ marginTop: 12 }} data-testid="billing-msg">{msg}</p>}</div>
-    {hasCustomer && current !== "free" && <div className="row" style={{ marginTop: 14, gap: 12 }}><button type="button" className="btn" disabled={!configured || !!busy} onClick={() => go("/api/billing/portal", undefined, "portal")} data-testid="portal">{busy === "portal" ? labels["pl.redirecting"] : labels["pl.manage"]}</button><span className="src" style={{ flex: 1, minWidth: 200 }}>{labels["pl.manageHint"]}</span></div>}
+    {hasCustomer && current !== "free" && <div className="row" style={{ marginTop: 14, gap: 12 }}><button type="button" className="btn" disabled={!configured || !!busy} onClick={() => go("/api/billing/portal", undefined, "portal")} data-testid="portal">{busy === "portal" ? labels["pl.redirecting"] : labels["pl.manage"]}</button><span className="src" style={{ flex: 1, minWidth: 200 }}>{labels["pl.manageHint"]}</span>{canCancel && <a className="lnk" href="/assinatura/cancelar" data-testid="cancel-link">{lang === "pt" ? "Cancelar assinatura" : "Cancel subscription"}</a>}</div>}
     <p className="src" data-testid="plan-renew">{lang === "pt" ? <>A assinatura renova sozinha até você cancelar. Ao assinar, você aceita os <a href="/termos">Termos de uso</a>. Operar envolve risco de perder dinheiro.</> : <>Subscriptions renew until you cancel. By subscribing you accept the <a href="/termos">Terms of use</a>. Trading involves the risk of losing money.</>}</p>
     <ul className="pz-trust">{t.trust.map((x) => <li key={x}>{x}</li>)}</ul>
     <section className="card pz-cmp" aria-labelledby="pz-cmp-h"><h2 id="pz-cmp-h">{t.cmpTitle}</h2>

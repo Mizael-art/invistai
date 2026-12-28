@@ -17,6 +17,7 @@ export default function Privacidade() {
       <tr><td>Apelido, foto, texto do perfil, mensagens e resultado em %</td><td>Comunidade e ranking, se você entrar</td><td>Contrato</td></tr>
       <tr><td>Registro de ações, tipo de aparelho e endereço IP</td><td>Segurança e prevenção de fraude</td><td>Interesse legítimo e obrigação legal</td></tr>
       <tr><td>Plano, pagamentos e recibos (nunca o número do cartão)</td><td>Cobrança e obrigações fiscais</td><td>Contrato e obrigação legal</td></tr>
+      <tr><td>Respostas da pesquisa, se você cancelar e quiser responder</td><td>Melhorar o app</td><td>Seu consentimento</td></tr>
       <tr><td>Endereço de notificação do aparelho</td><td>Mandar avisos, se você ligar</td><td>Seu consentimento</td></tr>
     </tbody></table></div>
     <h2>2. Quem mais vê</h2>

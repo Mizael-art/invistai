@@ -104,6 +104,26 @@ describe("perfil, patente e ranking", () => {
     const j = (w: number, h: number, extra: number[] = []) => new Uint8Array([0xff, 0xd8, ...extra, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, ...Array(300).fill(0), 0xff, 0xd9]); expect(checkPhoto(j(256, 256))).toBe(true); expect(checkPhoto(j(256, 200))).toBe(false); expect(checkPhoto(j(256, 256, [0xff, 0xe1, 0, 4, 1, 1]))).toBe(false); expect(checkPhoto(j(4000, 4000))).toBe(false); expect(checkPhoto(new TextEncoder().encode("<svg onload=alert(1)>".repeat(20)))).toBe(false);
   });
 });
+describe("canal Análises", () => {
+  const canal = async (u: string) => (await salas(u)).mine.find((x) => x.kind === "channel"), plano = (u: string, st: string) => db.query("insert into public.subscriptions (user_id, plan_id, status, provider, current_period_end) values ($1,'pro',$2,'stripe', now() + interval '9 days') on conflict (user_id) do update set plan_id = 'pro', status = $2, current_period_end = excluded.current_period_end", [u, st]);
+  it("Pro entra sozinho, Free não vê; só a equipe escreve; quem perde o plano sai", async () => {
+    expect(await canal(A)).toBeUndefined(); const id = (await canal(ADM))!.id; await expect(le(A, id)).rejects.toThrow("not_found"); await expect(manda(A, id, "oi")).rejects.toThrow("not_found");
+    await plano(A, "active"); expect(await canal(A)).toMatchObject({ name: "Análises", unread: 0, invite: null }); await expect(manda(A, id, "oi")).rejects.toThrow("read_only"); await expect(como(A, "select public.community_leave($1) as r", [id])).rejects.toThrow("invalid"); await expect(como(A, "select public.community_enter($1,null) as r", [id])).rejects.toThrow("not_found");
+    await expect(como(A, "select public._cm_canal_publica('Análises','x') as r")).rejects.toThrow();
+    await db.query("select public._cm_canal_publica('Análises', $1)", ["Boa noite. " + "a".repeat(1500)]); expect((await canal(A))!.unread).toBe(1); expect((await le(A, id))[0]).toMatchObject({ nick: "equipe_tradeon", mine: false });
+    const n = await db.query<{ user_id: string }>("select user_id from public.notifications where title = 'Mensagem nova em Análises'"); expect(n.rows.map((x) => x.user_id)).toEqual([A]);
+    await plano(A, "canceled"); expect(await canal(A)).toBeUndefined(); await expect(le(A, id)).rejects.toThrow("not_found");
+    await db.query("select public._cm_canal_publica('Análises','Segunda')"); expect((await db.query("select 1 from public.notifications where title = 'Mensagem nova em Análises'")).rows).toHaveLength(1);
+  });
+});
+describe("respostas de quem cancela", () => {
+  const diz = (u: string | null, ...p: unknown[]) => como(u, "select public.cancel_feedback_send($1,$2,$3,$4) as r", p);
+  it("tudo opcional, mas não vazio; só a equipe lê", async () => {
+    await diz(B, "preco", 7, " caro ", null); await diz(B, null, null, null, "Obrigado"); await expect(diz(B, null, null, " ", "")).rejects.toThrow(); await expect(diz(B, "xis", null, null, null)).rejects.toThrow(); await expect(diz(B, null, 11, null, null)).rejects.toThrow(); await expect(diz(null, "uso", 1, null, null)).rejects.toThrow();
+    await expect(como(B, "select public.admin_cancel_feedback() as r")).rejects.toThrow("admin_required"); await expect(como(B, "select id as r from public.cancel_feedback")).rejects.toThrow();
+    const r = await como<{ n: number; score: number; items: { detail: string }[] }>(ADM, "select public.admin_cancel_feedback() as r"); expect(r).toMatchObject({ n: 2, score: 7, reasons: { preco: 1 } }); expect(r.items.map((x) => x.detail)).toContain("caro");
+  });
+});
 describe("filtro do texto", () => {
   it.each([["veja https://golpe.xyz/a", "link"], ["entra em lucro.vip agora", "link"], ["me chama no whatsapp", "contact"], ["fala comigo 11 91234-5678 rápido 5511", "contact"], ["+55 (11) 91234-5678", "contact"], ["me manda sua seed", "secret"], ["aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3f", "secret"], ["   ", "empty"], ["a".repeat(1001), "long"]])("barra: %s", (t, e) => { expect(checkText(t)).toEqual({ ok: false, error: e }); });
   it.each(["BTC em 65.099,05 e ETH 3.254,95", "comprei a 0.00001234 e saí 0.00002345", "stop em 49.299, alvo 52.000 e 54.000", "quem usa a seed phrase guarda em papel", "convite https://tradeon-coral.vercel.app/comunidade?c=abc", "convite https://tradeonaiapp.com.br/comunidade?c=abc", "o Telegram caiu hoje", "alvos 65000 66000 67000", "perdi 3%... faz parte. Amanhã tem mais!"])("deixa: %s", (t) => { expect(checkText(t)).toMatchObject({ ok: true }); });

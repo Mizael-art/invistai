@@ -32,6 +32,8 @@ export interface AdminUser { id: string; email: string; name: string | null; cre
 export async function adminListUsers(search = "", offset = 0): Promise<AdminUser[] | null> {
   const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("admin_list_users", { p_search: search || null, p_limit: 50, p_offset: offset }); return error ? null : (data as AdminUser[]);
 }
+export interface CancelFeedback { n: number; score: number | null; reasons: Record<string, number>; items: { id: string; email: string; plan: string; reason: string | null; score: number | null; detail: string | null; message: string | null; at: string }[] }
+export async function adminCancelFeedback(): Promise<CancelFeedback | null> { const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("admin_cancel_feedback"); return error ? null : (data as CancelFeedback); }
 export async function adminAudit(limit = 30): Promise<{ id: string; action: string; target_type: string | null; target_id: string | null; created_at: string; details: unknown }[] | null> {
   const sb = await getSupabase(); if (!sb) return null; const { data, error } = await sb.rpc("admin_audit", { p_limit: limit }); return error ? null : (data as never);
 }
