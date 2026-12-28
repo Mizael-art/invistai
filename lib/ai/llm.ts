@@ -134,3 +134,9 @@ function dedupe(b: Block[]): Block[] {
   for (let i = b.length - 1; i >= 0; i--) { const x = b[i]; const k = x.type === "asset" || x.type === "chart" ? `${x.type}:${x.symbol}` : x.type; if (seen.has(k)) continue; seen.add(k); out.unshift(x); }
   return out.slice(-6);
 }
+/** Uma pergunta com imagem, resposta em JSON (Gemini pela API compatível com a da OpenAI). */
+export async function runVision(env: LlmEnv, system: string, text: string, jpegB64: string | null, timeoutMs = 25_000): Promise<Record<string, unknown>> {
+  const j = await post(`${env.baseUrl}/chat/completions`, { authorization: `Bearer ${env.apiKey}` }, { model: env.model, messages: [{ role: "system", content: system }, { role: "user", content: [{ type: "text", text }, ...(jpegB64 ? [{ type: "image_url", image_url: { url: `data:image/jpeg;base64,${jpegB64}` } }] : [])] }], temperature: 0.2, max_tokens: 4000, response_format: { type: "json_object" }, ...(env.reasoning ? { reasoning_effort: env.reasoning } : {}) }, AbortSignal.timeout(timeoutMs));
+  const t = (j.choices as { message?: { content?: string | null } }[] | undefined)?.[0]?.message?.content ?? ""; if (!t.trim()) throw new LlmError("empty");
+  try { const o = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)); if (o && typeof o === "object") return o; } catch { /* abaixo */ } throw new LlmError("invalid_response");
+}
