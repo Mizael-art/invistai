@@ -12,6 +12,9 @@ describe("boas-vindas ao plano", () => {
     for (const s of [m.html, m.text]) { expect(s).toContain(`${n(CREDITS[p].day)} créditos de IA por dia`); expect(s).toContain(`Até ${n(CREDITS[p].week!)} por semana`); expect(s).toContain("7 dias"); expect(s).toContain("não garante lucro"); expect(s).not.toMatch(/undefined|<script|lucro garantido/); }
     expect(m.subject).toBe(`Seu plano ${p === "pro" ? "Pro" : "Max"} está ativo`);
   });
+  it.each(["pro", "max"] as const)("%s de cortesia: não fala em pagamento nem em devolução", (p) => {
+    const m = emailPlano(p, true); for (const s of [m.html, m.text]) { expect(s).toContain("presente da equipe"); expect(s).toContain("não garante lucro"); expect(s).not.toMatch(/pagamento|7 dias|devol|assinar\./i); }
+  });
   it("sem chave não envia; com chave envia ao cliente; falha não lança erro", async () => {
     const f = vi.fn(async (_u: string, _i: RequestInit) => new Response("{}", { status: 201 })); vi.stubGlobal("fetch", f);
     vi.stubEnv("BREVO_API_KEY", ""); expect(await enviarBoasVindasPlano("pro", "a@b.com")).toBe(false); expect(f).not.toHaveBeenCalled();

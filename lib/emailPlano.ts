@@ -29,20 +29,21 @@ const T: Record<Paid, { intro: string; itens: [string, string][]; passo: string;
     botao: "Ver as Calls VIP", href: `${SITE}/calls`,
   },
 };
-export function emailPlano(plan: Paid): { subject: string; html: string; text: string } {
+/** `cortesia`: plano dado pela equipe, sem pagamento. O texto não fala em pagamento nem em reembolso. */
+export function emailPlano(plan: Paid, cortesia = false): { subject: string; html: string; text: string } {
   const t = T[plan], nome = PLANS[plan].name;
-  const subject = `Seu plano ${nome} está ativo`;
+  const subject = `Seu plano ${nome} está ativo`, abre = cortesia ? `Estamos muito felizes em ter você com a gente desde o começo. Obrigado por confiar no Tradeon. Seu plano ${nome} é um presente da equipe: já está ativo e você não paga nada por ele.` : "Estamos muito felizes com a sua chegada. Obrigado por confiar no Tradeon. Seu pagamento foi confirmado e o plano já está ativo.";
   const p = (s: string, st = "margin:0 0 16px;font-size:16px;line-height:1.6;color:#33423c;") => `<p style="${st}">${s}</p>`;
   const html = `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>${subject}</title></head>
 <body style="margin:0;padding:0;background:#eef3f0;">
-<div style="display:none;max-height:0;overflow:hidden;">Obrigado por assinar. Veja o que já está liberado para você.</div>
+<div style="display:none;max-height:0;overflow:hidden;">${cortesia ? "Um presente da equipe. " : "Obrigado por assinar. "}Veja o que já está liberado para você.</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef3f0;"><tr><td align="center" style="padding:32px 14px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:22px;overflow:hidden;font-family:Inter,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
 <tr><td style="background:#030605;font-size:30px;font-weight:800;color:#ffffff;text-align:center;"><img src="${SITE}/email/banner.png" width="560" alt="TradeonAI" style="display:block;width:100%;max-width:560px;height:auto;border:0;"></td></tr>
 <tr><td style="padding:34px 34px 8px;">
 <h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#0c1512;">Que bom ter você no ${nome}!</h1>
-${p("Estamos muito felizes com a sua chegada. Obrigado por confiar no Tradeon. Seu pagamento foi confirmado e o plano já está ativo.")}
+${p(abre)}
 ${p(t.intro)}
 <h2 style="margin:26px 0 6px;font-size:18px;line-height:1.35;color:#0c1512;">O que já está liberado</h2>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
@@ -50,21 +51,21 @@ ${t.itens.map(([a, b]) => `<tr><td style="padding:13px 0;border-bottom:1px solid
 </table>
 ${p(t.passo, "margin:24px 0 0;font-size:16px;line-height:1.6;color:#33423c;")}
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 0;"><tr><td style="border-radius:16px;background:#01EF95;"><a href="${t.href}" style="display:inline-block;padding:17px 36px;font-size:16px;font-weight:700;color:#02150d;text-decoration:none;">${t.botao}</a></td></tr></table>
-${p(`Mudou de ideia? Você tem 7 dias para desistir e receber todo o dinheiro de volta. Para trocar de plano, cancelar ou ver as faturas, abra <a href="${SITE}/assinatura" style="color:#007a4b;">Assinatura</a>.`, "margin:26px 0 0;font-size:14px;line-height:1.6;color:#53625c;")}
+${cortesia ? "" : p(`Mudou de ideia? Você tem 7 dias para desistir e receber todo o dinheiro de volta. Para trocar de plano, cancelar ou ver as faturas, abra <a href="${SITE}/assinatura" style="color:#007a4b;">Assinatura</a>.`, "margin:26px 0 0;font-size:14px;line-height:1.6;color:#53625c;")}
 ${p('Um abraço,<br><b style="color:#0c1512;">Equipe Tradeon</b>', "margin:26px 0 0;font-size:16px;line-height:1.6;color:#33423c;")}
 </td></tr>
 <tr><td style="padding:22px 34px 30px;"><p style="margin:0;padding-top:18px;border-top:1px solid #dce5e1;font-size:13px;line-height:1.6;color:#53625c;">Operar envolve risco de perder dinheiro, e o Tradeon não garante lucro. Nunca pedimos sua senha, código ou chave da corretora por e-mail.<br>Dúvidas? Fale com a gente: <a href="mailto:${SUPORTE}" style="color:#007a4b;">${SUPORTE}</a></p></td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [`Que bom ter você no ${nome}!`, "Estamos muito felizes com a sua chegada. Obrigado por confiar no Tradeon. Seu pagamento foi confirmado e o plano já está ativo.", t.intro,
+  const text = [`Que bom ter você no ${nome}!`, abre, t.intro,
     `O que já está liberado:\n${t.itens.map(([a, b]) => `- ${a}: ${b}`).join("\n")}`, t.passo, `${t.botao}: ${t.href}`,
-    `Você tem 7 dias para desistir e receber todo o dinheiro de volta. Trocar de plano, cancelar ou ver faturas: ${SITE}/assinatura`, "Operar envolve risco de perder dinheiro, e o Tradeon não garante lucro.", `Dúvidas? ${SUPORTE}`, "Um abraço,\nEquipe Tradeon"].join("\n\n");
+    ...(cortesia ? [] : [`Você tem 7 dias para desistir e receber todo o dinheiro de volta. Trocar de plano, cancelar ou ver faturas: ${SITE}/assinatura`]), "Operar envolve risco de perder dinheiro, e o Tradeon não garante lucro.", `Dúvidas? ${SUPORTE}`, "Um abraço,\nEquipe Tradeon"].join("\n\n");
   return { subject, html, text };
 }
 
 /** Envia pelo Brevo (API). Sem BREVO_API_KEY não faz nada. Nunca lança: e-mail que falha não pode atrapalhar a liberação do plano. */
-export async function enviarBoasVindasPlano(plan: Paid, email: string): Promise<boolean> {
+export async function enviarBoasVindasPlano(plan: Paid, email: string, cortesia = false): Promise<boolean> {
   const key = process.env.BREVO_API_KEY; if (!key || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return false;
-  const m = emailPlano(plan);
+  const m = emailPlano(plan, cortesia);
   try {
     const r = await fetch("https://api.brevo.com/v3/smtp/email", { method: "POST", cache: "no-store", signal: AbortSignal.timeout(6_000), headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ sender: { name: "Equipe Tradeon", email: "contato@tradeonaiapp.com.br" }, replyTo: { email: SUPORTE }, to: [{ email }], subject: m.subject, htmlContent: m.html, textContent: m.text }) });
