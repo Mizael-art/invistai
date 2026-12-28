@@ -2291,3 +2291,15 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
 .ad-us{border:1px solid var(--bd);border-radius:20px;background:var(--sf);overflow:hidden}.ad-us>li+li{border-top:1px solid var(--bd)}.ad-us summary{display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:pointer;list-style:none}.ad-us summary::-webkit-details-marker{display:none}.ad-us summary:after{content:"";flex:none;width:8px;height:8px;margin:0 4px 4px 6px;border:solid var(--mt);border-width:0 2px 2px 0;rotate:45deg;transition:rotate .2s}.ad-us details[open] summary:after{rotate:225deg;margin-bottom:-4px}.ad-us summary:hover{background:var(--sf2)}.ad-av{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:var(--gd);color:var(--g-tx);font-weight:700;font-size:13.5px}
 .ad-ub{display:grid;gap:22px;padding:8px 18px 22px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}.ad-ub h3{margin:0 0 8px;font-size:14px}.ad-ub section{min-width:0}.ad-ub p{margin:0 0 10px}
 @media(prefers-reduced-motion:reduce){.ad-rule .now,.ad-us summary:after{transition:none}}
+/* App instalado no celular: a página em si não rola, só o miolo (.app-sc). No iPhone, quando a página inteira rola, o sistema às vezes perde a posição
+   dos itens fixos e a barra de baixo sobe junto com o conteúdo. Aqui ela é o último item da coluna, então não tem como sair do rodapé.
+   Sem overscroll, a tela também não é puxada para os lados nem além das bordas. */
+@media (max-width:860px) and (display-mode:standalone){
+  html,.app-sc{overscroll-behavior:none}
+  html:has(#bn){overflow:hidden}html:has(#bn) body{min-height:0}
+  .app{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;bottom:0;display:flex;flex-direction:column;min-height:0}
+  .app-sc{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto}
+  #bn{position:relative;flex:none;margin-top:auto}
+  .app-sc:not(:has(.ai-wrap))>main{padding-bottom:36px}.app-sc>main:has(>.tt){padding-bottom:92px!important}
+  html:has(.modal-bg,.tt-ov,.tt-modal,.tt-scrim,.more-sheet) .app-sc{overflow-y:hidden}
+}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { acPost, errMsg } from "./client";
+import { pageScroller } from "@/lib/scroller";
 import { achLabel } from "@/lib/academy/meta";
 
 /** Conta o tempo de leitura (só com a aba visível e com atividade recente) e conclui a aula no banco. */
@@ -14,14 +15,14 @@ export function LessonTracker({ lessonId, minutes, done, seconds, logged, nextHr
   useEffect(() => {
     if (!logged) return;
     const act = () => { lastAct.current = Date.now(); };
-    const onScroll = () => { act(); const h = document.documentElement; scroll.current = Math.max(scroll.current, Math.round((h.scrollTop + h.clientHeight) / Math.max(h.scrollHeight, 1) * 100)); };
-    window.addEventListener("scroll", onScroll, { passive: true }); window.addEventListener("pointermove", act); window.addEventListener("keydown", act); window.addEventListener("touchstart", act, { passive: true });
+    const onScroll = () => { act(); const h = pageScroller(); scroll.current = Math.max(scroll.current, Math.round((h.scrollTop + h.clientHeight) / Math.max(h.scrollHeight, 1) * 100)); };
+    document.addEventListener("scroll", onScroll, { capture: true, passive: true }); window.addEventListener("pointermove", act); window.addEventListener("keydown", act); window.addEventListener("touchstart", act, { passive: true });
     const tick = setInterval(() => { if (document.visibilityState === "visible" && Date.now() - lastAct.current < 120_000) { acc.current += 1; setSec((s) => s + 1); } }, 1000);
     const flush = () => { const s = Math.min(acc.current, 120); if (s <= 0) return; acc.current -= s; void acPost({ action: "touch", lesson: lessonId, seconds: s, scroll: Math.min(scroll.current, 100) }); };
     const beat = setInterval(flush, 15_000); const first = setTimeout(() => { void acPost({ action: "touch", lesson: lessonId, seconds: 0, scroll: 0 }); }, 1500);
     const onHide = () => { if (document.visibilityState === "hidden") flush(); };
     document.addEventListener("visibilitychange", onHide);
-    return () => { flush(); clearInterval(tick); clearInterval(beat); clearTimeout(first); window.removeEventListener("scroll", onScroll); window.removeEventListener("pointermove", act); window.removeEventListener("keydown", act); window.removeEventListener("touchstart", act); document.removeEventListener("visibilitychange", onHide); };
+    return () => { flush(); clearInterval(tick); clearInterval(beat); clearTimeout(first); document.removeEventListener("scroll", onScroll, true); window.removeEventListener("pointermove", act); window.removeEventListener("keydown", act); window.removeEventListener("touchstart", act); document.removeEventListener("visibilitychange", onHide); };
   }, [logged, lessonId]);
   async function complete() {
     setBusy(true); setMsg("");

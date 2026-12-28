@@ -1,4 +1,5 @@
 "use client";
+import { pageScroller } from "@/lib/scroller";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DidacticChart } from "./CandleChart";
@@ -29,7 +30,8 @@ export function Quiz({ scope, refId, title, logged, intro }: { scope: "lesson" |
     const r = await acPost<Res>({ action: "quiz_submit", attempt: att, answers: ans });
     if (!r.ok) { setErr(errMsg(r.error)); setSt("open"); return; }
     setRes(r.data); setSt("done"); router.refresh();
-    if (typeof window !== "undefined") window.scrollTo({ top: (document.getElementById(`quiz-${scope}`)?.offsetTop ?? 0) - 80, behavior: "smooth" });
+    const sc = pageScroller(), box = document.getElementById(`quiz-${scope}`);
+    if (box) sc.scrollTo({ top: sc.scrollTop + box.getBoundingClientRect().top - 80, behavior: "smooth" });
   }
   if (!logged) return <section className="card ac-quiz" id={`quiz-${scope}`}><h2 className="cv-h">{title}</h2><p className="mt">Entre na sua conta para fazer {scope === "lesson" ? "o quiz" : "a avaliação"} e salvar sua nota.</p><a className="btn" href="/login?next=/aprender">Entrar</a></section>;
   const answered = qs.filter((q) => ans[q.id]).length;

@@ -8,6 +8,7 @@ import { getPrefs } from "@/lib/i18n/server";
 import { getSessionUser } from "@/services/session";
 import { dict } from "@/lib/i18n/dictionary";
 import { NavTracker } from "./NavTracker";
+import { ScrollKeeper } from "./ScrollKeeper";
 import { Ticker } from "./Ticker";
 import { Suspense } from "react";
 import { EmailBanner } from "@/features/auth/EmailBanner";
@@ -24,7 +25,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="app">
       <Sidebar labels={labels} unread={unread} admin={admin} />
-      <div>
+      <div className="app-sc">
         <Header lang={lang} theme={theme} user={initials ? { initials, admin } : null} unread={unread} labels={labels} credits={credits?.left ?? null} />
         <Suspense fallback={<div className="tk tk-sk" />}><Ticker /></Suspense>
         {user && !user.emailConfirmed && <EmailBanner />}
@@ -33,7 +34,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <BottomNav labels={labels} admin={admin} />
       {initials ? <><Toaster /><StepUpHost /></> : null}
       <Welcome auto={!!user?.needsTour} name={user?.name ?? null} />
-      <NavTracker />
+      <NavTracker /><ScrollKeeper />
     </div>
   );
 }

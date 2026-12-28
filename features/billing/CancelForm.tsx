@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { pageScroller } from "@/lib/scroller";
 import { REASONS, type Reason } from "@/lib/cancel";
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" }) : null);
@@ -14,7 +15,7 @@ export function CancelForm({ plan, until, scheduled, refund }: { plan: string; u
     setBusy(key); setErr(null);
     try {
       const r = await fetch("/api/billing/cancel", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
-      if (r.ok) { if (j.until) setEnd(j.until); setDone(key !== "resume"); setBack(key === "resume"); window.scrollTo({ top: 0 }); } else setErr(ERR[j.error] ?? "Não deu certo agora. Nada mudou na sua assinatura. Tente de novo em um minuto.");
+      if (r.ok) { if (j.until) setEnd(j.until); setDone(key !== "resume"); setBack(key === "resume"); pageScroller().scrollTo({ top: 0 }); } else setErr(ERR[j.error] ?? "Não deu certo agora. Nada mudou na sua assinatura. Tente de novo em um minuto.");
     } catch { setErr("Sem conexão. Nada mudou na sua assinatura."); }
     setBusy(null);
   }
