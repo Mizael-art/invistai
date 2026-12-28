@@ -22,7 +22,7 @@ export default function Privacidade() {
     <h2>2. Quem mais vê</h2>
     <ul>
       <li><b>A equipe do TRADEON</b> vê seu cadastro, plano, saldo, posições abertas e se as calls automáticas estão ligadas, para dar suporte e acompanhar o serviço. Ela não vê sua senha nem sua chave de API.</li>
-      <li><b>Serviços que fazem o app funcionar:</b> Supabase (banco de dados e login), Vercel (hospedagem), Brevo (envia os e-mails de confirmação e de nova senha; recebe seu e-mail e registra se a mensagem foi entregue e aberta), Google e outros provedores de inteligência artificial (recebem o texto da sua pergunta), a empresa de pagamento, e Apple, Google ou Mozilla (entrega das notificações).</li>
+      <li><b>Serviços que fazem o app funcionar:</b> Supabase (banco de dados e login), Vercel (hospedagem), Brevo (envia os e-mails de confirmação, de nova senha e de boas-vindas ao plano; recebe seu e-mail e registra se a mensagem foi entregue e aberta), Google e outros provedores de inteligência artificial (recebem o texto da sua pergunta), a empresa de pagamento, e Apple, Google ou Mozilla (entrega das notificações).</li>
       <li><b>Gráficos, preços e imagens de fora:</b> alguns gráficos vêm da TradingView, os preços ao vivo da Bybit e as fotos das notícias dos próprios sites de notícia. Ao mostrar esse conteúdo, seu aparelho se conecta a eles, que podem ver seu endereço IP e o tipo de navegador. Não enviamos seu nome, e-mail nem saldo. A TradingView pode usar cookies próprios dentro do gráfico dela.</li>
       <li><b>Sua corretora</b>, quando você a conecta.</li>
       <li><b>Outros usuários</b>, só o que você mostra na comunidade: apelido, foto, mensagens e resultado em porcentagem. Nunca seu nome, e-mail, telefone ou saldo em dinheiro.</li>

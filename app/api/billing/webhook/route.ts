@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-import { readSub, stripe, stripeEnv, stripeTs, verifyStripeSignature, planFromPrice, type StripeEnv, type StripeSub } from "@/lib/billing/stripe";
+import { enviarBoasVindasPlano } from "@/lib/emailPlano";
+import { invoiceOfCharge, readSub, stripe, stripeEnv, stripeTs, verifyStripeSignature, planFromPrice, type StripeEnv, type StripeSub } from "@/lib/billing/stripe";
 
 export const runtime = "nodejs";
 /** Webhook da Stripe: ÚNICA porta que libera/retira planos. Assinatura validada, evento processado uma vez,
@@ -41,6 +42,7 @@ async function syncSub(env: StripeEnv, rpc: Rpc, s: StripeSub, reason: string, u
   if (!user) throw new Error("user_not_found");
   await rpc("billing_sync_subscription", { p_user: user, p_plan: r.plan ?? "free", p_status: r.plan ? r.status : "incomplete", p_provider: "stripe", p_customer: r.customer, p_subscription: r.id,
     p_started: r.started, p_period_start: r.periodStart, p_period_end: r.periodEnd, p_cancel_at_period_end: r.cancelAtPeriodEnd, p_canceled_at: r.canceledAt, p_reason: reason });
+  return r;
 }
 async function handle(env: StripeEnv, type: string, o: Record<string, unknown>, rpc: Rpc) {
   switch (type) {
@@ -49,11 +51,15 @@ async function handle(env: StripeEnv, type: string, o: Record<string, unknown>, 
       const user = typeof o.client_reference_id === "string" && /^[0-9a-f-]{36}$/i.test(o.client_reference_id) ? o.client_reference_id : await userFor(rpc, o.customer, o.metadata);
       if (!user || typeof o.customer !== "string") throw new Error("checkout_without_user");
       await rpc("billing_link_customer", { p_user: user, p_provider: "stripe", p_customer: o.customer });
-      if (typeof o.subscription === "string") await syncSub(env, rpc, await stripe<StripeSub>(env, "GET", `/v1/subscriptions/${encodeURIComponent(o.subscription)}`), "checkout", user);
+      if (typeof o.subscription === "string") {
+        const r = await syncSub(env, rpc, await stripe<StripeSub>(env, "GET", `/v1/subscriptions/${encodeURIComponent(o.subscription)}`), "checkout", user);
+        const email = (o.customer_details as { email?: unknown } | undefined)?.email;
+        if (r.status === "active" && (r.plan === "pro" || r.plan === "max") && typeof email === "string") await enviarBoasVindasPlano(r.plan, email);   // por último e sem lançar erro: o evento só é processado uma vez
+      }
       return;
     }
     case "customer.subscription.created": case "customer.subscription.updated": case "customer.subscription.deleted":
-      return syncSub(env, rpc, o as unknown as StripeSub, type.split(".").pop()!);
+      await syncSub(env, rpc, o as unknown as StripeSub, type.split(".").pop()!); return;
     case "invoice.paid": case "invoice.payment_succeeded": case "invoice.payment_failed": {
       const user = await userFor(rpc, o.customer, (o.subscription_details as Record<string, unknown> | undefined)?.metadata ?? (o.parent as { subscription_details?: { metadata?: unknown } } | undefined)?.subscription_details?.metadata);
       if (!user) throw new Error("user_not_found");
@@ -65,7 +71,7 @@ async function handle(env: StripeEnv, type: string, o: Record<string, unknown>, 
       return;
     }
     case "charge.refunded": {
-      const inv = typeof o.invoice === "string" ? o.invoice : null; if (!inv) return;
+      const inv = await invoiceOfCharge(env, o); if (!inv) return;
       await rpc("billing_mark_refund", { p_invoice: inv, p_full: o.amount_refunded === o.amount });
       return;
     }

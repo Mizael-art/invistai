@@ -58,5 +58,12 @@ export function readSub(env: StripeEnv, s: StripeSub) {
   const plan = planFromPrice(env, it?.price?.id);
   return { plan, status: mapStatus(s.status), customer: s.customer, id: s.id, started: ts(s.start_date), periodStart: ts(s.current_period_start ?? it?.current_period_start), periodEnd: ts(s.current_period_end ?? it?.current_period_end), cancelAtPeriodEnd: !!s.cancel_at_period_end, canceledAt: ts(s.canceled_at), userId: s.metadata?.user_id && /^[0-9a-f-]{36}$/i.test(s.metadata.user_id) ? s.metadata.user_id : null };
 }
+/** Fatura de uma cobrança reembolsada. As versões novas da API não trazem mais `invoice` na cobrança: aí consulta pelo pagamento. */
+export async function invoiceOfCharge(env: StripeEnv, c: { invoice?: unknown; payment_intent?: unknown }): Promise<string | null> {
+  if (typeof c.invoice === "string") return c.invoice;
+  if (typeof c.payment_intent !== "string") return null;
+  const r = await stripe<{ data?: { invoice?: unknown }[] }>(env, "GET", `/v1/invoice_payments?${formEncode({ payment: { type: "payment_intent", payment_intent: c.payment_intent }, limit: 1 })}`);
+  const id = r.data?.[0]?.invoice; return typeof id === "string" ? id : null;
+}
 export const validPlan = (p: unknown): p is "pro" | "max" => isPlanId(p) && p !== "free";
 export { ts as stripeTs };

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { createHmac } from "node:crypto";
 import { can, creditsOut, effectivePlan, minPlanFor, PLANS, brl } from "@/lib/plans";
-import { formEncode, verifyStripeSignature, mapStatus, readSub, stripeEnv, planFromPrice } from "@/lib/billing/stripe";
+import { formEncode, verifyStripeSignature, mapStatus, readSub, stripeEnv, planFromPrice, invoiceOfCharge } from "@/lib/billing/stripe";
 
 const env = { secretKey: "sk_test_x", webhookSecret: "whsec_x", prices: { pro: "price_pro", max: "price_max" }, pricesYear: { pro: "price_pro_y" }, apiBase: "https://api.stripe.com", dbSecret: "d".repeat(40) };
 const sign = (payload: string, t: number, secret = env.webhookSecret) => `t=${t},v1=${createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex")}`;
@@ -51,6 +51,17 @@ describe("Stripe", () => {
     expect(readSub(env, { ...base, items: { data: [{ price: { id: "price_pro" }, current_period_end: 1766000000 }] } })).toMatchObject({ plan: "pro", periodEnd: new Date(1766000000e3).toISOString() });
     expect(readSub(env, { ...base, metadata: { user_id: "x' or 1=1" }, items: { data: [{ price: { id: "price_x" } }] } })).toMatchObject({ plan: null, userId: null });
     expect(planFromPrice(env, "price_pro")).toBe("pro"); expect(planFromPrice(env, undefined)).toBeNull(); expect(planFromPrice(env, "price_pro_y")).toBe("pro"); expect(planFromPrice(env, "price_x")).toBeNull();
+  });
+  it("reembolso: acha a fatura no formato antigo (campo invoice) e no novo (consulta pelo pagamento)", async () => {
+    const f = vi.fn(async (_url: string) => new Response(JSON.stringify({ data: [{ invoice: "in_9" }] }), { status: 200 })); vi.stubGlobal("fetch", f);
+    try {
+      expect(await invoiceOfCharge(env, { invoice: "in_1", payment_intent: "pi_1" })).toBe("in_1"); expect(f).not.toHaveBeenCalled();
+      expect(await invoiceOfCharge(env, { payment_intent: "pi_1" })).toBe("in_9");
+      expect(decodeURIComponent(f.mock.calls[0][0])).toBe("https://api.stripe.com/v1/invoice_payments?payment[type]=payment_intent&payment[payment_intent]=pi_1&limit=1");
+      expect(await invoiceOfCharge(env, {})).toBeNull();
+      f.mockResolvedValueOnce(new Response(JSON.stringify({ data: [] }), { status: 200 })); expect(await invoiceOfCharge(env, { payment_intent: "pi_2" })).toBeNull();
+      f.mockResolvedValueOnce(new Response("{}", { status: 500 })); await expect(invoiceOfCharge(env, { payment_intent: "pi_3" })).rejects.toThrow();   // falha → a Stripe reenvia
+    } finally { vi.unstubAllGlobals(); }
   });
   it("sem todas as variáveis (ou segredo do banco curto) a cobrança fica desligada", () => {
     vi.stubEnv("STRIPE_SECRET_KEY", "sk"); vi.stubEnv("STRIPE_WEBHOOK_SECRET", "wh"); vi.stubEnv("STRIPE_PRICE_PRO", "p1"); vi.stubEnv("STRIPE_PRICE_MAX", "p2"); vi.stubEnv("BILLING_DB_SECRET", "curto");
