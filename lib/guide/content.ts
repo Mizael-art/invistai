@@ -149,7 +149,7 @@ export const GUIDES: Guide[] = [
   { slug: "comunidade", title: "Comunidade, ranking e perfil", icon: "users", time: "2 min", group: "Conta e avisos", summary: "Converse com outras pessoas e acompanhe quem está indo bem.",
     steps: [
       { title: "Conversas e grupos", text: "Entre na conversa Global ou crie um grupo. Links, telefones e pedidos de senha são bloqueados para proteger você de golpe.", shot: "comunidade" },
-      { title: "Ranking", text: "Mostra o resultado em porcentagem, nunca em dinheiro. Você entra com 3 trades fechados no período.", shot: "ranking" },
+      { title: "Ranking", text: "Abre em breve, quando houver traders suficientes. Vai mostrar o resultado em porcentagem, nunca em dinheiro.", shot: "ranking" },
       { title: "Seu perfil e as patentes", text: "Toque na sua foto para editar. A patente sobe com os dias em que você usa o app, não com lucro, para ninguém arriscar mais só para subir. Você pode fechar o perfil quando quiser.", tip: "Ninguém da equipe pede senha, chave ou dinheiro. Se alguém pedir, denuncie." },
     ] },
   { slug: "visual", title: "Mude o visual do app", icon: "sun", time: "1 min", group: "Conta e avisos", summary: "Claro, escuro, verde, preto e branco e outras cores.",

@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { checkPhoto, checkText, dayResults, notice, tier } from "@/lib/community";
+import { checkPhoto, checkText, dayResults, notice, postParts, tier } from "@/lib/community";
 
 let db: PGlite; const S = "segredo-de-teste-segredo-de-teste-1234", id = (n: number) => `00000000-0000-4000-8000-0000000000${n}`, [A, B, C, D, ADM] = [11, 12, 13, 14, 15].map(id); let G = "";
 type Msg = { id: number; nick: string; body: string; gone: boolean; mine: boolean; reply: { nick: string } | null }; type Room = { id: string; kind: string; name: string; unread: number; invite: string | null; notify: string };
@@ -15,6 +15,7 @@ beforeAll(async () => {
   db = new PGlite(); await db.exec(readFileSync(path.join(process.cwd(), "tests/db/supabase-shim.sql"), "utf8")); const M = path.join(process.cwd(), "supabase/migrations"); for (const f of readdirSync(M).filter((x) => x.endsWith(".sql")).sort()) await db.exec(readFileSync(path.join(M, f), "utf8"));
   await db.query("insert into billing_private.settings (key, value) values ('secret_sha256', encode(sha256(convert_to($1,'UTF8')),'hex')) on conflict (key) do update set value = excluded.value", [S]);
   for (const u of [A, B, C, D, ADM]) await db.query("insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values ($1,$2,'h','{}')", [u, `${u}@t.com`]); await db.query("insert into public.app_admins (user_id) values ($1)", [ADM]);
+  await db.exec("create or replace function public._cm_ranking_aberto() returns boolean language sql as $$ select true $$");
   for (const [u, n] of [[A, "ana"], [B, "Beto.1"], [C, "caio"], [ADM, "equipe_tradeon"]]) await como(u, "select public.community_join($1) as r", [n]); G = (await salas(A)).mine[0].id;
 }, 90_000);
 
@@ -104,6 +105,16 @@ describe("perfil, patente e ranking", () => {
     const j = (w: number, h: number, extra: number[] = []) => new Uint8Array([0xff, 0xd8, ...extra, 0xff, 0xc0, 0, 17, 8, h >> 8, h & 255, w >> 8, w & 255, ...Array(300).fill(0), 0xff, 0xd9]); expect(checkPhoto(j(256, 256))).toBe(true); expect(checkPhoto(j(256, 200))).toBe(false); expect(checkPhoto(j(256, 256, [0xff, 0xe1, 0, 4, 1, 1]))).toBe(false); expect(checkPhoto(j(4000, 4000))).toBe(false); expect(checkPhoto(new TextEncoder().encode("<svg onload=alert(1)>".repeat(20)))).toBe(false);
   });
 });
+describe("amigos e ranking em breve", () => {
+  type F = { list: { nick: string; me: boolean; pct: number | null; closed: boolean }[]; in: { nick: string }[]; out: { nick: string }[] }; const am = (u: string, n: string, act = "add") => como<string | null>(u, "select public.community_friend($1,$2) as r", [n, act]), fr = (u: string) => como<F>(u, "select public.community_friends('real',7) as r"), estado = async (u: string, n: string) => (await como<{ friend: string | null }>(u, "select public.community_profile($1) as r", [n])).friend;
+  it("pedido, aceite, comparação só entre amigos e perfil fechado sem resultado", async () => {
+    await db.exec("update public.community_people set private = false"); expect(await am(A, "beto.1")).toBe("out"); expect(await am(A, "Beto.1")).toBe("out"); expect(await estado(B, "ana")).toBe("in"); expect((await fr(A)).list.map((x) => x.nick)).toEqual(["ana"]); expect((await fr(B)).in.map((x) => x.nick)).toEqual(["ana"]);
+    expect(await am(B, "ana")).toBe("ok"); expect((await fr(A)).list.map((x) => x.nick).sort()).toEqual(["Beto.1", "ana"]); expect((await fr(C)).list.map((x) => x.nick)).toEqual(["caio"]);
+    await db.query("update public.community_people set private = true where user_id = $1", [B]); expect((await fr(A)).list.find((x) => x.nick === "Beto.1")).toMatchObject({ closed: true, pct: null });
+    await am(A, "Beto.1", "remove"); expect(await estado(A, "Beto.1")).toBeNull(); await expect(am(A, "ana")).rejects.toThrow("not_found"); await expect(am(A, "caio", "x")).rejects.toThrow("invalid"); await db.exec("update public.community_people set private = false");
+  });
+  it("sem gente suficiente o ranking fica fechado; número de pessoas só em grupo", async () => { expect(await como(A, "select public.community_rank('real',7) as r")).toHaveProperty("top"); await db.exec("create or replace function public._cm_ranking_aberto() returns boolean language sql as $$ select false $$"); expect(await como(A, "select public.community_rank('real',7) as r")).toEqual({ soon: true }); expect((await salas(ADM)).mine.filter((x) => x.kind !== "group").map((x) => (x as unknown as { members: number | null }).members)).toEqual([null, null]); });
+});
 describe("canal Análises", () => {
   const canal = async (u: string) => (await salas(u)).mine.find((x) => x.kind === "channel"), plano = (u: string, st: string) => db.query("insert into public.subscriptions (user_id, plan_id, status, provider, current_period_end) values ($1,'pro',$2,'stripe', now() + interval '9 days') on conflict (user_id) do update set plan_id = 'pro', status = $2, current_period_end = excluded.current_period_end", [u, st]);
   it("Pro entra sozinho, Free não vê; só a equipe escreve; quem perde o plano sai", async () => {
@@ -122,6 +133,12 @@ describe("respostas de quem cancela", () => {
     await diz(B, "preco", 7, " caro ", null); await diz(B, null, null, null, "Obrigado"); await expect(diz(B, null, null, " ", "")).rejects.toThrow(); await expect(diz(B, "xis", null, null, null)).rejects.toThrow(); await expect(diz(B, null, 11, null, null)).rejects.toThrow(); await expect(diz(null, "uso", 1, null, null)).rejects.toThrow();
     await expect(como(B, "select public.admin_cancel_feedback() as r")).rejects.toThrow("admin_required"); await expect(como(B, "select id as r from public.cancel_feedback")).rejects.toThrow();
     const r = await como<{ n: number; score: number; items: { detail: string }[] }>(ADM, "select public.admin_cancel_feedback() as r"); expect(r).toMatchObject({ n: 2, score: 7, reasons: { preco: 1 } }); expect(r.items.map((x) => x.detail)).toContain("caro");
+  });
+});
+describe("análise do canal vira cartão", () => {
+  it("separa título, níveis e assinatura; mensagem comum fica igual", () => {
+    expect(postParts("AVAX: triângulo no fim\n\nO preço aperta.\n\nSegundo bloco.\n\nPreço agora: US$ 20\nConfirma a ideia: acima de US$ 22\nDesfaz a ideia: abaixo de US$ 18\n\nAnálise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento.")).toEqual({ title: "AVAX: triângulo no fim", text: "O preço aperta.\n\nSegundo bloco.", levels: [["Preço agora", "US$ 20"], ["Confirma a ideia", "acima de US$ 22"], ["Desfaz a ideia", "abaixo de US$ 18"]], foot: "Análise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento." });
+    expect(postParts("Oi\n\ntudo bem?")).toEqual({ title: null, text: "Oi\n\ntudo bem?", levels: [], foot: null }); expect(postParts("Boa noite!\n\nO BTC...\n\nEscrito pela IA Claude. É um estudo").title).toBeNull();
   });
 });
 describe("filtro do texto", () => {
