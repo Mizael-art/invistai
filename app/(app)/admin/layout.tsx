@@ -10,6 +10,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!(await isAdmin())) notFound();
   return (<div className="adm">
     <AdminNav />
-    {children}
+    <div className="ad-main">{children}</div>
   </div>);
 }

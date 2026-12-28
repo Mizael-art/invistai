@@ -13,20 +13,13 @@ export default async function AdminUsers({ searchParams }: { searchParams: Promi
   const sp = await searchParams; const q = (sp.q ?? "").slice(0, 80); const page = Math.max(0, Number(sp.p) || 0);
   const [users, me] = await Promise.all([adminListUsers(q, page * 50), getSessionUser()]);
   return (<>
-    <div className="page-h"><div><h1>Usuários</h1><p className="mt" style={{ margin: "6px 0 0" }}>Plano efetivo calculado no banco · dados pessoais visíveis só para administradores</p></div></div>
+    <div className="page-h"><div><h1>Usuários</h1><p className="mt" style={{ margin: "6px 0 0" }}>Toque em uma pessoa para ver o plano, a corretora e as permissões.</p></div></div>
     <form className="row cv-filters" action="/admin/usuarios" method="get" role="search"><label className="sr" htmlFor="uq">Buscar</label><input id="uq" name="q" defaultValue={q} placeholder="E-mail ou nome" /><button className="btn s">Buscar</button></form>
     {!users ? <p className="note" role="alert">Não foi possível carregar os usuários.</p> : users.length === 0 ? <p className="note">Nenhum usuário encontrado.</p> :
-      <div className="card"><table className="adm-users" data-testid="adm-users"><thead><tr><th>Usuário</th><th>Plano</th><th>Conta na corretora</th><th>Alterar plano</th><th>IA</th><th>Desde</th><th>Admin</th></tr></thead>
-        <tbody>{users.map((u) => { const paid = paidPlan(u); return (<tr key={u.id}>
-          <td data-l="Usuário"><b>{u.name ?? "—"}</b><div className="src au-mail">{u.email}</div></td>
-          <td data-l="Plano"><span className={`bd ${u.plan === "free" ? "v" : ""}`} data-testid="adm-plan-badge">{u.plan.toUpperCase()}</span>
-            <div className="src" data-testid="adm-plan-src">{u.grant_plan ? `cortesia ${u.grant_plan.toUpperCase()}${u.grant_expires ? ` até ${day(u.grant_expires)}` : " · sem prazo"}` : null}
-              {u.grant_plan && paid !== "free" ? " · " : null}{paid !== "free" ? `pago ${paid.toUpperCase()}${u.period_end ? ` até ${day(u.period_end)}` : ""}` : null}
-              {!u.grant_plan && paid === "free" && u.sub_status && u.sub_status !== "none" ? `assinatura ${u.sub_status}` : null}</div></td>
-          <td data-l="Conta na corretora"><UserAccounts id={u.id} ids={users.map((x) => x.id)} /></td>
-          <td data-l="Alterar plano"><PlanControl id={u.id} email={u.email} grant={u.grant_plan} paid={paid} /></td>
-          <td data-l="Mensagens IA" className="num">{u.ai_used}</td><td data-l="Desde" className="src">{clock(u.created_at, "pt")}</td>
-          <td data-l="Admin">{u.is_admin && <span className="bd">admin</span>} <AdminToggle id={u.id} admin={u.is_admin} self={u.id === me?.id} /></td></tr>); })}</tbody></table></div>}
-    <p className="src">“Alterar plano” libera PRO/MAX como cortesia (sem cobrança, registrado na auditoria) e não mexe em assinatura paga. Bloqueio/suspensão de contas ainda não implementado: exige a chave de serviço do Supabase (Auth Admin) num backend separado.</p>
+      <ul className="ad-us" data-testid="adm-users">{users.map((u) => { const paid = paidPlan(u); return (<li key={u.id}><details><summary><span className="ad-av" aria-hidden="true">{(u.name ?? u.email).slice(0, 2).toUpperCase()}</span><span className="cm-rt"><b>{u.name ?? "Sem nome"}</b><small>{u.email}</small></span>{u.is_admin && <span className="bd">admin</span>}<span className={`bd ${u.plan === "free" ? "v" : ""}`} data-testid="adm-plan-badge">{u.plan.toUpperCase()}</span></summary>
+          <div className="ad-ub"><section><h3>Plano</h3><p className="src" data-testid="adm-plan-src">{u.grant_plan ? `cortesia ${u.grant_plan.toUpperCase()}${u.grant_expires ? ` até ${day(u.grant_expires)}` : " · sem prazo"}` : null}{u.grant_plan && paid !== "free" ? " · " : null}{paid !== "free" ? `pago ${paid.toUpperCase()}${u.period_end ? ` até ${day(u.period_end)}` : ""}` : null}{!u.grant_plan && paid === "free" ? (u.sub_status && u.sub_status !== "none" ? `assinatura ${u.sub_status}` : "sem plano pago nem cortesia") : null}</p><PlanControl id={u.id} email={u.email} grant={u.grant_plan} paid={paid} /></section>
+            <section><h3>Corretora e automático</h3><UserAccounts id={u.id} ids={users.map((x) => x.id)} /></section>
+            <section><h3>Conta</h3><p className="src">Entrou em {clock(u.created_at, "pt")} · {u.ai_used} créditos de IA hoje</p><AdminToggle id={u.id} admin={u.is_admin} self={u.id === me?.id} /></section></div></details></li>); })}</ul>}
+    <p className="src">Mudar o plano aqui é cortesia: não cobra e não mexe em assinatura paga. Fica registrado em Últimas ações.</p>
   </>);
 }
