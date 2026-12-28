@@ -29,7 +29,7 @@ export function ProfileForm({ name, phone, email, labels }: { name: string; phon
     <form onSubmit={submit} noValidate aria-label={labels["pf.personal"]}>
       <h2>{labels["pf.personal"]}</h2>
       <div className="field"><label htmlFor="pf-name">{labels["pf.name"]}</label>
-        <input id="pf-name" ref={nameRef} value={v.name} onChange={(e) => setV((s) => ({ ...s, name: e.target.value }))} autoComplete="name" maxLength={120} aria-invalid={!!errs.name} aria-describedby={errs.name ? "pf-name-err" : undefined} />
+        <input id="pf-name" ref={nameRef} value={v.name} onChange={(e) => setV((s) => ({ ...s, name: e.target.value }))} autoComplete="name" maxLength={120} aria-invalid={!!errs.name} aria-describedby={errs.name ? "pf-name-err" : "pf-name-hint"} /><span id="pf-name-hint" className="src">{labels["pf.nameHint"]}</span>
         {errs.name && <span id="pf-name-err" role="alert" className="err">{errs.name}</span>}</div>
       <div className="field"><label htmlFor="pf-phone">{labels["pf.phone"]}</label>
         <input id="pf-phone" ref={phoneRef} type="tel" inputMode="tel" value={v.phone} onChange={(e) => setV((s) => ({ ...s, phone: e.target.value }))} autoComplete="tel" maxLength={30} placeholder={labels["rg.phonePh"]} aria-invalid={!!errs.phone} aria-describedby={errs.phone ? "pf-phone-err" : undefined} />

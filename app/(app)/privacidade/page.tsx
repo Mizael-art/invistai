@@ -14,7 +14,7 @@ export default function Privacidade() {
       <tr><td>Chave de API da corretora, cifrada</td><td>Ler seu saldo e enviar as ordens que você manda ou liga</td><td>Contrato</td></tr>
       <tr><td>Saldo, posições, ordens e resultados</td><td>Mostrar sua carteira, rodar os robôs e dar suporte</td><td>Contrato</td></tr>
       <tr><td>Perguntas que você faz à IA e as respostas</td><td>Responder e guardar seu histórico</td><td>Contrato</td></tr>
-      <tr><td>Apelido, foto, texto do perfil, mensagens e resultado em %</td><td>Comunidade e ranking, se você entrar</td><td>Contrato</td></tr>
+      <tr><td>Nome do perfil, foto, texto do perfil, mensagens e, se você quiser mostrar, resultado em %</td><td>Comunidade, amigos e ranking</td><td>Contrato</td></tr>
       <tr><td>Registro de ações, tipo de aparelho e endereço IP</td><td>Segurança e prevenção de fraude</td><td>Interesse legítimo e obrigação legal</td></tr>
       <tr><td>Plano, pagamentos e recibos (nunca o número do cartão)</td><td>Cobrança e obrigações fiscais</td><td>Contrato e obrigação legal</td></tr>
       <tr><td>Respostas da pesquisa, se você cancelar e quiser responder</td><td>Melhorar o app</td><td>Seu consentimento</td></tr>
@@ -26,7 +26,7 @@ export default function Privacidade() {
       <li><b>Serviços que fazem o app funcionar:</b> Supabase (banco de dados e login), Vercel (hospedagem), Brevo (envia os e-mails de confirmação, de nova senha e de boas-vindas ao plano; recebe seu e-mail e registra se a mensagem foi entregue e aberta), Google e outros provedores de inteligência artificial (recebem o texto da sua pergunta), a empresa de pagamento, e Apple, Google ou Mozilla (entrega das notificações).</li>
       <li><b>Gráficos, preços e imagens de fora:</b> alguns gráficos vêm da TradingView, os preços ao vivo da Bybit e as fotos das notícias dos próprios sites de notícia. Ao mostrar esse conteúdo, seu aparelho se conecta a eles, que podem ver seu endereço IP e o tipo de navegador. Não enviamos seu nome, e-mail nem saldo. A TradingView pode usar cookies próprios dentro do gráfico dela.</li>
       <li><b>Sua corretora</b>, quando você a conecta.</li>
-      <li><b>Outros usuários</b>, só o que você mostra na comunidade: apelido, foto, mensagens e resultado em porcentagem. Nunca seu nome, e-mail, telefone ou saldo em dinheiro.</li>
+      <li><b>Outros usuários</b>, o que aparece na comunidade: o nome e a foto do seu perfil, as mensagens que você escreve e, só se você escolher mostrar, seu resultado em porcentagem. Nunca seu e-mail, telefone ou saldo em dinheiro.</li>
       <li><b>Autoridades</b>, quando a lei obrigar.</li>
     </ul>
     <p>Alguns desses serviços guardam dados fora do Brasil. Não escreva senhas, documentos ou dados bancários nas perguntas à IA.</p>

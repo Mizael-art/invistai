@@ -21,6 +21,8 @@ const nextConfig = {
       { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
     ] }];
   },
+  /** O robô de scalp saiu do app; avisos antigos ainda apontam para lá. */
+  async redirects() { return [{ source: "/scalp", destination: "/automatico", permanent: false }]; },
   webpack(config) { config.resolve.alias["@"] = root; return config; },
 };
 export default nextConfig;

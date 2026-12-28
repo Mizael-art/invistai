@@ -8,7 +8,7 @@ export function checkText(raw: string): { ok: true; text: string } | { ok: false
   const t = text.replace(OURS, " "); if (SECRET.test(t) && /\b(?:manda|envia|passa|me d[aáeê]|informa|digita|preciso)\w*/i.test(t) || KEYLIKE.test(t)) return { ok: false, error: "secret" }; if (LINK.test(t)) return { ok: false, error: "link" };
   if (PHONE.test(t)) return { ok: false, error: "contact" }; if (APPS.test(t) && CALL.test(t)) return { ok: false, error: "contact" }; return { ok: true, text };
 }
-export const ROOM_ERR: Record<string, string> = { empty: "Escreva uma mensagem.", long: "A mensagem passou de 1.000 letras.", link: "Links não são permitidos, para proteger contra golpes.", contact: "Não coloque telefone nem convite para outro app. Isso protege contra golpes.", secret: "Nunca peça nem mostre senha, código ou chave.", slow_down: "Calma: espere um minuto para mandar mais.", repeated: "Você acabou de mandar essa mensagem.", banned: "Você está suspenso da comunidade.", bad_nick: "Use de 3 a 20 letras, números, ponto ou _.", reserved_nick: "Esse apelido é reservado para a equipe.", taken: "Esse apelido já existe.", bad_name: "Escolha outro nome, de 3 a 40 letras.", too_many: "Você já criou 5 grupos.", not_found: "Não encontrado. Talvez você não faça mais parte deste grupo.", read_only: "Só a equipe escreve neste canal.", removed: "Você foi removido deste grupo.", too_many_friends: "Você chegou ao limite de amigos ou de pedidos por hoje.", full: "Este grupo está cheio.", bad_photo: "Não foi possível usar essa imagem. Tente outra.", rate_limited: "Muitos pedidos. Aguarde um minuto.", unauthorized: "Sua sessão terminou. Entre de novo." };
+export const ROOM_ERR: Record<string, string> = { empty: "Escreva uma mensagem.", long: "A mensagem passou de 1.000 letras.", link: "Links não são permitidos, para proteger contra golpes.", contact: "Não coloque telefone nem convite para outro app. Isso protege contra golpes.", secret: "Nunca peça nem mostre senha, código ou chave.", slow_down: "Calma: espere um minuto para mandar mais.", repeated: "Você acabou de mandar essa mensagem.", banned: "Você está suspenso da comunidade.", bad_name: "Escolha outro nome, de 3 a 40 letras.", too_many: "Você já criou 5 grupos.", not_found: "Não encontrado. Talvez você não faça mais parte deste grupo.", read_only: "Só a equipe escreve neste canal.", removed: "Você foi removido deste grupo.", too_many_friends: "Você chegou ao limite de amigos ou de pedidos por hoje.", full: "Este grupo está cheio.", bad_photo: "Não foi possível usar essa imagem. Tente outra.", rate_limited: "Muitos pedidos. Aguarde um minuto.", unauthorized: "Sua sessão terminou. Entre de novo." };
 export const roomErr = (e?: string) => ROOM_ERR[e ?? ""] ?? "Não foi possível agora. Tente de novo.";
 /** Separa uma análise do canal em título, texto, níveis e assinatura, para virar um cartão. Mensagem comum volta só com o texto. */
 export function postParts(body: string): { title: string | null; text: string; levels: [string, string][]; foot: string | null } {
@@ -30,8 +30,15 @@ export function dayResults(s: { equityUsd: number | null; unrealizedPnlUsd: numb
 }
 /** Os trades fechados da semana, para o banco calcular o % de cada um sobre a conta do dia. */
 export function weekTrades(l: { pnl: number; time: string; symbol: string; side: "long" | "short" }[], now = Date.now()) { return l.flatMap((x) => { const t = Date.parse(x.time); return Number.isFinite(t) && Number.isFinite(x.pnl) && t > now - 7 * 864e5 ? [{ at: new Date(t).toISOString(), day: new Date(t - 3 * 36e5).toISOString().slice(0, 10), symbol: x.symbol, side: x.side, pnl: x.pnl }] : []; }).slice(0, 200); }
-/** Foto: só JPEG pequeno, quadrado, sem dados escondidos (local, aparelho). O navegador já manda redesenhada; aqui se confere. */
-export function checkPhoto(b: Uint8Array): boolean {
-  if (b.length < 200 || b.length > 90_000 || b[0] !== 0xff || b[1] !== 0xd8 || b[b.length - 2] !== 0xff || b[b.length - 1] !== 0xd9) return false; let i = 2;
-  while (i + 9 < b.length) { if (b[i] !== 0xff) return false; const k = b[i + 1], len = b[i + 2] * 256 + b[i + 3]; if (k === 0xe1 || k === 0xed) return false; if (k >= 0xc0 && k <= 0xc3) { const h = b[i + 5] * 256 + b[i + 6], w = b[i + 7] * 256 + b[i + 8]; return w === h && w >= 64 && w <= 512; } if (len < 2) return false; i += 2 + len; } return false;
+/** Foto: JPEG quadrado e pequeno. Devolve o arquivo sem os dados que o aparelho grava dentro dele (local, modelo do celular): o iPhone inclui esse bloco até em imagem redesenhada, por isso se tira em vez de recusar. */
+export function cleanPhoto(b: Uint8Array): Uint8Array | null {
+  if (b.length < 200 || b.length > 200_000 || b[0] !== 0xff || b[1] !== 0xd8) return null; let end = b.length; while (end > 4 && !(b[end - 2] === 0xff && b[end - 1] === 0xd9)) end--; if (end <= 4) return null;
+  const out: Uint8Array[] = [b.subarray(0, 2)]; let i = 2, size = false;
+  while (i + 4 <= end) {
+    if (b[i] !== 0xff) return null; const k = b[i + 1]; if (k === 0xff) { i++; continue; } const len = b[i + 2] * 256 + b[i + 3]; if (len < 2 || i + 2 + len > end) return null;
+    if (k >= 0xc0 && k <= 0xc3) { const h = b[i + 5] * 256 + b[i + 6], w = b[i + 7] * 256 + b[i + 8]; if (w !== h || w < 64 || w > 512) return null; size = true; }
+    if (k === 0xda) { if (!size) return null; out.push(b.subarray(i, end)); break; }
+    if (!((k >= 0xe1 && k <= 0xef) || k === 0xfe)) out.push(b.subarray(i, i + 2 + len)); i += 2 + len;
+  }
+  const n = out.reduce((a, x) => a + x.length, 0), last = out[out.length - 1]; if (last[1] !== 0xda || n > 90_000) return null; const r = new Uint8Array(n); let o = 0; for (const x of out) { r.set(x, o); o += x.length; } return r;
 }

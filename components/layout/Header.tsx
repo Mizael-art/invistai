@@ -15,7 +15,7 @@ import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/
 const getCookie = (k: string) => document.cookie.split("; ").find((c) => c.startsWith(k + "="))?.split("=")[1];
 const setCookie = (k: string, v: string) => { document.cookie = `${k}=${v}; path=/; max-age=31536000; samesite=lax`; };
 
-export function Header({ lang, theme, user, unread: unreadProp = null, labels, credits = null }: { lang: "pt" | "en"; theme: "dark" | "light"; user: { initials: string; admin?: boolean } | null; unread?: number | null; labels: Record<string, string>; credits?: number | null }) {
+export function Header({ lang, theme, user, unread: unreadProp = null, labels, credits = null }: { lang: "pt" | "en"; theme: "dark" | "light"; user: { initials: string; admin?: boolean; photo?: string | null } | null; unread?: number | null; labels: Record<string, string>; credits?: number | null }) {
   // Contador do sino: valor do servidor + atualização imediata quando a central marca itens como lidos (evento "iv:unread").
   const [unread, setUnread] = useState(unreadProp);
   useEffect(() => { setUnread(unreadProp); }, [unreadProp]);
@@ -51,7 +51,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels, c
       {user
         ? <span className="um">
             <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-              <Link href="/perfil" className="av" aria-label={labels["hdr.profile"]} style={{ display: "grid", placeItems: "center" }}>{user.initials}</Link>
+              <Link href="/perfil" className="av" aria-label={labels["hdr.profile"]} style={{ display: "grid", placeItems: "center" }}>{user.photo ? <img src={user.photo} alt="" className="av-i" /> : user.initials}</Link>
               <button ref={menuBtn} type="button" className="um-btn ic" style={{ minWidth: 30, padding: 0, border: 0 }} aria-haspopup="menu" aria-expanded={menu} aria-label={labels["hdr.menu"]} data-testid="user-menu" onClick={() => setMenu((v) => !v)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></button>
             </span>
             {menu && <div className="um-menu" role="menu" aria-label={labels["hdr.menu"]}>

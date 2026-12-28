@@ -16,11 +16,11 @@ interface Trade { id: string; symbol: string; side: "long" | "short"; status: st
 interface OpenJob { user_id: string; conn: ConnRow; call: Record<string, unknown> }
 interface LiveJob extends OpenJob { trade: Trade; auto: boolean }
 export const MAX_TRIES = 10;
-/** O mesmo executor serve às calls VIP, ao Scalp e ao painel Automático (bot, Claude e IA 24h; os três só na demo): muda a origem, os textos e a folga de preço na entrada. */
-const KINDS = { vip: { load: "vip_auto_load", claim: "vip_auto_claim", tag: "vip", name: "Call", target: "/calls", drift: undefined, closed: "Fechada junto com a call.", by: "quando a equipe encerrar a call" }, scalp: { load: "scalp_auto_load", claim: "scalp_auto_claim", tag: "scp", name: "Scalp", target: "/scalp", drift: 0.5, closed: "Fechada junto com o robô.", by: "junto com o robô" }, auto: { load: "auto_load", claim: "auto_claim", tag: "aut", name: "Automático", target: "/automatico", drift: undefined, closed: "Fechada junto com o método.", by: "junto com o método" } } as const;
+/** O mesmo executor serve às calls VIP e ao painel Automático (bot, Claude e IA 24h; os três só na demo): muda a origem e os textos. */
+const KINDS = { vip: { load: "vip_auto_load", claim: "vip_auto_claim", tag: "vip", name: "Call", target: "/calls", closed: "Fechada junto com a call.", by: "quando a equipe encerrar a call" }, auto: { load: "auto_load", claim: "auto_claim", tag: "aut", name: "Automático", target: "/automatico", closed: "Fechada junto com o método.", by: "junto com o método" } } as const;
 export type CopyKind = keyof typeof KINDS;
 type Call = AutoCall & { market: "crypto_futures"; frac: number | null; strategy?: Strategy };
-const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), leverage: n("leverage") ?? (c.robot ? 50 : null) } as unknown as Call; };
+const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), leverage: n("leverage") } as unknown as Call; };
 const say = (code: string) => ORDER_ERR[code] ?? code, codeOf = (e: unknown) => (e instanceof BrokerError ? e.code : "unavailable");
 const f = (v: number) => v.toLocaleString("pt-BR", { maximumSignificantDigits: 6 });
 
@@ -45,7 +45,7 @@ export async function runVipAuto(budgetMs = 20_000, kind: CopyKind = "vip"): Pro
     if (!rules) return skip("Contrato indisponível nesta corretora."); if (!mark) return;
     if (snap.positions.some((p) => p.symbol === symbol && p.market !== "Spot" && p.size > 0)) return skip("Você já tinha uma posição aberta neste contrato.");
     const split = j.conn.split, equity = snap.equityUsd ?? snap.availableUsd; if (split && equity === null) return;
-    const s = split ? splitSize({ call, mark, equity: equity!, available: snap.availableUsd, split, rules, maxDrift: K.drift }) : autoSize({ call, mark, available: snap.availableUsd, maxRisk: Number(j.conn.max_risk), maxLeverage: rules.maxLeverage, maxDrift: K.drift }); if (!s.ok) return skip(s.reason);
+    const s = split ? splitSize({ call, mark, equity: equity!, available: snap.availableUsd, split, rules }) : autoSize({ call, mark, available: snap.availableUsd, maxRisk: Number(j.conn.max_risk), maxLeverage: rules.maxLeverage }); if (!s.ok) return skip(s.reason);
     const req: OrderReq = { clientId, symbol, side: call.direction, type: "market", qty: s.qty, price: null, stopLoss: call.stop, takeProfit: s.tp, leverage: s.leverage } as OrderReq;
     let chk; try { chk = await preflight(j.conn.exchange, c, req, { maxRiskUsd: split ? Math.max(shareOf(equity!, split), FIXED_MAX) : Number(j.conn.max_risk), maxLeverage: 50 }); } catch { return; }
     if (!chk.ok) return skip(say(chk.reason));

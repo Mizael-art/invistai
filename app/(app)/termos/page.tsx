@@ -54,7 +54,7 @@ export default function Termos() {
     <ul>
       <li>Seja respeitoso. É proibido ofender, assediar, enganar, prometer lucro, vender sinais, pedir dinheiro, senha ou chave, divulgar links suspeitos ou conteúdo ilegal.</li>
       <li>Podemos remover mensagens e suspender quem desrespeitar as regras. Use os três pontinhos para denunciar.</li>
-      <li>Apelido, foto, mensagens e resultado em porcentagem aparecem para os outros. Você pode deixar o perfil privado.</li>
+      <li>Toda conta já faz parte da comunidade. O nome e a foto do seu perfil e as mensagens que você escreve aparecem para os outros. Seu resultado em porcentagem começa escondido e só aparece se você escolher mostrar.</li>
       <li>Ao publicar um robô, você permite que outras pessoas vejam os parâmetros e o desempenho dele e o copiem. O que outros usuários dizem é opinião deles, não do TRADEON.</li>
     </ul>
     <h2>9. O que não pode</h2>

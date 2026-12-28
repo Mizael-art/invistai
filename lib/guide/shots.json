@@ -794,20 +794,7 @@
  "ranking": {
   "w": 390,
   "h": 844,
-  "pins": [
-   {
-    "n": 1,
-    "x": 3.4,
-    "y": 22.58,
-    "label": "Conta e período"
-   },
-   {
-    "n": 2,
-    "x": 3.4,
-    "y": 50.04,
-    "label": "Resultado sempre em %"
-   }
-  ]
+  "pins": []
  },
  "testar": {
   "w": 390,

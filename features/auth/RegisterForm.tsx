@@ -56,6 +56,7 @@ export function RegisterForm({ labels, initialRef = "" }: { labels: L; initialRe
     <form onSubmit={submit} noValidate aria-label={labels["rg.title"]}>
       <h2>{labels["rg.title"]}</h2><p className="mt">{labels["rg.sub"]}</p>
       {field("name", labels["rg.name"], inp("name", { type: "text", autoComplete: "name", placeholder: labels["rg.namePh"], maxLength: 120 }))}
+      <p className="src" style={{ margin: "-6px 0 10px" }}>{labels["pf.nameHint"]}</p>
       {field("email", labels["au.email"], inp("email", { type: "email", inputMode: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false, placeholder: labels["au.emailPh"], maxLength: 254 }))}
       {field("phone", labels["rg.phone"], inp("phone", { type: "tel", inputMode: "tel", autoComplete: "tel", placeholder: labels["rg.phonePh"], maxLength: 30 }), labels["rg.phoneHint"])}
       {field("password", labels["rg.password"], <div className="au-pw">{inp("password", { type: show ? "text" : "password", autoComplete: "new-password", placeholder: labels["rg.passwordPh"], maxLength: MAX_PASSWORD, style: { flex: 1, minWidth: 0 } })}
