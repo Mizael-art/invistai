@@ -36,7 +36,7 @@ export const GUIDES: Guide[] = [
   { slug: "planos", title: "Planos e créditos da IA", icon: "card", time: "2 min", group: "Primeiros passos", summary: "O que cada plano libera e como os créditos funcionam.",
     steps: [
       { title: "O que cada plano tem", text: "O Free serve para treinar. O Pro libera a sua corretora, os robôs na conta real e mais IA. O Max libera também as Calls VIP ao vivo e os métodos automáticos.", shot: "planos" },
-      { title: "Como os créditos funcionam", text: "Cada mensagem para a IA custa 5 créditos e cada análise custa 15. Seu saldo aparece no alto de todas as telas. Toque nele para ver como funciona e como ganhar mais.", shot: "ia-chat", tip: "Se a IA falhar, você não paga. O que sobra não acumula para o outro dia." },
+      { title: "Como os créditos funcionam", text: "Cada mensagem para a IA custa 10 créditos, cada análise custa 30 e um robô montado pela IA custa 50. Seu saldo aparece no alto de todas as telas. Toque nele para ver como funciona e como ganhar mais.", shot: "ia-chat", tip: "Se a IA falhar, você não paga. O que sobra não acumula para o outro dia." },
       { title: "Quando eles voltam", text: "Os créditos do dia voltam à meia-noite e os da semana, na segunda-feira, no horário de Brasília." },
       { title: "Trocar ou cancelar", text: "Toque na sua foto, depois em Assinatura. Você pode cancelar quando quiser e continua com acesso até o fim do período pago." },
     ] },
@@ -87,7 +87,7 @@ export const GUIDES: Guide[] = [
     ] },
   { slug: "robo-ia", title: "Monte um robô com a IA", icon: "bot", time: "2 min", group: "IA e automático", summary: "Ela escolhe a moeda, o lado e o método. Você só põe o capital.",
     steps: [
-      { title: "Peça um robô", text: "No chat, escreva “monte um robô para mim”, ou toque em “Montar com a IA” em Robôs. É dos planos Pro e Max e custa 15 créditos.", shot: "robo-ia" },
+      { title: "Peça um robô", text: "No chat, escreva “monte um robô para mim”, ou toque em “Montar com a IA” em Robôs. É dos planos Pro e Max e custa 50 créditos.", shot: "robo-ia" },
       { title: "O que olhar no cartão", text: "O capital mínimo é o menor valor que a corretora aceita para aquele robô. “Se bater no stop” é a parte do capital que você perde se der errado." },
       { title: "Copie e ponha o capital", text: "“Copiar robô” abre a criação com tudo preenchido. Digite o valor, ou use o sugerido, e confira a perda em dólar.", shot: "robo-ia-copiar" },
       { title: "Crie", text: "Na demo é só tocar em “Criar na demo”. Na conta real, digite ATIVAR para confirmar.", tip: "Robô não garante lucro. No nosso teste, cerca de 1 em cada 3 bateu no stop em 14 dias. Comece pela demo." },

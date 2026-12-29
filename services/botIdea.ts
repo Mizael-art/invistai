@@ -24,7 +24,7 @@ async function bars(s: string, now: number): Promise<Bar[]> {
 }
 export async function botIdea(user: { id: string; plan: PlanId; admin: boolean }, i: IdeaIn, now = Date.now()): Promise<Out> {
   if (!can(user.plan, "bots") && !user.admin) return bad("plan_required", "A IA que monta robôs é dos planos Pro e Max.");
-  const c0 = user.admin ? null : await aiCredits(); if (!user.admin && (!c0 || c0.left < COST.analysis)) return bad(c0 ? "analysis_quota" : "unavailable", c0 ? "Seus créditos não dão para esta análise." : "Créditos indisponíveis agora.", c0);
+  const c0 = user.admin ? null : await aiCredits(); if (!user.admin && (!c0 || c0.left < COST.bot)) return bad(c0 ? "analysis_quota" : "unavailable", c0 ? `Montar um robô custa ${COST.bot} créditos e você tem ${c0.left}.` : "Créditos indisponíveis agora.", c0);
   const conns = i.connection_id ? (await listConnections()) ?? [] : (await activeAccount(user.plan, user.admin)).conns, conn = i.connection_id ? conns.find((c) => c.id === i.connection_id) : conns.find((c) => c.status === "active" && c.trading_enabled) ?? conns[0];
   if (!conn) return bad("no_connection", "Crie a conta demo ou conecte sua corretora em Ativos para montar um robô."); if (conn.status !== "active") return bad("invalid_key", "A conexão está inválida. Reconecte a chave em Ativos.");
   const cr = await creds(user.id, conn.id); if (!cr.ok) return bad(cr.code, "Não foi possível abrir a conta agora."); const ex = botEx(cr.data.row.exchange, cr.data.c);
@@ -57,6 +57,6 @@ export async function botIdea(user: { id: string; plan: PlanId; admin: boolean }
       ideas.push({ symbol: s[0], symbols: s, method: f.method, side: f.side, leverage: L, dca: f.dca?.cfg, grid: f.grid, combo, min, lossPct: per * L * 100, why, passed: f.passed, test: { days: Math.round(f.test.days), cycles: f.test.cycles, stops: f.test.stops, pct: f.test.net * L * 100 } });
     } catch { /* contrato sem resposta: tenta o próximo */ } }
   if (!ideas.length) return Number.isFinite(need) ? bad("small", `O robô mais barato agora é de ${cara} e precisa de US$ ${need}. Sua conta tem US$ ${free.toLocaleString("pt-BR", { maximumFractionDigits: 2 })} livres.`) : bad("none", "Nenhum robô coube nas regras da corretora agora. Tente mais tarde.");
-  const paid = user.admin ? null : await spendCredits("analysis"); if (paid && !paid.ok) return bad("analysis_quota", "Seus créditos acabaram.", paid.credits);
+  const paid = await spendCredits("bot"); if (!paid.ok && !user.admin) return bad("analysis_quota", "Seus créditos acabaram.", paid.credits);
   return { ok: true, credits: paid?.credits ?? null, data: { ideas, conn: { id: conn.id, demo: conn.exchange === "demo", label: conn.exchange === "demo" ? "Conta demo" : `${EX_NAME[conn.exchange]}${conn.label ? ` · ${conn.label}` : ""}` }, scanned: B.size, asOf: new Date(now).toISOString() } };
 }

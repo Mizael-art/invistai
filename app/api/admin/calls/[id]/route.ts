@@ -28,6 +28,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const id = (await params).id; if (!ID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const a = Action.safeParse(await req.json().catch(() => null)); if (!a.success) return NextResponse.json({ error: "invalid" }, { status: 400 });
   const d = a.data; const sb = ctx.sb;
+  if (d.action === "publish") { const { data: c } = await sb.from("vip_calls").select("symbol,source,source_ref").eq("id", id).maybeSingle(); if (c?.source) { const { data: o, error: e } = await sb.rpc("vip_source_get", { p_source: c.source, p_ref: c.source_ref, p_symbol: c.symbol }); if (e) return dbError(e); if (!(o as { open?: boolean } | null)?.open) return NextResponse.json({ error: "source_closed" }, { status: 409 }); } }
   const { error } = d.action === "publish" ? await sb.rpc("admin_publish_call", { p_id: id })
     : d.action === "tp" ? await sb.rpc("admin_hit_target", { p_id: id, p_tp: d.tp, p_price: d.price ?? null })
     : d.action === "close" ? await sb.rpc("admin_close_call", { p_id: id, p_reason: d.reason, p_exit: d.exit ?? null, p_fees: d.fees ?? null, p_note: d.note ?? null })

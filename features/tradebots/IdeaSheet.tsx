@@ -25,7 +25,7 @@ export function IdeaSheet({ plan, signedIn, onClose, onCopy }: { plan: string; s
       : <><fieldset><legend>Método</legend><div className="is-m">{([null, "dca", "mart", "grid", "combo"] as (Method | null)[]).map((m) => <button key={m ?? "ia"} type="button" className={method === m ? "on" : ""} aria-pressed={method === m} onClick={() => setMethod(m)} data-testid={`is-${m ?? "ia"}`}>{m ? METHOD_NAME[m] : "A IA decide"}</button>)}</div></fieldset>
         {method !== "combo" && <fieldset><legend>Moeda</legend><div className="pf-seg"><button type="button" className={own ? "" : "on"} aria-pressed={!own} onClick={() => setOwn(false)}>A IA decide</button><button type="button" className={own ? "on" : ""} aria-pressed={own} onClick={() => setOwn(true)} data-testid="is-own">Eu escolho</button></div>{own && <CoinField value={symbol} onChange={setSymbol} label="Moeda" />}</fieldset>}
         {err && <p className="note warn" role="alert" data-testid="is-err">{err}</p>}
-        <button type="button" className="btn tbs-go" disabled={busy} aria-busy={busy} onClick={go} data-testid="is-go">{busy ? "Testando as moedas…" : "Procurar robô"}</button><p className="src">Custa {COST.analysis} créditos, só se a IA encontrar um robô. Nada é criado agora.</p></>}
+        <button type="button" className="btn tbs-go" disabled={busy} aria-busy={busy} onClick={go} data-testid="is-go">{busy ? "Testando as moedas…" : "Procurar robô"}</button><p className="src">Custa {COST.bot} créditos, só se a IA encontrar um robô. Nada é criado agora.</p></>}
   </div></div>);
   return typeof document === "undefined" ? null : createPortal(ui, document.body);
 }

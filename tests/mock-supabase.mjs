@@ -230,7 +230,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/rest/v1/rpc/ai_credits" || u.pathname === "/rest/v1/rpc/ai_spend") {   // aiUsage guarda créditos gastos hoje (= na semana, no teste)
     const sub = subOf(req); if (!sub) return send(401, { code: "28000", message: "not_authenticated" });
     const p = curPlan(sub), [d, w] = CRED[p], view = (n) => ({ plan: p, day_used: n, day_max: d, day_left: Math.max(d - n, 0), week_used: n, week_max: w, week_left: w === null ? null : Math.max(w - n, 0), left: Math.max(Math.min(d - n, w === null ? Infinity : w - n), 0), coins: coinsOf.get(sub) ?? 0 }), used = aiUsage.get(sub) || 0;
-    if (u.pathname.endsWith("credits")) return send(200, view(used)); const cost = { message: 5, analysis: 15 }[(await readBody(req)).p_kind]; if (!cost) return send(400, { code: "22023", message: "invalid" });
+    if (u.pathname.endsWith("credits")) return send(200, view(used)); const cost = { message: 10, analysis: 30, bot: 50 }[(await readBody(req)).p_kind]; if (!cost) return send(400, { code: "22023", message: "invalid" });
     if (view(used).left < cost) return send(200, { ...view(used), allowed: false }); aiUsage.set(sub, used + cost); return send(200, { ...view(used + cost), allowed: true });
   }
   // ----- Etapa 2: conversas/mensagens da IA (RLS simulada: só as próprias; mensagens só alteram `saved`) -----
@@ -272,7 +272,7 @@ http.createServer(async (req, res) => {
   if (u.pathname === "/rest/v1/rpc/ai_refund" || u.pathname === "/rest/v1/rpc/ai_log_request") {
     const b = await readBody(req), sub = subOf(req); if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
     aiRpc.push({ fn: u.pathname.split("/").pop(), user: sub, ...Object.fromEntries(Object.entries(b).filter(([k]) => k !== "secret")) });
-    if (u.pathname.endsWith("ai_refund") && sub) aiUsage.set(sub, Math.max((aiUsage.get(sub) || 0) - (b.p_kind === "analysis" ? 15 : 5), 0));
+    if (u.pathname.endsWith("ai_refund") && sub) aiUsage.set(sub, Math.max((aiUsage.get(sub) || 0) - ({ analysis: 30, bot: 50 }[b.p_kind] ?? 10), 0));
     return send(200, null);
   }
   if (["/rest/v1/call_signals", "/rest/v1/finder_runs"].includes(u.pathname)) {
@@ -427,6 +427,8 @@ http.createServer(async (req, res) => {
     if (u.pathname.endsWith("runs")) return send(200, A.runs); if (u.pathname.endsWith("state")) return send(200, Object.entries(A.state).map(([key, value]) => ({ key, value })));
     const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (mx || x.status !== "open") && (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
   }
+  if (u.pathname === "/rest/v1/rpc/vip_source_get") { const b = await readBody(req); return send(200, b.p_ref === "1" ? null : { open: true, side: "long", stop: 0.003292, target: null }); }
+  if (u.pathname === "/rest/v1/rpc/vip_source_sync") return send(200, { moved: 0, closed: 0, lost: 0 });
   if (u.pathname === "/rest/v1/rpc/method_trades") { const sub = subOf(req), b = await readBody(req); if (!sub) return send(403, { code: "42501", message: "nao autorizado" }); if (!isMax(sub) && !admins.has(sub)) return send(200, []);
     return send(200, b.p_symbol === "BTCUSDT" ? [{ m: "claude", side: "short", entry: 47879.43, stop: 50030, target: null, trail: 50030, opened: Date.UTC(2026, 11, 28, 8, 2) }] : b.p_symbol === "ONDOUSDT" ? [{ m: "ia24", side: "short", entry: 0.1573, stop: 0.1715, target: 0.1148, trail: 0.155433, opened: Date.UTC(2026, 11, 25, 16, 2) }, { m: "vip", side: "short", entry: 0.16, stop: 0.172, target: 0.12, trail: null, opened: Date.UTC(2026, 11, 26, 16, 2) }] : []); }
   // bot simulado (espelho em memória das funções 24)
@@ -565,8 +567,8 @@ http.createServer(async (req, res) => {
     const log = (action, id, details = null) => audit.push({ id: crypto.randomUUID(), admin_id: sub, action, target_type: id ? "vip_call" : "user", target_id: id, details, created_at: now() });
     const find = (id) => vipCalls.find((c) => c.id === id);
     const levelsOk = (c) => { const up = c.direction === "long"; const gt = (a, x) => (up ? a > x : a < x); const t = [c.tp1, c.tp2, c.tp3, c.tp4];
-      if (!gt(c.entry, c.stop) || !gt(c.tp1, c.entry)) return false; for (let i = 1; i < 4; i++) { if (t[i] == null) continue; if (t[i - 1] == null || !gt(t[i], t[i - 1])) return false; } return c.leverage == null || ["crypto_futures", "forex"].includes(c.market); };
-    const fromP = (p) => { const n = (v) => (v === "" || v == null ? null : Number(v)); return { market: p.market, symbol: String(p.symbol).toUpperCase(), direction: p.direction, entry: n(p.entry), stop: n(p.stop), tp1: n(p.tp1), tp2: n(p.tp2), tp3: n(p.tp3), tp4: n(p.tp4), leverage: n(p.leverage), notes: p.notes || null, analyst: p.analyst || null }; };
+      if (!gt(c.entry, c.stop) || (c.tp1 == null ? !c.source : !gt(c.tp1, c.entry))) return false; for (let i = 1; i < 4; i++) { if (t[i] == null) continue; if (t[i - 1] == null || !gt(t[i], t[i - 1])) return false; } return c.leverage == null || ["crypto_futures", "forex"].includes(c.market); };
+    const fromP = (p) => { const n = (v) => (v === "" || v == null ? null : Number(v)); return { market: p.market, symbol: String(p.symbol).toUpperCase(), direction: p.direction, entry: n(p.entry), stop: n(p.stop), tp1: n(p.tp1), tp2: n(p.tp2), tp3: n(p.tp3), tp4: n(p.tp4), leverage: n(p.leverage), notes: p.notes || null, analyst: p.analyst || null, source: p.source || null, source_ref: p.source_ref || null, trail: null }; };
     const publish = (c) => { if (c.status !== "draft") return "not_draft"; c.status = "active"; c.published_at = now(); ev(c.id, "published", { price: c.entry });
       for (const [uid] of subs) if (curPlan(uid) === "max") addNotif(uid, { kind: "vip_call", category: "market", title: `Nova call: ${c.direction.toUpperCase()} ${c.symbol}`, message: `Entrada ${c.entry} · Stop ${c.stop} · TP1 ${c.tp1}`, target: `/calls/${c.id}` });
       log("vip_call.publish", c.id); return null; };

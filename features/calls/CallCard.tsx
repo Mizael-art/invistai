@@ -27,7 +27,7 @@ export function CallCard({ c, l, lang, href }: { c: VipCall; l: L; lang: Lang; h
       <div className="cv-tr"><span className="cv-arr" aria-hidden="true">↗</span>{c.leverage ? <span className="cv-lev num">{lang === "pt" ? "Isolada" : "Isolated"} {lv(c.leverage, lang)}x</span> : null}</div></div>
     <div className="cv-grid">
       <div className="cv-k"><span>{l["cv.entry"]}</span><b className="num">{lv(c.entry, lang)}</b></div>
-      <div className="cv-k stop"><span>Stop</span><b className="num">{lv(c.stop, lang)}</b><small>{sgn(movePct(c, c.stop), lang)}</small></div>
+      <div className="cv-k stop"><span>Stop</span><b className="num">{lv(c.trail ?? c.stop, lang)}</b><small>{sgn(movePct(c, c.trail ?? c.stop), lang)}</small></div>
       {tps.map((t, i) => <div key={i} className={`cv-k tp ${c.targets_hit > i ? "hit" : ""}`}><span>TP{i + 1}{c.targets_hit > i ? " ✓" : ""}</span><b className="num">{lv(t, lang)}</b><small>{sgn(movePct(c, t), lang)}</small></div>)}
     </div>
     <div className="row sp cv-foot"><span className="src">{clock(c.published_at ?? c.created_at, lang)}</span><StatusPill c={c} l={l} lang={lang} /></div>

@@ -15,7 +15,7 @@ describe("planos e permissões", () => {
   });
   it("aviso de créditos diz o que falta e quando volta", () => {
     expect(creditsOut({ left: 0, dayLeft: 0, weekLeft: null }, "message")).toBe("Seus créditos de hoje acabaram. Eles voltam à meia-noite.");
-    expect(creditsOut({ left: 10, dayLeft: 10, weekLeft: 700 }, "analysis")).toBe("Isto custa 15 créditos e você tem 10. Eles voltam à meia-noite.");
+    expect(creditsOut({ left: 10, dayLeft: 10, weekLeft: 700 }, "analysis")).toBe("Isto custa 30 créditos e você tem 10. Eles voltam à meia-noite.");
     expect(creditsOut({ left: 0, dayLeft: 300, weekLeft: 0 }, "message")).toBe("Seus créditos da semana acabaram. Eles voltam na segunda-feira.");
   });
   it("plano efetivo (mesma regra do banco): pago e no período", () => {

@@ -44,7 +44,7 @@ export async function POST(req: Request) {
   if (conn && !riscoDito && request.capitalUsd) request.riskUsd = Math.max(1, Math.min(request.riskUsd, Math.floor(request.capitalUsd * 0.02 * 100) / 100));
   try {
     const r = await findOpportunities(request);
-    const t = admin ? null : await spendCredits("analysis"); if (t && !t.ok) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
+    const t = await spendCredits("analysis"); if (!t.ok && !admin) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
     await recordCalls(r.opportunities).catch(() => undefined);
     return NextResponse.json({ ...r, understood, credits: t?.credits ?? null }, { headers: { "cache-control": "no-store" } });
   } catch (e) {

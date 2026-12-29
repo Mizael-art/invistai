@@ -1,22 +1,25 @@
 import { z } from "zod";
+import type { Method } from "@/lib/tradeBox";
 
 /** Calls VIP: tipos, validação (espelha as restrições do banco) e estatísticas com critérios transparentes. */
 export const CALL_MARKETS = ["crypto_spot", "crypto_futures", "forex", "stocks_br", "stocks_intl"] as const;
 export type CallMarket = (typeof CALL_MARKETS)[number];
 export type CallStatus = "draft" | "active" | "closed" | "canceled";
 export interface VipCall {
-  id: string; market: CallMarket; symbol: string; direction: "long" | "short"; entry: number; stop: number; tp1: number; tp2: number | null; tp3: number | null; tp4: number | null;
-  leverage: number | null; notes: string | null; analyst: string | null; status: CallStatus; targets_hit: number; stop_hit: boolean; exit_price: number | null; close_reason: "stop" | "targets" | "manual" | null;
+  id: string; market: CallMarket; symbol: string; direction: "long" | "short"; entry: number; stop: number; /** null só em call que segue um método: a saída é do stop móvel */ tp1: number | null; tp2: number | null; tp3: number | null; tp4: number | null;
+  leverage: number | null; notes: string | null; analyst: string | null; status: CallStatus; targets_hit: number; stop_hit: boolean; exit_price: number | null; close_reason: "stop" | "targets" | "manual" | "method" | null; /** de quem veio o trade; ele cuida da saída */ source: Exclude<Method, "vip"> | null; source_ref: string | null; /** stop que já andou */ trail: number | null;
   fees_pct: number | null; gross_result_pct: number | null; net_result_pct: number | null; created_at: string; published_at: string | null; closed_at: string | null; updated_at: string;
 }
 export interface CallEvent { id: number; type: "created" | "published" | "edited" | "tp_hit" | "stop_hit" | "closed" | "canceled" | "note"; tp_index: number | null; price: number | null; note: string | null; created_at: string }
-export const CALL_COLS = "id,market,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,leverage,notes,analyst,status,targets_hit,stop_hit,exit_price,close_reason,fees_pct,gross_result_pct,net_result_pct,created_at,published_at,closed_at,updated_at";
-const NUMS = ["entry", "stop", "tp1", "tp2", "tp3", "tp4", "leverage", "exit_price", "fees_pct", "gross_result_pct", "net_result_pct"] as const;
+export const CALL_COLS = "id,market,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,leverage,notes,analyst,status,targets_hit,stop_hit,exit_price,close_reason,fees_pct,gross_result_pct,net_result_pct,created_at,published_at,closed_at,updated_at,source,source_ref,trail";
+const NUMS = ["entry", "stop", "tp1", "tp2", "tp3", "tp4", "leverage", "exit_price", "trail", "fees_pct", "gross_result_pct", "net_result_pct"] as const;
 /** PostgREST devolve `numeric` como número ou texto conforme a configuração; normaliza para number. */
 export function normalizeCall(r: Record<string, unknown>): VipCall {
   const o = { ...r } as Record<string, unknown>; for (const k of NUMS) o[k] = o[k] === null || o[k] === undefined ? null : Number(o[k]);
   return o as unknown as VipCall;
 }
+/** O stop que vale agora: o móvel, se já andou, ou o inicial. */
+export const curStop = (c: Pick<VipCall, "stop"> & { trail?: number | null }) => c.trail ?? c.stop;
 export const targets = (c: Pick<VipCall, "tp1" | "tp2" | "tp3" | "tp4">) => [c.tp1, c.tp2, c.tp3, c.tp4].filter((x): x is number => x !== null && x !== undefined);
 /** Distância percentual da entrada até um nível (no sentido da operação, sem alavancagem). */
 export const movePct = (c: Pick<VipCall, "direction" | "entry">, lvl: number) => ((c.direction === "long" ? 1 : -1) * (lvl - c.entry)) / c.entry * 100;
@@ -27,22 +30,23 @@ const num = z.coerce.number().positive().finite();
 const optNum = z.union([z.literal(""), z.null(), num]).optional().transform((v) => (v === "" || v === undefined || v === null ? null : v));
 export const CallInput = z.object({
   market: z.enum(CALL_MARKETS), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,12}(\/[A-Z0-9]{1,12})?$/, "symbol"),
-  direction: z.enum(["long", "short"]), entry: num, stop: num, tp1: num, tp2: optNum, tp3: optNum, tp4: optNum,
+  direction: z.enum(["long", "short"]), entry: num, stop: num, tp1: optNum, source: z.enum(["claude", "bot", "ia24"]).nullish(), source_ref: z.string().regex(/^[0-9a-f-]{1,64}$/i).nullish(), tp2: optNum, tp3: optNum, tp4: optNum,
   leverage: z.union([z.literal(""), z.null(), z.coerce.number().min(1).max(125)]).optional().transform((v) => (v === "" || v === undefined || v === null ? null : v)),
   notes: z.string().trim().max(2000).optional().default(""), analyst: z.string().trim().max(120).optional().default(""), edit_note: z.string().trim().max(1000).optional(),
 }).strict().superRefine((c, ctx) => {
   const up = c.direction === "long"; const t = [c.tp1, c.tp2, c.tp3, c.tp4];
   const gt = (a: number, b: number) => (up ? a > b : a < b);
   if (!gt(c.entry, c.stop)) ctx.addIssue({ code: "custom", path: ["stop"], message: up ? "stop_below_entry" : "stop_above_entry" });
-  if (!gt(c.tp1, c.entry)) ctx.addIssue({ code: "custom", path: ["tp1"], message: "tp_beyond_entry" });
+  if (c.tp1 === null) { if (!c.source) ctx.addIssue({ code: "custom", path: ["tp1"], message: "tp_required" }); }
+  else if (!gt(c.tp1, c.entry)) ctx.addIssue({ code: "custom", path: ["tp1"], message: "tp_beyond_entry" });
   for (let i = 1; i < 4; i++) { if (t[i] === null) continue; if (t[i - 1] === null) ctx.addIssue({ code: "custom", path: [`tp${i + 1}`], message: "tp_sequence" }); else if (!gt(t[i]!, t[i - 1]!)) ctx.addIssue({ code: "custom", path: [`tp${i + 1}`], message: "tp_order" }); }
   if (c.leverage !== null && !["crypto_futures", "forex"].includes(c.market)) ctx.addIssue({ code: "custom", path: ["leverage"], message: "leverage_market" });
 });
 /** O que será gravado ao encerrar: preço de saída e resultado sobre a margem. null = falta informar o preço. */
-export function closePreview(c: Pick<VipCall, "direction" | "entry" | "stop" | "leverage" | "targets_hit" | "tp1" | "tp2" | "tp3" | "tp4">, reason: "stop" | "targets" | "manual", typed: number | undefined, now: number | null) {
-  const exit = typed ?? (reason === "stop" ? c.stop : reason === "targets" ? targets(c)[c.targets_hit - 1] : undefined);
+export function closePreview(c: { trail?: number | null } & Pick<VipCall, "direction" | "entry" | "stop" | "leverage" | "targets_hit" | "tp1" | "tp2" | "tp3" | "tp4">, reason: "stop" | "targets" | "manual", typed: number | undefined, now: number | null) {
+  const exit = typed ?? (reason === "stop" ? curStop(c) : reason === "targets" ? targets(c)[c.targets_hit - 1] : undefined);
   if (!exit || !(exit > 0)) return null;
-  const pct = movePct(c, exit) * (c.leverage ?? 1), far = reason === "stop" && now !== null && (c.direction === "long" ? now > c.stop : now < c.stop);
+  const pct = movePct(c, exit) * (c.leverage ?? 1), far = reason === "stop" && now !== null && (c.direction === "long" ? now > curStop(c) : now < curStop(c));
   return { exit, pct, far };
 }
 export type CallInputT = z.infer<typeof CallInput>;

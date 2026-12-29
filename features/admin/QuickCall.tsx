@@ -1,5 +1,6 @@
 "use client";
 import { secureFetch } from "@/features/security/secureFetch";
+import { METHODS } from "@/lib/tradeBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Coin } from "@/components/ui/Coin";
@@ -12,13 +13,13 @@ import { quickCall, RISK_AT_STOP, toTick, tpAtRR } from "@/lib/quickCall";
 
 const LAST = "iv:call-symbol", AN = "iv:call-analyst"; const MAX_TP = 4;
 const ls = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* */ } } };
-const ERR: Record<string, string> = { admin_required: "Sua conta não é administradora.", invalid_levels: "O preço mudou e os níveis deixaram de valer. Confira o stop e os alvos.", invalid_call: "Confira o stop e os alvos.", unavailable: "Banco indisponível. Tente novamente." };
+const ERR: Record<string, string> = { source_closed: "Esse trade já foi encerrado pelo método. Atualize a página dele.", source_side: "O método está do outro lado (compra ou venda). Confira o stop.", source_used: "Já existe uma call ativa deste mesmo trade.", admin_required: "Sua conta não é administradora.", invalid_levels: "O preço mudou e os níveis deixaram de valer. Confira o stop e os alvos.", invalid_call: "Confira o stop e os alvos.", unavailable: "Banco indisponível. Tente novamente." };
 type Slot = "stop" | "entry" | `tp${number}`;
 const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.trim() && Number.isFinite(n) && n > 0 ? n : null; };
 
 /** Nova call pelo gráfico: escolhe a moeda, o app traz preço e velas da Bybit, e o admin marca stop e alvos (toque ou arraste).
  *  Direção, entrada (preço atual) e alavancagem são automáticas e podem ser ajustadas antes de publicar. */
-export function QuickCall({ initial, from }: { initial: string; /** níveis de um trade que já existe */ from?: { stop: number | null; tp: number | null; lev: number | null } }) {
+export function QuickCall({ initial, from }: { initial: string; /** níveis de um trade que já existe */ from?: { stop: number | null; tp: number | null; lev: number | null; source?: { m: "claude" | "bot" | "ia24"; ref: string } | null } }) {
   const [symbol, setSymbol] = useState(initial); const [interval, setIntervalKey] = useState<IntervalKey>("60"); const [picker, setPicker] = useState(false);
   const [inst, setInst] = useState<Instrument[]>([]); const [tks, setTks] = useState<Map<string, Ticker>>(new Map());
   const [txt, setTxt] = useState<Record<string, string>>({}); const [nTp, setNTp] = useState(1); const [slot, setSlot] = useState<Slot>("stop"); const [limit, setLimit] = useState(false);
@@ -34,11 +35,12 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
   const str = (v: number) => toTick(v, tick).toFixed(dp); const f = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
   const put = (k: Slot, v: number) => { setErr(null); setTxt((p) => ({ ...p, [k]: str(v) })); };
   // veio de um trade: preenche quando o passo de preço do contrato chega, para os níveis saírem redondos
-  const filled = useRef(false); useEffect(() => { if (!info || filled.current || symbol !== initial) return; filled.current = true; if (from?.stop) { put("stop", from.stop); setSlot("tp1"); } if (from?.tp) put("tp1", from.tp); if (from?.lev) setLev(String(Math.min(from.lev, info.maxLeverage))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [info]);
+  const filled = useRef(false); useEffect(() => { if (!info || filled.current || symbol !== initial) return; filled.current = true; if (from?.stop) { put("stop", from.stop); if (!from.source) setSlot("tp1"); } if (from?.tp) put("tp1", from.tp); if (from?.lev) setLev(String(Math.min(from.lev, info.maxLeverage))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [info]);
   const pickSymbol = (s: string) => { setSymbol(s); ls.set(LAST, s); setPicker(false); setTxt({}); setNTp(1); setSlot("stop"); setLimit(false); setLev(""); setErr(null); };
-  const tapped = (v: number) => { put(slot, v); if (slot === "stop" && !txt.tp1) setSlot("tp1"); };
+  const tapped = (v: number) => { put(slot, v); if (slot === "stop" && !txt.tp1 && !src) setSlot("tp1"); };
+  const [own, setOwn] = useState(false), src = !own && symbol === initial ? from?.source ?? null : null, who = src ? METHODS[src.m] : "";
   const stop = num(txt.stop ?? ""); const tps = Array.from({ length: nTp }, (_, i) => num(txt[`tp${i + 1}`] ?? ""));
-  const q = quickCall({ entry, stop, tps, tick, maxLeverage: info?.maxLeverage ?? 20, leverage: num(lev) });
+  const q = quickCall({ entry, stop, tps, tick, maxLeverage: info?.maxLeverage ?? 20, leverage: num(lev), free: !!src });
   const levels = useMemo<Level[]>(() => [...(entry ? [{ price: entry, kind: "entry", label: "Entrada" } as Level] : []), ...(stop ? [{ price: stop, kind: "sl", label: "" } as Level] : []), ...tps.flatMap((t) => (t ? [{ price: t, kind: "tp", label: "" } as Level] : []))], [entry, stop, tps.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const pct = (v: number | null) => (v && entry ? ((v - entry) / entry) * 100 : null); const sp = (n: number | null) => (n === null ? "" : `${n > 0 ? "+" : ""}${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`);
   const handles: Handle[] = [...(limit && entry ? [{ id: "entry", price: entry, label: "ENTRADA", tone: "entry" } as Handle] : []), ...(stop ? [{ id: "stop", price: stop, label: `STOP ${sp(pct(stop))}`, tone: "sl" } as Handle] : []), ...tps.flatMap((t, i) => (t ? [{ id: `tp${i + 1}`, price: t, label: `TP${nTp > 1 ? i + 1 : ""} ${sp(pct(t))}`, tone: "tp" } as Handle] : []))];
@@ -49,7 +51,7 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
 
   async function save(publish: boolean) {
     if (issue || !q.direction || !entry) { setErr(issue); return; }
-    const call = { market: "crypto_futures", symbol: `${base}/USDT`, direction: q.direction, entry: toTick(entry, tick), stop, tp1: q.tps[0], tp2: q.tps[1] ?? null, tp3: q.tps[2] ?? null, tp4: q.tps[3] ?? null, leverage: q.leverage, notes, analyst };
+    const call = { market: "crypto_futures", symbol: `${base}/USDT`, direction: q.direction, entry: toTick(entry, tick), stop, tp1: q.tps[0] ?? null, tp2: q.tps[1] ?? null, tp3: q.tps[2] ?? null, tp4: q.tps[3] ?? null, leverage: q.leverage, notes, analyst, ...(src ? { source: src.m, source_ref: src.ref } : {}) };
     if (!CallInput.safeParse(call).success) { setErr(base.length > 12 ? "O nome deste contrato é longo demais para uma call. Use o modo manual." : ERR.invalid_call); return; }
     setBusy(true); setErr(null); ls.set(AN, analyst.trim());
     try {
@@ -77,10 +79,11 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
     <section className="card qc-form">
       <div className="row sp"><b>{q.direction ? <span className={`qc-dir ${q.direction}`} data-testid="qc-dir">{q.direction.toUpperCase()}</span> : <span className="mt">Direção automática pelo stop</span>}</b>
         <div className="seg sm qc-ent" role="group" aria-label="Entrada"><button type="button" aria-pressed={!limit} className={limit ? "" : "on"} onClick={() => { setLimit(false); setSlot("stop"); }}>Preço atual</button><button type="button" aria-pressed={limit} className={limit ? "on" : ""} onClick={() => { if (live) put("entry", live); setLimit(true); setSlot("entry"); }} data-testid="qc-limit">Definir entrada</button></div></div>
+      {src && <div className="qc-src" data-testid="qc-source"><p><b>{who} cuida da saída.</b> O stop da call anda junto com o dele, e a call fecha quando ele fechar. Não precisa de alvo.</p><button type="button" className="lnk" onClick={() => setOwn(true)}>Prefiro cuidar eu mesmo</button></div>}
       <div className="qc-rows">
         <label className="qc-row en"><span>Entrada</span>{limit ? <input inputMode="decimal" value={txt.entry ?? ""} onChange={(e) => setTxt({ ...txt, entry: e.target.value })} data-testid="qc-entry" /> : <b className="mono" data-testid="qc-entry-live">{f(entry)}</b>}<em className="mt">{limit ? "" : "ao vivo"}</em></label>
         <label className="qc-row sl"><span>Stop</span><input inputMode="decimal" placeholder="Marque no gráfico" value={txt.stop ?? ""} onFocus={() => setSlot("stop")} onChange={(e) => setTxt({ ...txt, stop: e.target.value })} data-testid="qc-stop" /><em className="dn mono">{sp(pct(stop))}</em></label>
-        {tps.map((t, i) => { const k = `tp${i + 1}` as Slot; return (<div key={k} className="qc-row tp"><label htmlFor={`qc-${k}`}>{nTp > 1 ? `TP${i + 1}` : "TP"}</label><input id={`qc-${k}`} inputMode="decimal" placeholder="Marque no gráfico" value={txt[k] ?? ""} onFocus={() => setSlot(k)} onChange={(e) => setTxt({ ...txt, [k]: e.target.value })} data-testid={`qc-${k}`} />
+        {tps.map((t, i) => { const k = `tp${i + 1}` as Slot; return (<div key={k} className="qc-row tp"><label htmlFor={`qc-${k}`}>{nTp > 1 ? `TP${i + 1}` : "TP"}</label><input id={`qc-${k}`} inputMode="decimal" placeholder={src ? "Opcional" : "Marque no gráfico"} value={txt[k] ?? ""} onFocus={() => setSlot(k)} onChange={(e) => setTxt({ ...txt, [k]: e.target.value })} data-testid={`qc-${k}`} />
           <em className="up mono">{sp(pct(t))}{nTp > 1 && <button type="button" aria-label={`Remover TP${i + 1}`} onClick={() => dropTp(i + 1)}>×</button>}</em></div>); })}
       </div>
       {entry && stop && stop !== entry && <div className="qc-rr"><span className="mt">{slot.startsWith("tp") ? slots.find(([k]) => k === slot)?.[1] : "TP"} em</span>{[1, 2, 3].map((r) => <button key={r} type="button" className="chip sm" onClick={() => put(slot.startsWith("tp") ? slot : "tp1", tpAtRR(entry, stop, r, tick))} data-testid={`qc-rr-${r}`}>1:{r}</button>)}</div>}
@@ -91,7 +94,7 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
         <label className="af"><span>Observações</span><textarea rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="qc-notes" /></label>
         <label className="af"><span>Responsável técnico <small className="mt">(nome e registro, se houver)</small></span><input maxLength={120} value={analyst} onChange={(e) => setAnalyst(e.target.value)} data-testid="qc-analyst" /></label>
       </details>
-      <p className={err ? "note" : "src"} role={err ? "alert" : "status"} data-testid="qc-issue">{err ?? issue ?? "Pronta para publicar. Os assinantes são avisados na hora."}</p>
+      <p className={err ? "note" : "src"} role={err ? "alert" : "status"} data-testid="qc-issue">{err ?? issue ?? (src && !q.tps.length ? `Pronta para publicar. ${who} vai fechar esta call.` : "Pronta para publicar. Os assinantes são avisados na hora.")}</p>
       <div className="qc-go"><button type="button" className="btn" disabled={busy || !!issue} onClick={() => save(true)} data-testid="qc-publish">{busy ? "Publicando…" : q.direction && !issue ? `Publicar ${q.direction.toUpperCase()} ${base}` : "Publicar call"}</button><button type="button" className="btn s" disabled={busy || !!issue} onClick={() => save(false)} data-testid="qc-draft">Rascunho</button></div>
       <Link href="/admin/calls/nova?modo=manual" className="lnk" data-testid="qc-manual">Forex, ações ou outro mercado: preencher à mão</Link>
     </section>

@@ -35,7 +35,7 @@ describe("Reset Coin", () => {
   const cr = () => como<{ left: number; coins: number }>(A, "select public.ai_credits() r"), reset = (u = A) => como<{ left: number; day_used: number; week_used: number; coins: number }>(u, "select public.credits_reset() r");
   it("renova dia e semana; não gasta moeda com crédito cheio nem funciona sem moeda", async () => {
     expect(await cr()).toMatchObject({ left: 30, coins: 3 }); expect(await erro(reset())).toMatch(/full/); expect((await cr()).coins).toBe(3);
-    for (let i = 0; i < 2; i++) await como(A, "select public.ai_spend('analysis') r"); expect((await cr()).left).toBe(0); expect(await reset()).toMatchObject({ left: 30, day_used: 0, week_used: 0, coins: 2 }); expect(await me(A)).toMatchObject({ coins: 2, used: 1 });
-    await como(B, "select public.ai_spend('message') r"); expect(await erro(reset(B))).toMatch(/no_coins/); expect((await como<{ left: number }>(B, "select public.ai_credits() r")).left, "sem moeda nada muda").toBe(25); expect(await erro(como(null, "select public.credits_reset() r"))).toBeTruthy();
+    await como(A, "select public.ai_spend('analysis') r"); expect((await cr()).left).toBe(0); expect(await reset()).toMatchObject({ left: 30, day_used: 0, week_used: 0, coins: 2 }); expect(await me(A)).toMatchObject({ coins: 2, used: 1 });
+    await como(B, "select public.ai_spend('message') r"); expect(await erro(reset(B))).toMatch(/no_coins/); expect((await como<{ left: number }>(B, "select public.ai_credits() r")).left, "sem moeda nada muda").toBe(20); expect(await erro(como(null, "select public.credits_reset() r"))).toBeTruthy();
   });
 });

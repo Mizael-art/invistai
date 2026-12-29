@@ -74,6 +74,10 @@ describe("calls VIP automáticas", () => {
     await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: false }); await close(a); await run(); expect((await ex("__exstate")).orders).toHaveLength(n); expect((await trade(a)).reason).toMatch(/ficou com você/);
     const b = await publish(); await run(); expect(await trade(b)).toBeUndefined(); await close(b);
   });
+  it("call que segue um método: entra sem alvo e o stop móvel vai para a corretora uma vez só", async () => {
+    await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: true }); await ex("__exmode?reset=1"); const a = await publish(); await db.query("update public.vip_calls set source = 'bot', source_ref = '1798502640919', tp1 = null, tp2 = null, tp3 = null, tp4 = null where id = $1", [a]); await run(); expect((await trade(a)).status).toBe("open"); expect((await ex("__exstate")).orders).toHaveLength(1);
+    await db.query("update public.vip_calls set trail = 63500 where id = $1", [a]); await run(); const n = async () => (await ex("__exstate")).calls.filter((c) => c.b.stopLoss === "63500").length; expect(await n()).toBe(1); await run(); expect(await n()).toBe(1); await close(a); await run(); expect((await trade(a)).status).toBe("closed"); await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: false });
+  });
   it("acesso: cliente só lê o próprio; funções do servidor exigem o segredo; só admin vê as contas", async () => {
     const as = async (u: string, s: string, p: unknown[] = []) => { await db.exec("set role authenticated"); await login(u); try { return (await db.query(s, p)).rows; } finally { await db.exec("reset role"); } };
     expect(await as(U, "select id,exchange,label,env,status,can_trade,permissions,trading_enabled,vip_auto,vip_auto_seen_at,max_order_risk_usd from public.broker_connections")).toHaveLength(1);

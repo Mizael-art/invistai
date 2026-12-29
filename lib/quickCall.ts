@@ -1,7 +1,7 @@
 import { decimals } from "@/lib/futures/market";
 
 /** Call rápida: o admin marca só stop e alvos no gráfico; direção, entrada e alavancagem saem daqui. */
-export interface QuickLevels { entry: number | null; stop: number | null; tps: (number | null)[]; tick: number; maxLeverage: number; leverage: number | null }
+export interface QuickLevels { entry: number | null; stop: number | null; tps: (number | null)[]; tick: number; maxLeverage: number; leverage: number | null; /** a saída é do método de origem: alvo opcional */ free?: boolean }
 export interface QuickCall {
   direction: "long" | "short" | null; tps: number[]; stopPct: number | null; tpPct: number[]; rr: number[]; autoLeverage: number | null; leverage: number | null; issue: string | null;
 }
@@ -24,7 +24,7 @@ export function quickCall(q: QuickLevels): QuickCall {
   if (stop === entry) return { ...out, issue: "O stop está igual à entrada." };
   const dist = Math.abs(entry - stop); out.stopPct = dist / entry * 100; out.rr = out.tps.map((t) => ((up ? 1 : -1) * (t - entry)) / dist);
   out.autoLeverage = autoLeverage(out.stopPct, q.maxLeverage); out.leverage = q.leverage ?? out.autoLeverage;
-  if (!out.tps.length) return { ...out, issue: "Marque pelo menos um alvo (TP)." };
+  if (!out.tps.length && !q.free) return { ...out, issue: "Marque pelo menos um alvo (TP)." };
   if (out.tpPct.some((p) => p <= 0)) return { ...out, issue: up ? "Stop abaixo do preço = LONG: os alvos precisam ficar acima da entrada." : "Stop acima do preço = SHORT: os alvos precisam ficar abaixo da entrada." };
   return out;
 }

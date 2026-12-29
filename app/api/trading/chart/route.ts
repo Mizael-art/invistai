@@ -71,10 +71,10 @@ export async function POST(req: Request) {
   try { r = await read(symbol, interval, question ? asOf : undefined); } catch { return NextResponse.json({ error: "unavailable" }, { status: 503 }); }
   if (!r) return NextResponse.json({ error: "insufficient_data" }, { status: 422 });
   const hist = await test(r);
-  if (!question) { const t = admin ? null : await spendCredits("analysis"); if (t && !t.ok) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
-    return NextResponse.json({ read: r, history: hist, credits: t?.credits ?? null, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
+  if (!question) { const t = await spendCredits("analysis"); if (!t.ok && !admin) return NextResponse.json({ error: t.credits ? "analysis_quota" : "unavailable", credits: t.credits }, { status: t.credits ? 402 : 503 });
+    return NextResponse.json({ read: r, history: hist, credits: t.credits, ticket: ticketOf(ent.user.id, symbol, interval, r.asOf) }, { headers: { "cache-control": "no-store" } }); }
   // cada pergunta vale 1 mensagem, na mesma conta do chat
-  if (!comment && !admin) { const t = await spendCredits("message"); if (!t.credits) return NextResponse.json({ error: "unavailable" }, { status: 503 }); if (!t.ok) return NextResponse.json({ error: "message_quota", credits: t.credits }, { status: 402 }); }
+  if (!comment) { const t = await spendCredits("message"); if (admin) { /* desconta, mas nunca bloqueia */ } else if (!t.credits) return NextResponse.json({ error: "unavailable" }, { status: 503 }); else if (!t.ok) return NextResponse.json({ error: "message_quota", credits: t.credits }, { status: 402 }); }
 
   // Sem nenhuma IA disponível (ou a pedido), a resposta sai da própria leitura: não gasta token e nunca acaba.
   const local = (switched: boolean) => comment ? NextResponse.json({ answer: null }) : NextResponse.json({ answer: answerLocal(question, r), by: "TRADEON", switched }, { headers: { "cache-control": "no-store" } });

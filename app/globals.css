@@ -2311,6 +2311,7 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
 .tc-b{display:grid;gap:12px;padding:2px 15px 15px}.tc-b>*{min-width:0}.tc-kv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px;margin:0}.tc-kv dt{font-size:12px;color:var(--mt)}.tc-kv dd{margin:2px 0 0;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.tc-kv small{display:block;font-size:11.5px;font-weight:500;color:var(--mt)}.tc-kv .w{grid-column:span 2}
 .tc-a{display:flex;flex-wrap:wrap;gap:8px}.tc-a .btn{flex:1 1 130px;margin:0;padding-inline:8px;min-height:46px;text-align:center}
 .vc.tc .cl-tags{padding:0;margin:10px 0 0}.vc.tc .cl-line{margin-top:10px}.tc-st.pos{color:var(--pos)}.tc-st.neg{color:var(--rd)}details.vc:not([open]) .cl-line{display:none}.vc.tc .vc-b{padding:0 15px 15px}
+.qc-src{display:grid;gap:6px;justify-items:start;margin:12px 0;padding:13px 15px;border-radius:16px;background:var(--gd);line-height:1.45}.qc-src p{margin:0;font-size:14px}
 /* App instalado no celular: a página em si não rola, só o miolo (.app-sc). No iPhone, quando a página inteira rola, o sistema às vezes perde a posição
    dos itens fixos e a barra de baixo sobe junto com o conteúdo. Aqui ela é o último item da coluna, então não tem como sair do rodapé.
    Sem overscroll, a tela também não é puxada para os lados nem além das bordas. */

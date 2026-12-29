@@ -29,7 +29,7 @@ const T = {
     faq: [
       ["Posso testar antes de pagar?", "Sim. O plano Free tem conta demo completa: você define o saldo e usa ordens, robôs e a mesma tela da conta real, sem arriscar dinheiro."],
       ["Qual a diferença entre Pro e Max?", "O Pro é para analisar com a IA, criar robôs e operar na sua corretora. O Max tem mais créditos e libera as Calls VIP ao vivo, a cópia automática delas e o Bot, a Claude e a IA 24h operando na sua demo."],
-      ["Como funcionam os créditos?", "Cada mensagem para a IA custa 5 créditos e cada análise custa 15. Os créditos do dia voltam à meia-noite e os da semana na segunda-feira, no horário de Brasília. Se a IA falhar, você não paga. O que sobra não acumula."],
+      ["Como funcionam os créditos?", "Cada mensagem para a IA custa 10 créditos, cada análise custa 30 e um robô montado pela IA custa 50. Os créditos do dia voltam à meia-noite e os da semana na segunda-feira, no horário de Brasília. Se a IA falhar, você não paga. O que sobra não acumula."],
       ["O que opera sozinho?", "Só o que você ligar. Na conta real, hoje: Calls VIP automáticas (Max) e robôs Grid, DCA e Combo (Pro e Max). Bot, Claude e IA 24h ainda estão em teste e operam só na conta demo, no Max."],
       ["O TRADEON mexe no meu dinheiro?", "Não. O dinheiro fica na sua corretora. O app usa uma chave de API sem permissão de saque. Ordem manual pede sua confirmação, e automação só funciona se você ligar."],
       ["Como funciona o plano anual?", "Você paga um valor único com desconto (Pro R$ 299 e Max R$ 599 por ano, cerca de 37% a menos que pagar mês a mês) e renova depois de um ano."],

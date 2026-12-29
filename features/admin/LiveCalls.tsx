@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Coin } from "@/components/ui/Coin";
 import { secureFetch } from "@/features/security/secureFetch";
+import { METHODS } from "@/lib/tradeBox";
 import { callContract, callNow } from "@/lib/callView";
 import { targets, type VipCall } from "@/lib/calls";
 
@@ -20,7 +21,7 @@ function Row({ c, now, n }: { c: VipCall; now: number | null; n?: Count }) {
   async function fecha() { if (!now) return; setBusy(true); setErr(null); const r = await secureFetch(`/api/admin/calls/${c.id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "close", reason: "manual", exit: now }) }).catch(() => null); setBusy(false); setSure(false); if (r?.ok) window.location.reload(); else setErr("Não foi possível fechar. A call continua aberta."); }
   return (<li data-testid="ad-call"><div className="ad-c1"><Coin symbol={c.symbol.split("/")[0]} size={34} /><span className="cm-rt"><b>{c.symbol}</b><small>{c.direction === "long" ? "Compra" : "Venda"}{c.leverage ? ` ${c.leverage}x` : ""}</small></span><span className="ad-res"><b className={`num ${res === null ? "" : res >= 0 ? "up" : "dn"}`}>{res === null ? "—" : pct(res)}</b><small className="num">{now ? px(now) : cripto ? "carregando" : "sem preço ao vivo"}</small></span></div>
     <div className="ad-rule" aria-hidden="true"><i className="en" style={{ left: `${v.entryAt}%` }} />{v.tpsAt.map((t, i) => <i key={i} className="tp" style={{ left: `${t}%` }} />)}{v.nowAt !== null && <i className={`now ${v.move! >= 0 ? "up" : "dn"}`} style={{ left: `${v.nowAt}%` }} />}</div>
-    <div className="ad-lv"><span>Stop <b className="num">{px(c.stop)}</b></span><span>Entrada <b className="num">{px(c.entry)}</b></span><span>Alvo <b className="num">{px(targets(c).at(-1)!)}</b></span></div>
+    <div className="ad-lv"><span>Stop <b className="num">{px(c.trail ?? c.stop)}</b></span><span>Entrada <b className="num">{px(c.entry)}</b></span><span>Alvo <b className="num">{targets(c).length ? px(targets(c).at(-1)!) : c.source ? METHODS[c.source] : "—"}</b></span></div>
     <div className="ad-c2"><small>{n ? [n.open && `${contas(n.open)} no automático com posição`, n.closing && `${contas(n.closing)} fechando`, n.fail && `${contas(n.fail)} não abriram`].filter(Boolean).join(" · ") || "Nenhuma posição aberta no automático" : "Ninguém entrou pelo automático"}</small>
       <div className="row">{sure ? <><button type="button" className="btn d sm" disabled={busy} onClick={fecha} data-testid="ad-sim">{busy ? "Fechando…" : `Fechar tudo a ${now ? px(now) : ""}`}</button><button type="button" className="btn s sm" disabled={busy} onClick={() => setSure(false)}>Voltar</button></> : <><button type="button" className="btn d sm" disabled={!now} onClick={() => setSure(true)} data-testid="ad-fecha">Fechar agora</button><Link className="btn s sm" href={`/admin/calls/${c.id}`}>Gerenciar</Link></>}</div></div>{err && <p className="note" role="alert">{err}</p>}</li>);
 }
