@@ -37,7 +37,7 @@ export async function runVipAuto(budgetMs = 20_000, kind: CopyKind = "vip"): Pro
   async function open(j: OpenJob) {
     const call = numCall(j.call), name = label(call), symbol = callContract(call); if (!symbol) return;
     let c: Creds; try { c = decrypt(j.user_id, j.conn); } catch { return; }                 // cofre fora: tenta de novo no próximo minuto
-    const clientId = autoClientId(call.id, j.conn.id, "a", K.tag), claim = async () => { const r = await sb!.rpc(K.claim, { secret, p_conn: j.conn.id, p_call: call.id, p_client: clientId, p_symbol: symbol, p_side: call.direction, p_sl: call.stop, p_tp: null }); return r.error ? null : (r.data as string | null); };
+    const clientId = autoClientId(call.id, j.conn.id, "a", K.tag, j.call.reposted_at as string | null | undefined), claim = async () => { const r = await sb!.rpc(K.claim, { secret, p_conn: j.conn.id, p_call: call.id, p_client: clientId, p_symbol: symbol, p_side: call.direction, p_sl: call.stop, p_tp: null }); return r.error ? null : (r.data as string | null); };
     const skip = async (reason: string) => { const id = await claim(); if (!id) return; await save(id, { status: "skipped", reason }); await tell(j.user_id, `${name}: trade não aberto · ${symbol}`, reason); };
     let mark: number | null, snap, rules; const ex = botEx(j.conn.exchange, c);
     try { [mark, rules, snap] = await Promise.all([ex.mark(symbol), ex.rules(symbol), accountSnapshot(j.conn.exchange, c)]); } catch (e) { const k = codeOf(e); if (["invalid_key", "withdraw_enabled", "permission_denied", "ip_not_allowed"].includes(k)) await skip(say(k)); return; }

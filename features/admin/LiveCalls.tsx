@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Coin } from "@/components/ui/Coin";
+import { RepostCall } from "@/features/admin/RepostCall";
 import { secureFetch } from "@/features/security/secureFetch";
 import { METHODS } from "@/lib/tradeBox";
 import { callContract, callNow } from "@/lib/callView";
@@ -23,5 +24,5 @@ function Row({ c, now, n }: { c: VipCall; now: number | null; n?: Count }) {
     <div className="ad-rule" aria-hidden="true"><i className="en" style={{ left: `${v.entryAt}%` }} />{v.tpsAt.map((t, i) => <i key={i} className="tp" style={{ left: `${t}%` }} />)}{v.nowAt !== null && <i className={`now ${v.move! >= 0 ? "up" : "dn"}`} style={{ left: `${v.nowAt}%` }} />}</div>
     <div className="ad-lv"><span>Stop <b className="num">{px(c.trail ?? c.stop)}</b></span><span>Entrada <b className="num">{px(c.entry)}</b></span><span>Alvo <b className="num">{targets(c).length ? px(targets(c).at(-1)!) : c.source ? METHODS[c.source] : "—"}</b></span></div>
     <div className="ad-c2"><small>{n ? [n.open && `${contas(n.open)} no automático com posição`, n.closing && `${contas(n.closing)} fechando`, n.fail && `${contas(n.fail)} não abriram`].filter(Boolean).join(" · ") || "Nenhuma posição aberta no automático" : "Ninguém entrou pelo automático"}</small>
-      <div className="row">{sure ? <><button type="button" className="btn d sm" disabled={busy} onClick={fecha} data-testid="ad-sim">{busy ? "Fechando…" : `Fechar tudo a ${now ? px(now) : ""}`}</button><button type="button" className="btn s sm" disabled={busy} onClick={() => setSure(false)}>Voltar</button></> : <><button type="button" className="btn d sm" disabled={!now} onClick={() => setSure(true)} data-testid="ad-fecha">Fechar agora</button><Link className="btn s sm" href={`/admin/calls/${c.id}`}>Gerenciar</Link></>}</div></div>{err && <p className="note" role="alert">{err}</p>}</li>);
+      <div className="row">{sure ? <><button type="button" className="btn d sm" disabled={busy} onClick={fecha} data-testid="ad-sim">{busy ? "Fechando…" : `Fechar tudo a ${now ? px(now) : ""}`}</button><button type="button" className="btn s sm" disabled={busy} onClick={() => setSure(false)}>Voltar</button></> : <><button type="button" className="btn d sm" disabled={!now} onClick={() => setSure(true)} data-testid="ad-fecha">Fechar agora</button><Link className="btn s sm" href={`/admin/calls/${c.id}`}>Gerenciar</Link></>}</div></div><RepostCall c={c} now={now} />{err && <p className="note" role="alert">{err}</p>}</li>);
 }
