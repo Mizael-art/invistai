@@ -15,18 +15,21 @@ export function spanText(from: string, to: number): string { const m = Math.max(
 export function VipCallCard({ c, l, lang, href }: { c: VipCall; l: Record<string, string>; lang: Lang; href?: string }) {
   const tps = targets(c), pt = lang === "pt", up = c.direction === "long", active = c.status === "active", go = active ? tradeHref(c) : null, see = callBoxHref(c), res = c.gross_result_pct ?? 0;
   const st = active ? ["live", pt ? "Ativa" : "Active"] : c.status === "canceled" ? ["cx", l["cv.st.canceled"]] : c.status === "draft" ? ["cx", l["cv.st.draft"]] : c.close_reason === "stop" ? ["neg", "Stop"] : [res > 0 ? "pos" : res < 0 ? "neg" : "cx", l["cv.st.closed"]];
-  const head = <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} result={c.status === "closed" ? c.gross_result_pct : null} lang={lang} fold={!!href}
-    time={spanText(c.published_at ?? c.created_at, active ? Date.now() : Date.parse(c.closed_at ?? c.updated_at))}
-    id={<><Coin symbol={c.symbol} size={40} /><span className="cl-id"><b>{c.symbol.replace("/", "")}</b><em className={up ? "up" : "dn"}>{up ? "Long" : "Short"}</em></span></>}
-    tags={<>{c.leverage ? <span className="cl-lev num">{lang === "pt" ? "Isolada" : "Isolated"} {lv(c.leverage, lang)}x</span> : null}<span className={`cl-st ${st[0]}`} data-testid="cv-status">{st[1]}</span>{c.targets_hit > 0 && <span className="cl-st pos">TP{c.targets_hit} ✓</span>}</>} />;
+  const span = spanText(c.published_at ?? c.created_at, active ? Date.now() : Date.parse(c.closed_at ?? c.updated_at));
+  const head = <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} result={c.status === "closed" ? c.gross_result_pct : null} lang={lang}
+    id={<><Coin symbol={c.symbol} size={40} /><span className="tc-i"><span className="tc-n"><b>{c.symbol.replace(/\/USDT$/, "").replace("/", "")}</b><em className={`bp-side ${up ? "l" : "s"}`}>{up ? "Long" : "Short"}</em></span><small><em className="tc-m m-vip">Call VIP</em> {active && pt && span !== "agora" ? "há " : ""}{span} · <span className={`tc-st ${st[0]}`} data-testid="cv-status">{st[1]}</span></small></span></>}
+    tags={c.targets_hit > 0 ? <span className="cl-st pos">TP{c.targets_hit} ✓</span> : null} />;
   const body = (<div className="vc-b">
     <p className="mt vc-say">{l[`cv.m.${c.market}`]} · {clock(c.published_at ?? c.created_at, lang)}. {up ? (pt ? "Ganha se o preço subir." : "Gains if price rises.") : (pt ? "Ganha se o preço cair." : "Gains if price falls.")}</p>
-    <dl className="vc-lv">
+    {href ? <dl className="tc-kv">
+      <div><dt>{pt ? "Entrada" : "Entry"}</dt><dd>{lv(c.entry, lang)}</dd></div><div><dt>Stop</dt><dd className="dn">{lv(c.stop, lang)}<small>{sgn(movePct(c, c.stop), lang)}</small></dd></div>
+      {tps.map((t, i) => <div key={i}><dt>{tps.length > 1 ? pt ? `Alvo ${i + 1}` : `Target ${i + 1}` : pt ? "Alvo" : "Target"}{c.targets_hit > i ? " ✓" : ""}</dt><dd className="up">{lv(t, lang)}<small>{sgn(movePct(c, t), lang)}</small></dd></div>)}
+    </dl> : <dl className="vc-lv">
       <div className="en"><dt>{pt ? "Entrar em" : "Enter at"}</dt><dd className="num">{lv(c.entry, lang)}</dd></div>
       <div className="st"><dt>{pt ? "Stop (sai no prejuízo)" : "Stop (exit at a loss)"}</dt><dd className="num">{lv(c.stop, lang)} <small>{sgn(movePct(c, c.stop), lang)}</small></dd></div>
       {tps.map((t, i) => <div key={i} className={`tp${c.targets_hit > i ? " ok" : ""}`}><dt>TP{i + 1}{i === 0 ? (pt ? " (sai no lucro)" : " (take profit)") : ""}{c.targets_hit > i ? (pt ? " ✓ atingido" : " ✓ hit") : ""}</dt><dd className="num">{lv(t, lang)} <small>{sgn(movePct(c, t), lang)}</small></dd></div>)}
-    </dl>
-    {(go || see || href) && <div className="vc-a">{go && <Link href={go} className="btn" data-testid="cv-trade"><Icon name="candles" size={18} />{pt ? "Operar esta call" : "Trade this call"}</Link>}{see && <a href={see} className="btn s" data-testid="cv-chart">{pt ? "Ver no gráfico" : "See on chart"}</a>}{href && <Link href={href} className="btn s" data-testid="cv-open">{pt ? "Ver detalhes" : "Details"}</Link>}</div>}
+    </dl>}
+    {(go || see || href) && <div className="tc-a">{go && <Link href={go} className="btn" data-testid="cv-trade"><Icon name="candles" size={18} />{pt ? "Operar esta call" : "Trade this call"}</Link>}{see && <a href={see} className="btn s" data-testid="cv-chart">{pt ? "Ver no gráfico" : "See on chart"}</a>}{href && <Link href={href} className="btn s" data-testid="cv-open">{pt ? "Ver detalhes" : "Details"}</Link>}</div>}
   </div>);
-  return href ? <details className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}><summary>{head}</summary>{body}</details> : <article className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}>{head}{body}</article>;
+  return href ? <details className={`vc tc ${c.direction}`} data-testid="cv-card" data-status={c.status}><summary>{head}</summary>{body}</details> : <article className={`vc tc ${c.direction}`} data-testid="cv-card" data-status={c.status}>{head}{body}</article>;
 }
