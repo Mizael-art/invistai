@@ -20,7 +20,7 @@ export function RepostCall({ c, now }: { c: VipCall; now: number | null }) {
     setOut(null); const a = x.after, novas = a ? Math.max(0, a.open - x.before.open) : 0;
     setMsg(!a ? "Repostada. O automático está tentando abrir." : `${novas ? `${contas(novas)} ${novas === 1 ? "entrou" : "entraram"} agora.` : "Nenhuma conta entrou."}${a.out ? ` ${contas(a.out)} de fora${a.why.length ? `: ${a.why.join(" ")}` : "."}` : ""}`);
   }
-  const s = out && now ? autoSize({ call: { ...c, stop: c.trail ?? c.stop }, mark: now, available: null, maxRisk: 1, maxLeverage: 50 }) : null, no = s && !s.ok ? s.reason : null;
+  const s = out && now ? autoSize({ call: { ...c, stop: c.trail ?? c.stop, stop0: c.stop }, mark: now, available: null, maxRisk: 1, maxLeverage: 50 }) : null, no = s && !s.ok ? s.reason : null;
   return (<div className="rp" data-testid="repost">
     {!out ? <button type="button" className="btn s sm" disabled={busy} onClick={() => call(true)} data-testid="rp-open">{busy ? "Aguarde…" : "Repostar para quem ficou de fora"}</button>
       : <div className="note"><b>{contas(out.out)} {out.out === 1 ? "ficou" : "ficaram"} de fora</b><p style={{ margin: "6px 0" }}>{out.real ? `${out.real === out.out ? "" : `${contas(out.real)} com dinheiro real. `}O automático vai abrir ordem ${out.real === out.out ? "com dinheiro real " : ""}no preço de agora, com o stop da call e a margem dela: ${(c.margin_pct ?? 3).toLocaleString("pt-BR")}% da conta de cada cliente, no mínimo US$ 5.` : "Só contas demo. O automático abre no preço de agora, com o stop da call."} Quem já entrou não muda.</p>

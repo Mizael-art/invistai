@@ -30,7 +30,7 @@ export default async function CallDetail({ params }: { params: Promise<{ id: str
         <VipCallCard c={c} l={l} lang={lang} />
         <section className="card"><h2 className="cv-h">{l["cv.d.levels"]}</h2><div className="tw"><table data-testid="cv-levels"><thead><tr><th>{l["cv.d.level"]}</th><th>{l["cv.d.price"]}</th><th>R/R</th><th>{l["cv.d.status"]}</th></tr></thead>
           <tbody>{targets(c).map((t, i) => <tr key={i}><td>TP{i + 1}</td><td className="num">{lv(t, lang)}</td><td className="num">{Number.isFinite(ratios[i]) ? ratios[i].toFixed(2) : "—"}</td><td>{c.targets_hit > i ? <span className="bd">{l["cv.d.hit"]}</span> : "—"}</td></tr>)}
-            {c.trail && <tr><td>{lang === "pt" ? "Stop móvel" : "Trailing stop"}</td><td className="num">{lv(c.trail, lang)}</td><td>—</td><td>—</td></tr>}
+            {c.trail && <tr><td>{lang === "pt" ? "Stop de agora" : "Current stop"}</td><td className="num">{lv(c.trail, lang)}</td><td>—</td><td>—</td></tr>}
             <tr><td>{c.trail ? (lang === "pt" ? "Stop inicial" : "Initial stop") : "Stop"}</td><td className="num">{lv(c.stop, lang)}</td><td>—</td><td>{c.stop_hit ? <span className="bd r">{l["cv.d.hit"]}</span> : "—"}</td></tr></tbody></table></div>
           {c.status === "closed" && <div className="cv-res" data-testid="cv-result"><div><span className="src">{l["cv.d.exit"]}</span><b className="num">{lv(c.exit_price, lang)}</b></div>
             <div><span className="src">{l["cv.d.gross"]}</span><b className="num">{sgn(c.gross_result_pct, lang)}</b></div>

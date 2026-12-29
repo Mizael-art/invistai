@@ -20,7 +20,7 @@ export const MAX_TRIES = 10;
 const KINDS = { vip: { load: "vip_auto_load", claim: "vip_auto_claim", tag: "vip", name: "Call", target: "/calls", closed: "Fechada junto com a call.", by: "quando a equipe encerrar a call" }, auto: { load: "auto_load", claim: "auto_claim", tag: "aut", name: "Automático", target: "/automatico", closed: "Fechada junto com o método.", by: "junto com o método" } } as const;
 export type CopyKind = keyof typeof KINDS;
 type Call = AutoCall & { market: "crypto_futures"; frac: number | null; margin_pct: number | null; strategy?: Strategy };
-const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), margin_pct: n("margin_pct"), leverage: n("leverage") } as unknown as Call; };
+const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), stop0: n("stop0"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), margin_pct: n("margin_pct"), leverage: n("leverage") } as unknown as Call; };
 const say = (code: string) => ORDER_ERR[code] ?? code, codeOf = (e: unknown) => (e instanceof BrokerError ? e.code : "unavailable");
 const f = (v: number) => v.toLocaleString("pt-BR", { maximumSignificantDigits: 6 });
 

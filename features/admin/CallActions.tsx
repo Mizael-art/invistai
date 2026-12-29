@@ -1,4 +1,5 @@
 "use client";
+import { MoveStop } from "@/features/admin/MoveStop";
 import { RepostCall } from "@/features/admin/RepostCall";
 import { secureFetch } from "@/features/security/secureFetch";
 import { useEffect, useState } from "react";
@@ -29,7 +30,7 @@ export function CallActions({ c }: { c: VipCall }) {
     <h2 className="cv-h">Ações</h2>
     {c.status === "draft" && <button type="button" className="btn" disabled={busy} onClick={() => act({ action: "publish" }, "Publicar a call e notificar os assinantes PRO/MAX?")} data-testid="a-publish">Publicar e notificar assinantes</button>}
     {c.status === "active" && <>
-      <RepostCall c={c} now={now} />
+      <div className="ad-more"><MoveStop c={c} now={now} /><RepostCall c={c} now={now} /></div>
       {next <= tps.length && <button type="button" className="btn s" disabled={busy} onClick={() => act({ action: "tp", tp: next })} data-testid="a-tp">Registrar TP{next} atingido ({tps[next - 1]})</button>}
       <div className="adm-close"><p className="src" style={{ margin: "12px 0 6px" }}>Encerrar com o preço de saída registrado</p>
         <div className="row"><select value={reason} onChange={(e) => setReason(e.target.value as typeof reason)} data-testid="a-reason"><option value="manual">Encerrar no preço de agora</option><option value="stop">Stop atingido</option>{c.targets_hit > 0 && <option value="targets">Alvos (sai no TP{c.targets_hit})</option>}</select>

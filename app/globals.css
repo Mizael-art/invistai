@@ -2325,3 +2325,5 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
   .app-sc:not(:has(.ai-wrap))>main{padding-bottom:36px}.app-sc>main:has(>.tt){padding-bottom:92px!important}
   html:has(.modal-bg,.tt-ov,.tt-modal,.tt-scrim,.more-sheet) .app-sc{overflow-y:hidden}
 }
+.ad-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:flex-start}.ad-more>.note,.ad-more>.rp:has(.note){flex:1 1 100%;margin:0}
+.qc-rr .chip[aria-pressed=true]{background:var(--g);color:var(--on);border-color:transparent}
