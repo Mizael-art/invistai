@@ -12,9 +12,9 @@ const T = {
     popular: "Recomendado", complete: "Completo", free: "Grátis para sempre", yearSoon: "Anual em breve",
     tag: { free: "Para treinar sem risco e ver como funciona", pro: "Para usar a IA, criar robôs e operar na sua corretora", max: "Para seguir as Calls VIP e deixar o automático trabalhar" },
     top: {
-      free: ["Conta demo: preço real, dinheiro fictício", "30 créditos de IA por dia", "Robôs Grid, DCA e Combo na demo", "Mercado, gráficos, notícias e alertas", "Comunidade, aulas e histórico da IA 24h, Claude e Bot"],
-      pro: ["Tudo do Free", "300 créditos de IA por dia, até 1.200 por semana", "TRADEON AI e IA do gráfico", "Oportunidades: a IA procura trades para você", "Sua Bybit ou Binance conectada, com ordens pelo app", "Crie robôs e use na demo ou na conta real", "A IA monta o robô para você: moeda, método e configuração", "Publique seus robôs na vitrine", "Histórico das Calls VIP"],
-      max: ["Tudo do Pro", "500 créditos de IA por dia, até 2.500 por semana", "Calls VIP ao vivo: entrada, stop e alvo", "Calls VIP automáticas, na demo ou na conta real", "Bot, Claude e IA 24h operando na sua demo", "IA 24h ao vivo, com aviso de cada trade"],
+      free: ["Conta demo: preço real, dinheiro fictício", "50 créditos de IA por dia", "Robôs Grid, DCA e Combo na demo", "Mercado, gráficos, notícias e alertas", "Comunidade, aulas e histórico da IA 24h, Claude e Bot"],
+      pro: ["Tudo do Free", "400 créditos de IA por dia, até 1.600 por semana", "TRADEON AI e IA do gráfico", "Oportunidades: a IA procura trades para você", "Sua Bybit ou Binance conectada, com ordens pelo app", "Crie robôs e use na demo ou na conta real", "A IA monta o robô para você: moeda, método e configuração", "Publique seus robôs na vitrine", "Histórico das Calls VIP"],
+      max: ["Tudo do Pro", "800 créditos de IA por dia, até 4.000 por semana", "Calls VIP ao vivo: entrada, stop e alvo", "Calls VIP automáticas, na demo ou na conta real", "Bot, Claude e IA 24h operando na sua demo", "IA 24h ao vivo, com aviso de cada trade"],
     },
     cmpTitle: "Compare os planos", feature: "Recurso",
     rows: [
@@ -42,9 +42,9 @@ const T = {
     popular: "Recommended", complete: "Complete", free: "Free forever", yearSoon: "Yearly coming soon",
     tag: { free: "Practice risk-free and see how it works", pro: "Use the AI, build bots and trade on your exchange", max: "Follow the VIP Calls and let automation work" },
     top: {
-      free: ["Demo account: real prices, play money", "30 AI credits a day", "Grid, DCA and Combo bots on demo", "Markets, charts, news and alerts", "Community, lessons and the 24/7 AI, Claude and Bot history"],
-      pro: ["Everything in Free", "300 AI credits a day, up to 1,200 a week", "TRADEON AI and chart AI", "Opportunities: the AI looks for trades for you", "Your Bybit or Binance connected, with orders from the app", "Build bots and use them on demo or on the real account", "Publish your bots to the showcase", "VIP Calls history"],
-      max: ["Everything in Pro", "500 AI credits a day, up to 2,500 a week", "Live VIP Calls: entry, stop and target", "Automatic VIP Calls, on demo or real account", "Bot, Claude and the 24/7 AI trading on your demo", "Live 24/7 AI, with an alert for each trade"],
+      free: ["Demo account: real prices, play money", "50 AI credits a day", "Grid, DCA and Combo bots on demo", "Markets, charts, news and alerts", "Community, lessons and the 24/7 AI, Claude and Bot history"],
+      pro: ["Everything in Free", "400 AI credits a day, up to 1,600 a week", "TRADEON AI and chart AI", "Opportunities: the AI looks for trades for you", "Your Bybit or Binance connected, with orders from the app", "Build bots and use them on demo or on the real account", "Publish your bots to the showcase", "VIP Calls history"],
+      max: ["Everything in Pro", "800 AI credits a day, up to 4,000 a week", "Live VIP Calls: entry, stop and target", "Automatic VIP Calls, on demo or real account", "Bot, Claude and the 24/7 AI trading on your demo", "Live 24/7 AI, with an alert for each trade"],
     },
     cmpTitle: "Compare plans", feature: "Feature",
     rows: [

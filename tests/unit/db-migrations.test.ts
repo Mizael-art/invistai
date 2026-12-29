@@ -120,16 +120,16 @@ describe("Etapa 1 — planos, assinaturas e cota da IA (Postgres real)", () => {
   });
   it("catálogo: FREE 30 por dia, PRO 300/dia e 1.200/semana, MAX 500/dia e 2.500/semana", async () => {
     const r = await db.query("select id, price_cents, credits_day d, credits_week w from public.subscription_plans order by sort");
-    expect(r.rows).toEqual([{ id: "free", price_cents: 0, d: 30, w: null }, { id: "pro", price_cents: 3990, d: 300, w: 1200 }, { id: "max", price_cents: 7990, d: 500, w: 2500 }]);
+    expect(r.rows).toEqual([{ id: "free", price_cents: 0, d: 50, w: null }, { id: "pro", price_cents: 3990, d: 400, w: 1600 }, { id: "max", price_cents: 7990, d: 800, w: 4000 }]);
   });
   it("toda conta nova nasce com assinatura FREE", async () => {
     const r = await db.query<{ plan_id: string; status: string }>("select plan_id, status from public.subscriptions where user_id = $1", [C]);
     expect(r.rows).toEqual([{ plan_id: "free", status: "none" }]);
   });
-  it("FREE: 30 créditos dão 3 mensagens; a 4ª é bloqueada no banco", async () => {
-    const r = []; for (let i = 0; i < 4; i++) r.push(await spend(C));
-    expect(r.map((x) => x.allowed)).toEqual([true, true, true, false]); expect(r[2]).toMatchObject({ plan: "free", day_used: 30, left: 0, week_left: null }); expect(r[3]).toMatchObject({ day_used: 30, left: 0 });
-    expect((await db.query("select messages_used from public.ai_usage where user_id = $1", [C])).rows[0]).toEqual({ messages_used: 3 });
+  it("FREE: 50 créditos dão 5 mensagens; a 6ª é bloqueada no banco", async () => {
+    const r = []; for (let i = 0; i < 6; i++) r.push(await spend(C));
+    expect(r.map((x) => x.allowed)).toEqual([true, true, true, true, true, false]); expect(r[4]).toMatchObject({ plan: "free", day_used: 50, left: 0, week_left: null }); expect(r[5]).toMatchObject({ day_used: 50, left: 0 });
+    expect((await db.query("select messages_used from public.ai_usage where user_id = $1", [C])).rows[0]).toEqual({ messages_used: 5 });
   });
   it("o cliente não consegue zerar/alterar o contador, nem se dar um plano", async () => {
     await as(C, async () => {
@@ -150,31 +150,31 @@ describe("Etapa 1 — planos, assinaturas e cota da IA (Postgres real)", () => {
     });
     await as(null, async () => { expect(await fails(db.query("select public.ai_spend('message')"))).toBe(true); expect(await fails(db.query("select public.ai_credits()"))).toBe(true); });
   });
-  it("PRO pago e no período tem 300; ao vencer volta ao FREE e o bloqueio retorna", async () => {
+  it("PRO pago e no período tem 400; ao vencer volta ao FREE e o bloqueio retorna", async () => {
     await db.query("update public.subscriptions set plan_id='pro', status='active', provider='stripe', current_period_end = now() + interval '30 days' where user_id = $1", [C]);
-    expect(await spend(C)).toMatchObject({ allowed: true, plan: "pro", day_used: 40, day_left: 260, week_left: 1160, left: 260 });
+    expect(await spend(C)).toMatchObject({ allowed: true, plan: "pro", day_used: 60, day_left: 340, week_left: 1540, left: 340 });
     await db.query("update public.subscriptions set current_period_end = now() - interval '1 minute' where user_id = $1", [C]);
     expect((await spend(C)).allowed).toBe(false);
   });
   it("mensagem 10, análise 30 e robô 50 saem do mesmo saldo; nunca passa do limite; tipo inventado é recusado", async () => {
     const set = (d: number, w: number) => db.query("update public.ai_usage set day_credits = $2, week_credits = $3 where user_id = $1", [C, d, w]);
-    await set(0, 0); expect(await spend(C, "bot"), "Free não tem saldo para um robô").toMatchObject({ allowed: false, left: 30 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 20 });
-    expect(await spend(C, "analysis"), "faltam 10 para a análise").toMatchObject({ allowed: false, left: 20 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 10 }); await set(0, 0); expect(await spend(C, "analysis")).toMatchObject({ allowed: true, left: 0 });
+    await set(0, 0); expect(await spend(C)).toMatchObject({ allowed: true, left: 40 }); expect(await spend(C, "bot"), "faltam 10 para o robô").toMatchObject({ allowed: false, left: 40 });
+    expect(await spend(C, "analysis")).toMatchObject({ allowed: true, left: 10 }); expect(await spend(C, "analysis"), "faltam 20 para a análise").toMatchObject({ allowed: false, left: 10 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 0 });
     for (const k of ["", "gratis"]) expect(await fails(spend(C, k))).toBe(true); expect(await fails(as(C, () => db.query("select public.ai_spend(null)")))).toBe(true);
   });
   it("administrador desconta como o cliente, mas nunca fica sem saldo", async () => {
     await db.query("insert into public.app_admins (user_id) values ($1)", [D]); await db.query("update public.subscriptions set plan_id='max', status='active', provider='stripe', current_period_end = now() + interval '30 days' where user_id = $1", [D]); await db.query("update public.ai_usage set day_credits = 0, week_credits = 0 where user_id = $1", [D]);
-    expect(await spend(D, "analysis")).toMatchObject({ allowed: true, left: 470 }); for (let i = 0; i < 40; i++) { const x = await spend(D, "bot") as { allowed: boolean; left: number }; expect(x.allowed).toBe(true); expect(x.left).toBeGreaterThanOrEqual(50); }
+    expect(await spend(D, "analysis")).toMatchObject({ allowed: true, left: 770 }); for (let i = 0; i < 40; i++) { const x = await spend(D, "bot") as { allowed: boolean; left: number }; expect(x.allowed).toBe(true); expect(x.left).toBeGreaterThanOrEqual(50); }
     await db.query("delete from public.app_admins where user_id = $1", [D]); await db.query("update public.subscriptions set plan_id='free', status='none', provider=null, current_period_end = null where user_id = $1", [D]);
   });
   it("teto da semana vale mesmo com saldo no dia; dia e semana viram sozinhos", async () => {
     await db.query("update public.subscriptions set plan_id='pro', status='active', current_period_end = now() + interval '30 days' where user_id = $1", [C]);
-    await db.query("update public.ai_usage set day_credits = 290, week_credits = 1190 where user_id = $1", [C]);
+    await db.query("update public.ai_usage set day_credits = 390, week_credits = 1590 where user_id = $1", [C]);
     expect(await spend(C, "analysis")).toMatchObject({ allowed: false, left: 10 }); expect(await spend(C)).toMatchObject({ allowed: true, left: 0, week_left: 0 });
-    await db.query("update public.ai_usage set day = day - 1 where user_id = $1", [C]); expect(await credits(C), "dia novo, semana cheia").toMatchObject({ day_used: 0, day_left: 300, week_left: 0, left: 0 }); expect((await spend(C)).allowed).toBe(false);
-    await db.query("update public.ai_usage set week = week - 7 where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ day_left: 300, week_used: 0, week_left: 1200, left: 300 }); expect(await spend(C, "analysis")).toMatchObject({ allowed: true, day_used: 30, week_used: 30 });
+    await db.query("update public.ai_usage set day = day - 1 where user_id = $1", [C]); expect(await credits(C), "dia novo, semana cheia").toMatchObject({ day_used: 0, day_left: 400, week_left: 0, left: 0 }); expect((await spend(C)).allowed).toBe(false);
+    await db.query("update public.ai_usage set week = week - 7 where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ day_left: 400, week_used: 0, week_left: 1600, left: 400 }); expect(await spend(C, "analysis")).toMatchObject({ allowed: true, day_used: 30, week_used: 30 });
     expect((await db.query<{ d: number }>("select extract(isodow from public._br_week())::int d")).rows[0].d, "semana começa na segunda").toBe(1);
-    await db.query("update public.subscriptions set plan_id='max' where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ plan: "max", day_left: 470, week_left: 2470 }); expect(await spend(C, "bot")).toMatchObject({ allowed: true, day_used: 80 });
+    await db.query("update public.subscriptions set plan_id='max' where user_id = $1", [C]); expect(await credits(C)).toMatchObject({ plan: "max", day_left: 770, week_left: 3970 }); expect(await spend(C, "bot")).toMatchObject({ allowed: true, day_used: 80 });
     expect(await fails(as(C, () => db.query("select public._ai_usage_today($1)", [C])))).toBe(true); expect(await fails(as(C, () => db.query("select public._ai_credits_view($1, 0, 0)", [C])))).toBe(true); expect(await fails(as(C, () => db.query("update public.ai_usage set day_credits = 0")))).toBe(true);
   });
   it("status sem pagamento (incomplete/canceled/unpaid) não libera recurso; past_due mantém até o fim do período pago", async () => {

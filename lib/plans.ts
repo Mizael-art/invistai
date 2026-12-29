@@ -8,7 +8,7 @@ export type Feature = (typeof FEATURES)[number];
 /** Créditos de IA. O banco é quem conta (ai_spend); aqui é o espelho para a interface. Dia vira à meia-noite e a semana na segunda-feira (Brasília). week null = sem teto semanal. */
 export const COST = { message: 10, analysis: 30, bot: 50 } as const;
 export type SpendKind = keyof typeof COST;
-export const CREDITS: Record<PlanId, { day: number; week: number | null }> = { free: { day: 30, week: null }, pro: { day: 300, week: 1200 }, max: { day: 500, week: 2500 } };
+export const CREDITS: Record<PlanId, { day: number; week: number | null }> = { free: { day: 50, week: null }, pro: { day: 400, week: 1600 }, max: { day: 800, week: 4000 } };
 export interface Credits { plan: PlanId; dayUsed: number; dayMax: number; dayLeft: number; weekUsed: number; weekMax: number | null; weekLeft: number | null; left: number; /** Reset Coins guardadas */ coins: number }
 /** Por que não deu para gastar, em uma frase: diz o que falta e quando volta. */
 export function creditsOut(c: Pick<Credits, "left" | "dayLeft" | "weekLeft">, kind: SpendKind, en = false): string {

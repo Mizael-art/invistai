@@ -32,7 +32,7 @@ const session = (email) => {
 const BILLING_SECRET = "test-billing-secret-0123456789abcdef-0123";
 const grants = new Map(); // user_id -> { plan_id, expires_at, note }
 const subs = new Map(), payments = [], subEvents = [], aiUsage = new Map(), webhookEvents = new Set();
-const coinsOf = new Map(), refOf = new Map(), CRED = { free: [30, null], pro: [300, 1200], max: [500, 2500] }; const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
+const coinsOf = new Map(), refOf = new Map(), CRED = { free: [50, null], pro: [400, 1600], max: [800, 4000] }; const isMax = (uid) => !!uid && (curPlan(uid) === "max" || admins.has(uid));
 const paidPlan = (uid) => { const s = subs.get(uid); return s && ["pro", "max"].includes(s.plan_id) && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || new Date(s.current_period_end) > new Date()) ? s.plan_id : "free"; };
 const liveGrant = (uid) => { const g = grants.get(uid); return g && (!g.expires_at || new Date(g.expires_at) > new Date()) ? g : null; };
 const RANK = { free: 0, pro: 1, max: 2 };

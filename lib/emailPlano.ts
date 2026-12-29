@@ -7,7 +7,7 @@ const T: Record<Paid, { intro: string; itens: [string, string][]; passo: string;
   pro: {
     intro: "O Pro abre a parte do app em que você analisa com a IA, cria robôs e opera na sua própria corretora.",
     itens: [
-      ["300 créditos de IA por dia", "Até 1.200 por semana, para perguntar à TRADEON AI e pedir análises no gráfico."],
+      ["400 créditos de IA por dia", "Até 1.600 por semana, para perguntar à TRADEON AI e pedir análises no gráfico."],
       ["Oportunidades", "A IA procura trades e mostra entrada, stop e alvo."],
       ["Sua Bybit ou Binance conectada", "Envie ordens com stop e alvo sem sair do app."],
       ["Robôs do seu jeito", "Crie o seu ou deixe a IA montar, e use na demo ou na conta real."],
@@ -22,7 +22,7 @@ const T: Record<Paid, { intro: string; itens: [string, string][]; passo: string;
       ["Calls VIP ao vivo", "Cada call chega com entrada, stop e alvo."],
       ["Calls VIP automáticas", "O app copia as calls por você, na demo ou na conta real, só se você ligar."],
       ["Bot, Claude e IA 24h na sua demo", "Os três operam na sua conta demo, com aviso de cada trade da IA 24h."],
-      ["500 créditos de IA por dia", "Até 2.500 por semana, para perguntas e análises no gráfico."],
+      ["800 créditos de IA por dia", "Até 4.000 por semana, para perguntas e análises no gráfico."],
       ["Tudo do Pro", "Oportunidades, corretora conectada e robôs na demo ou na conta real."],
     ],
     passo: "Uma boa forma de começar: ligue as Calls VIP automáticas na conta demo. Assim você acompanha como elas funcionam antes de pensar na conta real.",
