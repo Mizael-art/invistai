@@ -1,5 +1,6 @@
 /** Ícones de traço (24×24, 1.75px), minimalistas e consistentes. */
 const P: Record<string, string> = {
+  image: "M5 4h14a1.5 1.5 0 0 1 1.5 1.5v13A1.5 1.5 0 0 1 19 20H5a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 5 4zM4 16.5l4.5-4.5 4 4 3-3 4.5 4.5M15.5 8.5h.01",
   home: "M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z",
   market: "M4 19h16M7 15.5v-4M12 15.5V6.5M17 15.5v-7",
   news: "M5 4.5h11a1 1 0 0 1 1 1V19a1.5 1.5 0 0 0 3 0V9h-3M8 8.5h6M8 12h6M8 15.5h4",

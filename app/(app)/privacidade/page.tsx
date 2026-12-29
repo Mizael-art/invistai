@@ -14,7 +14,7 @@ export default function Privacidade() {
       <tr><td>Chave de API da corretora, cifrada</td><td>Ler seu saldo e enviar as ordens que você manda ou liga</td><td>Contrato</td></tr>
       <tr><td>Saldo, posições, ordens e resultados</td><td>Mostrar sua carteira, rodar os robôs e dar suporte</td><td>Contrato</td></tr>
       <tr><td>Perguntas que você faz à IA e as respostas</td><td>Responder e guardar seu histórico</td><td>Contrato</td></tr>
-      <tr><td>Nome do perfil, foto, texto do perfil, mensagens e, se você quiser mostrar, resultado em %</td><td>Comunidade, amigos e ranking</td><td>Contrato</td></tr>
+      <tr><td>Nome do perfil, foto, texto do perfil, ID da conta, mensagens, fotos enviadas nas conversas e, se você quiser mostrar, resultado em %</td><td>Comunidade, amigos e ranking</td><td>Contrato</td></tr>
       <tr><td>Registro de ações, tipo de aparelho e endereço IP</td><td>Segurança e prevenção de fraude</td><td>Interesse legítimo e obrigação legal</td></tr>
       <tr><td>Plano, pagamentos e recibos (nunca o número do cartão)</td><td>Cobrança e obrigações fiscais</td><td>Contrato e obrigação legal</td></tr>
       <tr><td>Respostas da pesquisa, se você cancelar e quiser responder</td><td>Melhorar o app</td><td>Seu consentimento</td></tr>
