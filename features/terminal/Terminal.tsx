@@ -86,6 +86,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
       <div className="bx-subtabs" role="tablist" aria-label="Seções do contrato">
         {([["chart", "Gráfico"], ["overview", "Visão geral"], ["data", "Dados"], ["ai", "IA TRADEON"]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={sub === k} className={k === "ai" ? "ai" : ""} onClick={() => setSub(k)} data-testid={`sub-${k}`}>{k === "ai" && <Icon name="sparkle" size={14} />}{l}</button>)}
         <span className="bx-subicons"><button type="button" className="tt-star" aria-pressed={favs.includes(symbol)} onClick={toggleFav} aria-label={favs.includes(symbol) ? "Remover dos favoritos" : "Favoritar"}>★</button>
+          <a href={`/grafico?s=${symbol}&tf=${interval}`} className="bx-ic" aria-label="Gráfico completo" title="Gráfico completo"><Icon name="chart" size={18} /></a>
           <a href="/notificacoes" className="bx-ic" aria-label="Alertas"><Icon name="bell" size={18} /></a>
           <button type="button" className="bx-ic" aria-label="Compartilhar" onClick={() => { const u = `${location.origin}/trade?s=${symbol}`; if (navigator.share) navigator.share({ title: `${symbol} no TRADEON`, url: u }).catch(() => {}); else navigator.clipboard?.writeText(u); }}><Icon name="share" size={18} /></button></span>
       </div>

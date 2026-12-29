@@ -59,7 +59,7 @@ export async function fetchTickers(base: string, category: Category, init?: Requ
   const r = await get(base, "/v5/market/tickers", { category }, init); return ((r?.list ?? []) as Record<string, unknown>[]).map(parseTicker);
 }
 /** Velas do mais antigo para o mais novo. `end` (ms) busca o histórico anterior. */
-export async function fetchKlines(base: string, category: Category, symbol: string, interval: IntervalKey, limit = 500, end?: number, init?: RequestInit): Promise<Candle[]> {
+export async function fetchKlines(base: string, category: Category, symbol: string, interval: string, limit = 500, end?: number, init?: RequestInit): Promise<Candle[]> {
   const r = await get(base, "/v5/market/kline", { category, symbol, interval, limit: String(Math.min(1000, Math.max(10, limit))), ...(end ? { end: String(end) } : {}) }, init);
   return ((r?.list ?? []) as string[][]).map((k) => ({ t: Number(k[0]), o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]), v: Number(k[5]) }))
     .filter((c) => [c.t, c.o, c.h, c.l, c.c].every(Number.isFinite)).sort((a, b) => a.t - b.t);

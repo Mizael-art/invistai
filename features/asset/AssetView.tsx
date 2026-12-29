@@ -18,6 +18,7 @@ import { LineChart } from "@/components/ui/LineChart";
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { Skeleton } from "@/features/home/blocks";
 import { TradingViewChart } from "./TradingViewChart";
+import { AssetChart } from "@/features/chart/AssetChart";
 import { AssetActions } from "./AssetActions";
 import { computeInsights } from "./insights";
 
@@ -53,7 +54,7 @@ export async function AssetView({ id }: { id: string }) {
 
     <section id="grafico" className="card anchor" aria-label={tr("as.sec.chart")}>
       <h2>{tr("as.sec.chart")}</h2>
-      {tv ? <TradingViewChart symbol={tv} theme={theme} lang={lang} labels={{ loading: d["as.chart.loading"], failed: d["as.chart.failed"], retry: d["as.chart.retry"], period: d["as.period"], type: d["as.type"], candles: d["as.style.candles"], line: d["as.style.line"], attrib: d["as.chart.attrib"], more: d["as.tf.more"], indicators: d["as.tf.ind"], emaLegend: d["as.tf.legend"], "i.1W": d["as.i.1W"], "i.1M": d["as.i.1M"] }} />
+      {tv?.startsWith("BINANCE:") ? <AssetChart symbol={tv.slice(8)} /> : tv ? <TradingViewChart symbol={tv} theme={theme} lang={lang} labels={{ loading: d["as.chart.loading"], failed: d["as.chart.failed"], retry: d["as.chart.retry"], period: d["as.period"], type: d["as.type"], candles: d["as.style.candles"], line: d["as.style.line"], attrib: d["as.chart.attrib"], more: d["as.tf.more"], indicators: d["as.tf.ind"], emaLegend: d["as.tf.legend"], "i.1W": d["as.i.1W"], "i.1M": d["as.i.1M"] }} />
         : (<><p className="note" role="status">{tr("as.chart.unsupported")}</p><LineChart values={a.sparkline} label={`${a.name} — 7d`} /></>)}
     </section>
 

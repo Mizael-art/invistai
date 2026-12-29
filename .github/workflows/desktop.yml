@@ -1,0 +1,27 @@
+# Gera o instalador do TRADEON para Windows e publica em Releases quando sobe uma etiqueta desktop-v*.
+name: App de PC
+on:
+  push:
+    tags: ["desktop-v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npx install-electron
+      - run: npm run dist
+      - name: Soma de conferência
+        shell: pwsh
+        run: (Get-FileHash dist/TRADEON-Setup.exe -Algorithm SHA256).Hash.ToLower() + "  TRADEON-Setup.exe" | Out-File dist/SHA256.txt -Encoding ascii
+      - name: Publicar
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create $env:GITHUB_REF_NAME dist/TRADEON-Setup.exe dist/SHA256.txt --title "TRADEON para PC $($env:GITHUB_REF_NAME -replace 'desktop-v','')" --notes "Instalador do TRADEON para Windows 10 e 11 (64 bits)."

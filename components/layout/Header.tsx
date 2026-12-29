@@ -9,6 +9,7 @@ import { badgeText } from "@/lib/notifications";
 import { usePathname } from "next/navigation";
 import { CreditsPill } from "@/features/credits/CreditsPill";
 import { MORE, TOP, isActive } from "./nav";
+import { canPcApp } from "@/lib/desktop";
 import { applyThemePref, nextThemePref, readThemePref, type ThemePref } from "@/lib/theme";
 
 /** Idioma vem de cookie lido no servidor (recarrega ao trocar). Tema troca na hora: Escuro → Claro → Sistema. */
@@ -62,6 +63,7 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels, c
               <Link role="menuitem" href="/perfil#visual" onClick={() => setMenu(false)} data-testid="um-colors"><Icon name="eye" size={18} />Visual do app</Link>
               <Link role="menuitem" href="/bot" onClick={() => setMenu(false)} data-testid="um-bot"><Icon name="radar" size={18} />Bot TRADEON</Link>
               <Link role="menuitem" href="/claude" onClick={() => setMenu(false)} data-testid="um-claude"><Icon name="sparkle" size={18} />Claude</Link>
+              <PcItem onClick={() => setMenu(false)} />
               <Link role="menuitem" href="/suporte" onClick={() => setMenu(false)}><Icon name="help" size={18} />{labels["sp.link"]}</Link>
               <hr />
               <button type="button" role="menuitem" aria-label={labels["hdr.lang"]} onClick={toggleLang}><Icon name="globe" size={18} />{labels["hdr.langLabel"]}<span className="val">{lang === "pt" ? "Português" : "English"}</span></button>
@@ -74,3 +76,5 @@ export function Header({ lang, theme, user, unread: unreadProp = null, labels, c
     </header>
   );
 }
+/** Só aparece em computador com Windows fora do app de PC. */
+function PcItem({ onClick }: { onClick: () => void }) { return canPcApp(navigator.userAgent) ? <Link role="menuitem" href="/baixar" onClick={onClick} data-testid="um-pc"><Icon name="monitor" size={18} />Baixar para PC</Link> : null; }
