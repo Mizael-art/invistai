@@ -53,7 +53,7 @@ describe("calls VIP automáticas", () => {
   it("abre uma vez, com stop, isolada e dentro da perda máxima; dois ciclos juntos não duplicam; fecha com a call", async () => {
     const id = await publish(); await Promise.all([run(), run()]); await run(); const s = await ex("__exstate"), t = await trade(id);
     expect(s.orders).toHaveLength(1); const o = s.orders[0]; expect(o).toMatchObject({ side: "Buy", stopLoss: "62000", takeProfit: "70000", symbol: "BTCUSDT" });
-    expect(+o.qty * 2000).toBeLessThanOrEqual(50); expect(+o.qty).toBeGreaterThan(0.02); expect(s.calls.some((c) => c.b.setMarginMode === "ISOLATED_MARGIN")).toBe(true);
+    expect(+o.qty * 2000).toBeLessThanOrEqual(50); expect(+o.qty).toBeGreaterThan(0); expect(s.calls.some((c) => c.b.setMarginMode === "ISOLATED_MARGIN")).toBe(true);
     expect(t.status).toBe("open"); expect(notes.some((n) => n.u === U && /aberto na sua conta/.test(n.title))).toBe(true);
     await close(id); await Promise.all([run(), run()]); const z = (await ex("__exstate")).orders; expect((await trade(id)).status).toBe("closed");
     expect(Math.abs(z.reduce((a, x) => a + (x.side === "Buy" ? 1 : -1) * +x.cumExecQty, 0)), "posição zerada, sem virar para o outro lado").toBeLessThan(1e-9);
@@ -87,6 +87,12 @@ describe("calls VIP automáticas", () => {
     expect((await repost(a)).error?.message).toContain("too_soon"); await db.query("update public.vip_calls set reposted_at = now() - interval '5 minutes' where id = $1", [a]); expect((await repost(a)).error?.message, "quem entrou não é tocado").toContain("nobody_out"); await run(); expect((await ex("__exstate")).orders).toHaveLength(1);
     await db.query("update public.vip_auto_trades set status = 'closed' where call_id = $1", [a]); expect((await repost(a)).error?.message, "quem já saiu não volta").toContain("nobody_out"); await close(a); expect((await repost(a)).error?.message).toContain("not_active");
     await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: false }); const b = await publish(); await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: true }); await ex("__exmode?reset=1"); await run(); expect(await trade(b)).toBeUndefined(); await repost(b); await run(); expect((await trade(b)).status, "ligou depois da call: entra com o repost").toBe("open"); await close(b); await run(); await login(U); await rpc("vip_auto_set", { p_id: conn, p_on: false });
+  });
+  it("a % de margem vem do trade de origem; à mão, a escolhida pelo administrador", async () => {
+    const pct = async (id: string) => Number((await q<{ m: string }>("select margin_pct m from public.vip_calls where id = $1", [id]))[0].m), em = 1798502640919, ref = "00000000-0000-4000-8000-00000000a024";
+    await db.query("insert into public.auto_signals (strategy, symbol, side, entry, stop, frac, leverage, opened_at) values ('bot','BTCUSDT','long',64000,62000,0.1198,3,to_timestamp($1::numeric / 1000))", [em]);
+    const a = await publish({ source: "bot", source_ref: String(em), tp1: null }); expect(await pct(a)).toBe(3.99); await close(a); const b = await publish({ margin_pct: 5 }); expect(await pct(b)).toBe(5); await close(b); const c = await publish(); expect(await pct(c)).toBe(3); await close(c);
+    const d = await publish({ source: "ia24", source_ref: ref, tp1: null }); expect(await pct(d), "origem sem registro: 3%").toBe(3); await close(d);
   });
   it("acesso: cliente só lê o próprio; funções do servidor exigem o segredo; só admin vê as contas", async () => {
     const as = async (u: string, s: string, p: unknown[] = []) => { await db.exec("set role authenticated"); await login(u); try { return (await db.query(s, p)).rows; } finally { await db.exec("reset role"); } };

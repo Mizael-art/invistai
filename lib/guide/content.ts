@@ -99,10 +99,10 @@ export const GUIDES: Guide[] = [
       { title: "Leia uma call", text: "A linha mostra o stop, a entrada, o preço de agora e o alvo. Toque nela para abrir os detalhes.", shot: "calls-card" },
       { title: "Siga ou deixe no automático", text: "Abra a call e use “Operar esta call” para levar os preços para a ordem. Se preferir, ligue a cópia automática e o app abre e fecha por você.", tip: "Não tire o stop. Ele limita o prejuízo quando a call dá errado, e algumas vão dar." },
     ] },
-  { slug: "automatico", title: "Automático: deixe operar por você", icon: "bolt", time: "2 min", group: "IA e automático", summary: "Ligue Calls VIP, Bot, Claude e IA 24h e divida o capital entre eles.",
+  { slug: "automatico", title: "Automático: deixe operar por você", icon: "bolt", time: "2 min", group: "IA e automático", summary: "Ligue Calls VIP, Bot, Claude e IA 24h, com 1% a 5% da conta por trade.",
     steps: [
       { title: "Escolha a conta e ligue", text: "Toque na chave do método. Ele salva na hora e continua ligado com o app fechado. É do plano Max.", shot: "automatico" },
-      { title: "Como o dinheiro é dividido", text: "O capital é dividido em partes iguais entre os métodos ligados. Em “Quanto usar desta conta” você limita o valor." },
+      { title: "Quanto cada trade usa", text: "Cada trade usa como margem a mesma % que o método usou, de 1% a 5% da sua conta. Se der menos de US$ 5, abre com US$ 5. Em “Quanto usar desta conta” você limita o valor." },
       { title: "Demo ou conta real", text: "Calls VIP podem operar na demo ou na conta real. Bot, Claude e IA 24h ainda estão em teste e só operam na demo." },
       { title: "Para parar", text: "Desligue a chave ou toque em “Desligar tudo”. Os trades já abertos continuam com você, com o stop." },
     ] },

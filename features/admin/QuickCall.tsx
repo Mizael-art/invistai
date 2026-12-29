@@ -23,7 +23,7 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
   const [symbol, setSymbol] = useState(initial); const [interval, setIntervalKey] = useState<IntervalKey>("60"); const [picker, setPicker] = useState(false);
   const [inst, setInst] = useState<Instrument[]>([]); const [tks, setTks] = useState<Map<string, Ticker>>(new Map());
   const [txt, setTxt] = useState<Record<string, string>>({}); const [nTp, setNTp] = useState(1); const [slot, setSlot] = useState<Slot>("stop"); const [limit, setLimit] = useState(false);
-  const [lev, setLev] = useState(""); const [notes, setNotes] = useState(""); const [analyst, setAnalyst] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [lev, setLev] = useState(""), [marg, setMarg] = useState(3); const [notes, setNotes] = useState(""); const [analyst, setAnalyst] = useState(""); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const stream = useStream(symbol, interval); const info = inst.find((i) => i.symbol === symbol); const tick = info?.tickSize ?? 0.01; const dp = decimals(tick); const tk = stream.ticker ?? tks.get(symbol) ?? null;
   const live = tk?.last ?? null; const entry = limit ? num(txt.entry ?? "") : live; const base = info?.base ?? symbol.replace(/USDT$/, "");
   useEffect(() => {
@@ -51,7 +51,7 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
 
   async function save(publish: boolean) {
     if (issue || !q.direction || !entry) { setErr(issue); return; }
-    const call = { market: "crypto_futures", symbol: `${base}/USDT`, direction: q.direction, entry: toTick(entry, tick), stop, tp1: q.tps[0] ?? null, tp2: q.tps[1] ?? null, tp3: q.tps[2] ?? null, tp4: q.tps[3] ?? null, leverage: q.leverage, notes, analyst, ...(src ? { source: src.m, source_ref: src.ref } : {}) };
+    const call = { market: "crypto_futures", symbol: `${base}/USDT`, direction: q.direction, entry: toTick(entry, tick), stop, tp1: q.tps[0] ?? null, tp2: q.tps[1] ?? null, tp3: q.tps[2] ?? null, tp4: q.tps[3] ?? null, leverage: q.leverage, notes, analyst, ...(src ? { source: src.m, source_ref: src.ref } : { margin_pct: marg }) };
     if (!CallInput.safeParse(call).success) { setErr(base.length > 12 ? "O nome deste contrato é longo demais para uma call. Use o modo manual." : ERR.invalid_call); return; }
     setBusy(true); setErr(null); ls.set(AN, analyst.trim());
     try {
@@ -89,6 +89,7 @@ export function QuickCall({ initial, from }: { initial: string; /** níveis de u
       {entry && stop && stop !== entry && <div className="qc-rr"><span className="mt">{slot.startsWith("tp") ? slots.find(([k]) => k === slot)?.[1] : "TP"} em</span>{[1, 2, 3].map((r) => <button key={r} type="button" className="chip sm" onClick={() => put(slot.startsWith("tp") ? slot : "tp1", tpAtRR(entry, stop, r, tick))} data-testid={`qc-rr-${r}`}>1:{r}</button>)}</div>}
       <dl className="qc-sum"><div><dt>Risco/retorno</dt><dd className="mono" data-testid="qc-rr">{q.rr.length ? q.rr.map((r) => `1:${r.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`).join(" · ") : "—"}</dd></div>
         <div><dt>Alavancagem</dt><dd className="mono" data-testid="qc-lev">{q.leverage ? `${q.leverage}x${lev.trim() ? "" : " automática"}` : "—"}</dd></div></dl>
+      {src ? <p className="src">Margem: a mesma % que {who} usou no trade, de 1% a 5% da conta de cada cliente.</p> : <div className="qc-rr"><span className="mt">Margem por cliente</span>{[1, 3, 5].map((m) => <button key={m} type="button" className="chip sm" aria-pressed={marg === m} onClick={() => setMarg(m)} data-testid={`qc-marg-${m}`}>{m}%</button>)}</div>}
       <details className="qc-more"><summary>Ajustes (opcional)</summary>
         <label className="af"><span>Alavancagem</span><input inputMode="decimal" value={lev} placeholder={q.autoLeverage ? `Automática: ${q.autoLeverage}x` : "Automática"} onChange={(e) => setLev(e.target.value)} data-testid="qc-lev-in" /><small className="mt">Na automática, o stop custa no máximo cerca de {RISK_AT_STOP}% da margem, com teto de 20x.</small></label>
         <label className="af"><span>Observações</span><textarea rows={2} maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} data-testid="qc-notes" /></label>

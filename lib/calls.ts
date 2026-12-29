@@ -7,12 +7,12 @@ export type CallMarket = (typeof CALL_MARKETS)[number];
 export type CallStatus = "draft" | "active" | "closed" | "canceled";
 export interface VipCall {
   id: string; market: CallMarket; symbol: string; direction: "long" | "short"; entry: number; stop: number; /** null só em call que segue um método: a saída é do stop móvel */ tp1: number | null; tp2: number | null; tp3: number | null; tp4: number | null;
-  leverage: number | null; notes: string | null; analyst: string | null; status: CallStatus; targets_hit: number; stop_hit: boolean; exit_price: number | null; close_reason: "stop" | "targets" | "manual" | "method" | null; /** de quem veio o trade; ele cuida da saída */ source: Exclude<Method, "vip"> | null; source_ref: string | null; /** stop que já andou */ trail: number | null;
+  leverage: number | null; notes: string | null; analyst: string | null; status: CallStatus; targets_hit: number; stop_hit: boolean; exit_price: number | null; close_reason: "stop" | "targets" | "manual" | "method" | null; /** de quem veio o trade; ele cuida da saída */ source: Exclude<Method, "vip"> | null; source_ref: string | null; /** stop que já andou */ trail: number | null; /** margem do trade, em % da conta (1 a 5) */ margin_pct?: number | null;
   fees_pct: number | null; gross_result_pct: number | null; net_result_pct: number | null; created_at: string; published_at: string | null; closed_at: string | null; updated_at: string;
 }
 export interface CallEvent { id: number; type: "created" | "published" | "edited" | "tp_hit" | "stop_hit" | "closed" | "canceled" | "note"; tp_index: number | null; price: number | null; note: string | null; created_at: string }
-export const CALL_COLS = "id,market,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,leverage,notes,analyst,status,targets_hit,stop_hit,exit_price,close_reason,fees_pct,gross_result_pct,net_result_pct,created_at,published_at,closed_at,updated_at,source,source_ref,trail";
-const NUMS = ["entry", "stop", "tp1", "tp2", "tp3", "tp4", "leverage", "exit_price", "trail", "fees_pct", "gross_result_pct", "net_result_pct"] as const;
+export const CALL_COLS = "id,market,symbol,direction,entry,stop,tp1,tp2,tp3,tp4,leverage,notes,analyst,status,targets_hit,stop_hit,exit_price,close_reason,fees_pct,gross_result_pct,net_result_pct,created_at,published_at,closed_at,updated_at,source,source_ref,trail,margin_pct";
+const NUMS = ["entry", "stop", "tp1", "tp2", "tp3", "tp4", "leverage", "exit_price", "trail", "margin_pct", "fees_pct", "gross_result_pct", "net_result_pct"] as const;
 /** PostgREST devolve `numeric` como número ou texto conforme a configuração; normaliza para number. */
 export function normalizeCall(r: Record<string, unknown>): VipCall {
   const o = { ...r } as Record<string, unknown>; for (const k of NUMS) o[k] = o[k] === null || o[k] === undefined ? null : Number(o[k]);
@@ -32,7 +32,7 @@ export const CallInput = z.object({
   market: z.enum(CALL_MARKETS), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{1,12}(\/[A-Z0-9]{1,12})?$/, "symbol"),
   direction: z.enum(["long", "short"]), entry: num, stop: num, tp1: optNum, source: z.enum(["claude", "bot", "ia24"]).nullish(), source_ref: z.string().regex(/^[0-9a-f-]{1,64}$/i).nullish(), tp2: optNum, tp3: optNum, tp4: optNum,
   leverage: z.union([z.literal(""), z.null(), z.coerce.number().min(1).max(125)]).optional().transform((v) => (v === "" || v === undefined || v === null ? null : v)),
-  notes: z.string().trim().max(2000).optional().default(""), analyst: z.string().trim().max(120).optional().default(""), edit_note: z.string().trim().max(1000).optional(),
+  notes: z.string().trim().max(2000).optional().default(""), analyst: z.string().trim().max(120).optional().default(""), edit_note: z.string().trim().max(1000).optional(), margin_pct: z.number().min(1).max(5).nullish(),
 }).strict().superRefine((c, ctx) => {
   const up = c.direction === "long"; const t = [c.tp1, c.tp2, c.tp3, c.tp4];
   const gt = (a: number, b: number) => (up ? a > b : a < b);

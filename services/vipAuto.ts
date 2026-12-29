@@ -2,8 +2,8 @@ import { getSupabase } from "@/lib/supabase/server";
 import { accountSnapshot, BrokerError, type Exchange } from "@/lib/broker";
 import { closePosition, preflight, query, send, setPositionTpSl } from "@/lib/broker/execute";
 import type { Creds, OrderReq } from "@/lib/broker/types";
-import { autoClientId, autoSize, type AutoCall } from "@/lib/vipAuto";
-import { FIXED_MAX, shareOf, splitSize, STRATEGY_NAME, type Split, type Strategy } from "@/lib/autoPanel";
+import { autoClientId, type AutoCall } from "@/lib/vipAuto";
+import { marginSize, totalOf, STRATEGY_NAME, type Split, type Strategy } from "@/lib/autoPanel";
 import { callContract } from "@/lib/callView";
 import { decrypt, ORDER_ERR } from "@/services/broker";
 import { botEx } from "@/services/tradebots";
@@ -19,8 +19,8 @@ export const MAX_TRIES = 10;
 /** O mesmo executor serve às calls VIP e ao painel Automático (bot, Claude e IA 24h; os três só na demo): muda a origem e os textos. */
 const KINDS = { vip: { load: "vip_auto_load", claim: "vip_auto_claim", tag: "vip", name: "Call", target: "/calls", closed: "Fechada junto com a call.", by: "quando a equipe encerrar a call" }, auto: { load: "auto_load", claim: "auto_claim", tag: "aut", name: "Automático", target: "/automatico", closed: "Fechada junto com o método.", by: "junto com o método" } } as const;
 export type CopyKind = keyof typeof KINDS;
-type Call = AutoCall & { market: "crypto_futures"; frac: number | null; strategy?: Strategy };
-const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), leverage: n("leverage") } as unknown as Call; };
+type Call = AutoCall & { market: "crypto_futures"; frac: number | null; margin_pct: number | null; strategy?: Strategy };
+const numCall = (c: Record<string, unknown>): Call => { const n = (k: string) => (c[k] === null || c[k] === undefined ? null : Number(c[k])); return { ...c, direction: c.direction ?? c.side, market: "crypto_futures", entry: n("entry"), stop: n("stop"), tp1: n("tp1"), tp2: n("tp2"), tp3: n("tp3"), tp4: n("tp4"), frac: n("frac"), margin_pct: n("margin_pct"), leverage: n("leverage") } as unknown as Call; };
 const say = (code: string) => ORDER_ERR[code] ?? code, codeOf = (e: unknown) => (e instanceof BrokerError ? e.code : "unavailable");
 const f = (v: number) => v.toLocaleString("pt-BR", { maximumSignificantDigits: 6 });
 
@@ -44,24 +44,24 @@ export async function runVipAuto(budgetMs = 20_000, kind: CopyKind = "vip"): Pro
     if (snap.errors.some((e) => e.section === "positions")) return;                          // sem ler as posições não arrisca
     if (!rules) return skip("Contrato indisponível nesta corretora."); if (!mark) return;
     if (snap.positions.some((p) => p.symbol === symbol && p.market !== "Spot" && p.size > 0)) return skip("Você já tinha uma posição aberta neste contrato.");
-    const split = j.conn.split, equity = snap.equityUsd ?? snap.availableUsd; if (split && equity === null) return;
-    const s = split ? splitSize({ call, mark, equity: equity!, available: snap.availableUsd, split, rules }) : autoSize({ call, mark, available: snap.availableUsd, maxRisk: Number(j.conn.max_risk), maxLeverage: rules.maxLeverage }); if (!s.ok) return skip(s.reason);
+    const split = j.conn.split, equity = snap.equityUsd ?? snap.availableUsd; if (equity === null) return;
+    const s = marginSize({ call, mark, equity, available: snap.availableUsd, rules, split, maxRisk: split ? null : Number(j.conn.max_risk) }); if (!s.ok) return skip(s.reason);
     const req: OrderReq = { clientId, symbol, side: call.direction, type: "market", qty: s.qty, price: null, stopLoss: call.stop, takeProfit: s.tp, leverage: s.leverage } as OrderReq;
-    let chk; try { chk = await preflight(j.conn.exchange, c, req, { maxRiskUsd: split ? Math.max(shareOf(equity!, split), FIXED_MAX) : Number(j.conn.max_risk), maxLeverage: 50 }); } catch { return; }
+    let chk; try { chk = await preflight(j.conn.exchange, c, req, { maxRiskUsd: split ? Math.max(totalOf(equity, split), 5) : Number(j.conn.max_risk), maxLeverage: 50 }); } catch { return; }
     if (!chk.ok) return skip(say(chk.reason));
     const id = await claim(); if (!id) return;                                              // outro processo já pegou
     const r = await send(j.conn.exchange, c, chk.plan);
     if (r.status === "rejected") { await save(id, { status: "error", reason: say(r.error ?? "unavailable") }); await tell(j.user_id, `${name}: trade não aberto · ${symbol}`, `A corretora recusou a ordem: ${say(r.error ?? "unavailable")}`); return; }
     if (r.status === "unknown") return;                                                     // fica "opening": o próximo ciclo confere pelo nosso ID
-    await opened(j, id, symbol, call, c, r.filledQty || chk.plan.qty, r.avgPrice ?? mark, r.protection === "failed");
+    await opened(j, id, symbol, call, c, r.filledQty || chk.plan.qty, r.avgPrice ?? mark, r.protection === "failed", s.leverage);
   }
-  async function opened(j: OpenJob, id: string, symbol: string, call: Call, c: Creds, qty: number, avg: number, noStop: boolean) {
+  async function opened(j: OpenJob, id: string, symbol: string, call: Call, c: Creds, qty: number, avg: number, noStop: boolean, lev?: number) {
     if (noStop) {                                                                           // sem stop na corretora não fica aberta
       const x = await closePosition(j.conn.exchange, c, symbol, call.direction, qty, qty, autoClientId(call.id, j.conn.id, "f", K.tag)).catch(() => null), ok = x && (x.status === "filled" || x.status === "accepted");
       await save(id, { status: ok ? "error" : "closing", qty, avg_price: avg, reason: "A corretora não aceitou o stop, então a posição foi fechada." }); await tell(j.user_id, `Posição fechada por segurança · ${symbol}`, ok ? "A corretora não aceitou o stop, então fechamos a posição." : "A corretora não aceitou o stop. Estamos tentando fechar; confira a posição na corretora."); return;
     }
     await save(id, { status: "open", qty, avg_price: avg, stop_loss: call.stop });
-    await tell(j.user_id, `${label(call)}: trade aberto na sua conta · ${symbol}`, `${call.direction === "long" ? "Long" : "Short"} de US$ ${(qty * avg).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a ${f(avg)}, stop em ${f(call.stop)}. Fecha ${K.by}.`);
+    await tell(j.user_id, `${label(call)}: trade aberto na sua conta · ${symbol}`, `${call.direction === "long" ? "Long" : "Short"} de US$ ${(qty * avg).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} a ${f(avg)}${lev ? `, com US$ ${((qty * avg) / lev).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de margem em ${lev}x` : ""}, stop em ${f(call.stop)}. Fecha ${K.by}.`);
   }
   async function live(j: LiveJob) {
     const call = numCall(j.call), t = j.trade, symbol = t.symbol, ended = call.status === "closed" || call.status === "canceled";
