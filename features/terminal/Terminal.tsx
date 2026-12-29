@@ -15,6 +15,7 @@ import { Icon } from "@/components/ui/Icon";
 import { AccountPanel } from "./AccountPanel";
 import { MarketPicker, readFavs } from "./MarketPicker";
 import { readTradePrefill } from "@/lib/callView";
+import { gain, isMethod, METHODS, readBox, type Method } from "@/lib/tradeBox";
 import { useStream, type Feed } from "./useStream";
 
 const FEED: Record<Feed, [string, string]> = { connecting: ["Conectando", "am"], live: ["Ao vivo", "up"], stale: ["Atrasado — reconectando", "am"], polling: ["Atualização a cada ~2s", "am"], down: ["Sem conexão com a Bybit", "dn"] };
@@ -34,6 +35,12 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
   const [view, setView] = useState<"trade" | "chart">(() => (sp.get("v") === "chart" ? "chart" : "trade"));
   const [sub, setSub] = useState<"chart" | "overview" | "data" | "ai">("chart");
   const [prefill, setPrefill] = useState<Prefill | null>(() => readTradePrefill((k) => sp.get(k))); const [fromCall, setFromCall] = useState(() => !!readTradePrefill((k) => sp.get(k))); const [side0, setSide0] = useState<"long" | "short" | null>(null); const [notice, setNotice] = useState(true);
+  const [here, setHere] = useState(false); useEffect(() => setHere(true), []);   // a hora do aparelho só existe no aparelho
+  const [tb, setTb] = useState(() => { const b = readBox(sp.get("tr")); const m = sp.get("m"); return b ? { b, symbol, raw: sp.get("tr")!, m: isMethod(m) ? m : null } : null; }), [focus, setFocus] = useState(0), asked = tb && tb.symbol === symbol ? tb : null, boxRaw = asked?.raw ?? null, askedM = asked?.m ?? null;
+  // trades abertos dos métodos neste contrato: o servidor só devolve para quem tem acesso
+  const [mine, setMine] = useState<{ s: string; list: { m: Method; tr: string }[] }>({ s: "", list: [] }), [sel, setSel] = useState(0), [off, setOff] = useState<string[]>([]);
+  useEffect(() => { let on = true; setSel(0); setFocus(0); const go = () => { if (document.visibilityState === "visible") void fetch(`/api/trading/methods?s=${symbol}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (on && j) setMine({ s: symbol, list: j.list }); }).catch(() => {}); }; go(); const i = setInterval(go, 60_000); return () => { on = false; clearInterval(i); }; }, [symbol]);
+  const around = !asked && mine.s === symbol && !off.includes(symbol) ? mine.list : [], cur = around[Math.min(sel, around.length - 1)] ?? null, autoBox = useMemo(() => readBox(cur?.tr ?? null), [cur?.tr]), box = asked?.b ?? autoBox, method = asked ? askedM : cur?.m ?? null, soft = !asked && focus === 0;
   const stream = useStream(symbol, interval);
   const inst = instruments.find((i) => i.symbol === symbol) ?? null; const tick = inst?.tickSize ?? 0.01;
   const tk = stream.ticker ?? tickers.get(symbol) ?? null;
@@ -42,7 +49,7 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
     fetch("/api/futures/instruments").then((r) => (r.ok ? r.json() : Promise.reject())).then((j: { instruments: Instrument[] }) => setInstruments(j.instruments.filter((i) => i.quote === "USDT" && i.settle === "USDT" && i.contractType === "LinearPerpetual"))).catch(() => setCatErr(true));
     const lt = () => fetch("/api/futures/tickers").then((r) => r.json()).then((j: { tickers?: Ticker[] }) => j.tickers && setTickers(new Map(j.tickers.map((t) => [t.symbol, t])))).catch(() => {});
     lt(); const i = setInterval(lt, 15000); return () => clearInterval(i); }, []);
-  useEffect(() => { const q = new URLSearchParams({ s: symbol, tf: interval }); router.replace(`/trade?${q}`, { scroll: false }); setDrawn([]); setPicked(null); }, [symbol, interval, router]);
+  useEffect(() => { const q = new URLSearchParams({ s: symbol, tf: interval, ...(boxRaw ? { v: "chart", tr: boxRaw, ...(askedM ? { m: askedM } : {}) } : {}) }); router.replace(`/trade?${q}`, { scroll: false }); setDrawn([]); setPicked(null); }, [symbol, interval, boxRaw, askedM, router]);
   useEffect(() => { document.title = tk?.last != null ? `${tk.last.toLocaleString("pt-BR", { maximumFractionDigits: decimals(tick) })} · ${symbol} — TRADEON` : `${symbol} — TRADEON`; }, [tk?.last, symbol, tick]);
 
   const loadSnap = useCallback(async () => {
@@ -87,9 +94,12 @@ export function Terminal({ conns, admin = false, acct }: { conns: ConnLite[]; ad
           <small className="mt">Marcação <span className="mono">{fp(tk?.mark)}</span></small></div>
         <dl><div><dt>Máx. 24h</dt><dd className="mono">{fp(tk?.high24h)}</dd></div><div><dt>Mín. 24h</dt><dd className="mono">{fp(tk?.low24h)}</dd></div><div><dt>Volume 24h</dt><dd className="mono">{fmtCompact(tk?.turnover24h)}</dd></div></dl>
       </div>
-      {notice && sub !== "ai" && <div className="bx-notice"><Icon name="sparkle" size={16} /><button type="button" onClick={openAi} data-testid="bx-notice">IA TRADEON: toque para analisar {symbol} agora. Ela marca o gráfico e desenha a ideia de trade.</button><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setNotice(false)}>✕</button></div>}
+      {box && sub === "chart" && (() => { const end = box.exit ?? tk?.last ?? null, r = end === null ? null : gain(box, end), at = (t: number) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); return (
+        <div className="tb-i" data-testid="trade-box">{around.length > 1 ? <div className="tb-m" role="group" aria-label="Trades neste contrato">{around.map((x, i) => <button key={x.m + x.tr.split("~")[4]} type="button" aria-pressed={i === sel} className={`tb-w ${x.m}`} onClick={() => { setSel(i); setFocus(0); }}>{METHODS[x.m]}</button>)}</div> : method && <b className={`tb-w ${method}`} data-testid="trade-box-m">{METHODS[method]}</b>}<b>{box.side === "long" ? "Long" : "Short"}</b>{r !== null && <b className={`num ${r >= 0 ? "up" : "dn"}`} data-testid="trade-box-r">{`${r >= 0 ? "+" : "−"}${Math.abs(r).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`}</b>}<span>{here && `Aberto ${at(box.openedAt)}${box.closedAt ? `, fechado ${at(box.closedAt)}` : ", ainda aberto"}`}</span>
+          <button type="button" className="chip" onClick={() => setFocus((v) => v + 1)}>Centralizar</button><button type="button" className="bx-x" aria-label="Tirar o trade do gráfico" onClick={() => { if (asked) setTb(null); setOff((l) => [...l, symbol]); }}>✕</button></div>); })()}
+      {notice && !box && sub !== "ai" && <div className="bx-notice"><Icon name="sparkle" size={16} /><button type="button" onClick={openAi} data-testid="bx-notice">IA TRADEON: toque para analisar {symbol} agora. Ela marca o gráfico e desenha a ideia de trade.</button><button type="button" className="bx-x" aria-label="Fechar aviso" onClick={() => setNotice(false)}>✕</button></div>}
       {(sub === "chart" || sub === "ai") && <div className="aic" data-ai={sub === "ai"}>
-        <div className="aic-chart" ref={ai.chartRef}><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} overlay={ai.overlay} onClearOverlay={ai.clear} /><LiveStep ai={ai} />
+        <div className="aic-chart" ref={ai.chartRef}><Chart symbol={symbol} interval={interval} onInterval={setIntervalKey} tick={tick} last={stream.last} levels={levels} drawMode={drawMode} onDraw={onDraw} onPickPrice={undefined} overlay={ai.overlay} onClearOverlay={ai.clear} trade={sub === "ai" ? null : box} focus={focus} soft={soft} who={method ? METHODS[method] : null} /><LiveStep ai={ai} />
         {drawn.length > 0 && <button type="button" className="chip tt-clear" onClick={() => setDrawn([])}>Apagar linhas ({drawn.length})</button>}</div>
         {sub === "ai" && <ChartAiPanel ai={ai} symbol={symbol} base={name} price={tk?.last ?? null} onUse={useAi} />}
         <AskBar ai={ai} />

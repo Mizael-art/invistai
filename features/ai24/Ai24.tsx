@@ -6,6 +6,8 @@ import { MethodCard, type MethodOn } from "@/features/methods/MethodCard";
 import { Markdown } from "@/features/ai/Markdown";
 import { ACCOUNT, type Odds, type Overview, type Plan } from "@/lib/ai24/engine";
 import { TF_LABEL, type Section, type Side } from "@/lib/trading/chartRead";
+import { ago, price as px, signed as sg, TradeCard } from "@/features/methods/TradeCard";
+import { boxHref } from "@/lib/tradeBox";
 import { AI24_SETUP, type Ai24Setup } from "@/lib/ai24/labels";
 
 type Tf = "60" | "240";
@@ -16,9 +18,7 @@ interface CoinR { symbol: string; tf: Tf; trend: string; regime: string; why: st
 interface Run { id: number; ran_at: string; scanned: number; read: number; failed: number; waiting: number; opened: number; closed: number; ms: number; error: string | null }
 interface View { locked?: boolean; open: Trade[]; closed: Trade[]; runs: Run[]; market: { ov: Overview; plan?: Plan; at: number; summary: { text: string; by: string; at: number } | null } | null; watch: Watch[]; coins: CoinR[] }
 
-const n2 = (v: number, d = 2) => (+v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }), sg = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${n2(Math.abs(v), d)}`;
-const px = (v: number) => (v >= 100 ? n2(v) : v >= 1 ? n2(v, 4) : (+v).toLocaleString("pt-BR", { maximumSignificantDigits: 5 }));
-const ago = (t: string | number) => { const m = Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 60e3)); return m < 1 ? "agora" : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
+const n2 = (v: number, d = 2) => (+v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const END: Record<Trade["status"], string> = { open: "Aberta", target: "Alvo", stop: "Stop", expired: "Prazo" }, TREND: Record<string, string> = { up: "alta", down: "baixa", range: "lateral", "—": "—" };
 const stats = (t: Trade[]) => { const r = t.map((x) => +x.r!), w = r.filter((x) => x > 0), g = w.reduce((a, b) => a + b, 0), l = -r.filter((x) => x <= 0).reduce((a, b) => a + b, 0); return { n: t.length, win: t.length ? (w.length / t.length) * 100 : null, pf: l > 0 ? g / l : null, avg: t.length ? (g - l) / t.length : null }; };
 
@@ -26,14 +26,10 @@ const stats = (t: Trade[]) => { const r = t.map((x) => +x.r!), w = r.filter((x) 
 const endOf = (t: Trade) => (t.status === "stop" && t.r !== null && +t.r > 0 ? "Stop móvel" : END[t.status]);
 
 function Card({ t, live, open, admin }: { t: Trade; live: number | null; open: boolean; admin: boolean }) {
-  const L = t.side === "long", d = L ? 1 : -1, e = +t.entry, cl = t.status !== "open", mark = cl ? +t.exit! : live ?? (t.last_price ? +t.last_price : null), r = cl ? +t.r! : mark ? ((mark - e) * d) / Math.abs(e - +t.stop) : null, money = t.approved && r !== null ? (cl ? +t.pnl! : r * +t.risk_usd) : null, tone = r === null ? "" : r >= 0 ? "up" : "dn", mv0 = mark ? (((mark - e) * d) / e) * 100 : null, pc = (v: number) => `${sg(((v - e) / e) * 100)}%`, sim = r === null ? null : (r * ACCOUNT.start * ACCOUNT.riskPct) / 100;
-  const lo = Math.min(+t.stop, +t.target), hi = Math.max(+t.stop, +t.target), at = (v: number) => `${Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100))}%`, a = t.analysis, o = a.odds, mv = !!a.exit;
-  return <article className={`bp ${cl ? "closed" : ""}`} id={`t-${t.id}`} data-testid={cl ? "a24-closed" : "a24-open"}>
-    <header className="bp-h"><span className="bp-sym"><Coin symbol={t.symbol} size={26} /><b>{t.symbol}</b><span className={`bp-side ${L ? "l" : "s"}`}>{L ? "Long" : "Short"}</span><span className={`bd ${t.approved ? "" : "warnb"}`}>{t.approved ? "Na conta" : "Só observação"}</span></span><span className="mt bp-t">{cl ? `${endOf(t)} · ${ago(t.closed_at!)}` : ago(t.opened_at)}</span></header>
-    <div className="bp-pnl"><div><span className="mt">{cl ? "Resultado" : "Agora"}</span><b className={`mono ${tone}`}>{r === null ? "—" : money !== null ? `${sg(money)} USDT` : `${sg(mv0!)}%`}</b></div>{money !== null && +t.margin_usd > 0 ? <div className="bp-pr"><b className={`mono ${tone}`}>{sg((money / +t.margin_usd) * 100, 1)}%</b><small className="mt">da margem</small></div> : <div className="bp-pr"><small className="mt">variação do preço</small></div>}</div>
-    <dl className="bp-kv"><div><dt>Entrada</dt><dd className="mono">{px(e)}</dd></div><div><dt>{cl ? "Saída" : "Preço"}</dt><dd className="mono">{mark ? px(mark) : "—"}</dd></div><div><dt>{mv && t.trail && +t.trail !== +t.stop ? "Stop móvel" : "Stop"}</dt><dd className={`mono ${mv && t.trail && d * (+t.trail - e) > 0 ? "up" : "dn"}`}>{px(mv && t.trail ? +t.trail : +t.stop)} <small>{pc(mv && t.trail ? +t.trail : +t.stop)}</small></dd></div><div><dt>{mv ? "Objetivo" : "Alvo"}</dt><dd className="mono up">{px(+t.target)} <small>{pc(+t.target)}</small></dd></div>
-      {t.approved && <><div><dt>Perde se bater no stop inicial</dt><dd className="mono">{n2(+t.risk_usd)} USDT</dd></div><div><dt>Margem ({ACCOUNT.leverage}x)</dt><dd className="mono">{n2(+t.margin_usd)} USDT</dd></div></>}</dl>
-    {!cl && mark && <div className="bp-bar"><div className={`bp-track ${L ? "" : "s"}`}><i className="bp-ent" style={{ left: at(e) }} /><i className={`bp-now ${tone}`} style={{ left: at(mark) }} /></div></div>}
+  const L = t.side === "long", d = L ? 1 : -1, e = +t.entry, cl = t.status !== "open", mark = cl ? +t.exit! : live ?? (t.last_price ? +t.last_price : null), r = cl ? +t.r! : mark ? ((mark - e) * d) / Math.abs(e - +t.stop) : null, money = t.approved && r !== null ? (cl ? +t.pnl! : r * +t.risk_usd) : null, sim = r === null ? null : (r * ACCOUNT.start * ACCOUNT.riskPct) / 100, a = t.analysis, o = a.odds, mv = !!a.exit;
+  return <TradeCard id={`t-${t.id}`} testid={cl ? "a24-closed" : "a24-open"} chartTest="a24-chart" actions={admin && !cl ? <a className="btn s sm" href={`/admin/calls/nova?s=${t.symbol}`}>Postar como call</a> : null}
+    t={{ symbol: t.symbol, side: t.side, closed: cl, time: cl ? `${endOf(t)} · ${ago(t.closed_at!)}` : ago(t.opened_at), badge: { text: t.approved ? "Na conta" : "Só observação", warn: !t.approved }, entry: e, mark, stop0: +t.stop, stop: mv && t.trail ? +t.trail : +t.stop, target: +t.target, targetLabel: mv ? "Objetivo" : "Alvo", money, margin: t.approved ? +t.margin_usd : null, lev: ACCOUNT.leverage, risk: t.approved ? +t.risk_usd : null,
+      chart: boxHref(t.symbol, { side: t.side, entry: t.entry, stop: t.stop, target: t.target, openedAt: t.opened_at, exit: cl ? t.exit : null, closedAt: cl ? t.closed_at : null, trail: mv ? t.trail : null }, t.tf, "ia24") }}>
     <p className="a24-set"><b>{AI24_SETUP[t.setup]}</b> no {TF_LABEL[t.tf]} · confiança {t.confidence}</p>
     {!a.ctx && a.ctxScore ? <p className="mt a24-set" data-testid="a24-ctx">Contexto: {a.ctxScore} de 5 condições favoráveis. O stop vai para o preço de entrada quando o ganho chega a 1 vez o risco.</p> : null}
     {a.ctx && <p className="mt a24-set" data-testid="a24-ctx">Contexto: {a.ctx.score} de 5 condições favoráveis{a.ctx.no.length ? `. Falta: ${a.ctx.no.map((k) => CTX_TEXT[k][1]).join(", ")}` : ""}.</p>}
@@ -43,8 +39,7 @@ function Card({ t, live, open, admin }: { t: Trade; live: number | null; open: b
       {o && <p><b>Simulação de {o.replays.toLocaleString("pt-BR")} caminhos ao acaso:</b> o objetivo veio antes em {n2(o.target * 100, 0)}%, o stop inicial em {n2(o.stop * 100, 0)}% e nenhum dos dois em {n2(o.neither * 100, 0)}%. Não considera o stop móvel; serve só de comparação.</p>}
       {a.hist && <div><b>Teste no histórico:</b> <Markdown text={a.hist.text} /></div>}{!!a.favor?.length && <p><b>A favor:</b> {a.favor.join("; ")}.</p>}{!!a.against?.length && <p><b>Contra:</b> {a.against.join("; ")}.</p>}
       <p className="mt">No melhor momento o ganho foi de {sg(+t.best_r, 1)} {Math.abs(+t.best_r) === 1 ? "vez" : "vezes"} o risco; no pior, {sg(+t.worst_r, 1)}. {cl ? "" : `Prazo até ${new Date(t.max_until).toLocaleDateString("pt-BR")}.`}</p></details>
-    <div className="row a24-act"><a className="btn s sm" href={`/trade?s=${t.symbol}&tf=${t.tf}&v=chart`}>Ver no gráfico</a>{admin && !cl && <a className="btn s sm" href={`/admin/calls/nova?s=${t.symbol}`}>Postar como call</a>}</div>
-  </article>;
+  </TradeCard>;
 }
 
 /** Painel da IA 24h: a conta demo com meta, o mercado, o que ela está esperando e tudo que registrou. */
@@ -71,7 +66,7 @@ export function Ai24({ admin, sel, on = null }: { admin: boolean; sel: string | 
   return <div className="a24">
     {top}
     {late && <p className="note warn" role="status" data-testid="a24-status">{run ? `A última leitura foi ${ago(run.ran_at)}. O normal é a cada 5 minutos.` : "A primeira leitura ainda não rodou."}</p>}
-    <div className="row sp a24-bar"><div className="seg bot-tabs" role="tablist">{([["open", `Abertas (${v.open.length})`], ["wait", `Esperando (${v.watch.length})`], ["closed", `Encerradas (${v.closed.length})`]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="row sp a24-bar"><div className="seg bot-tabs" role="tablist">{([["open", `Abertos (${v.open.length})`], ["wait", `Esperando (${v.watch.length})`], ["closed", `Encerrados (${v.closed.length})`]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
       {(tab === "open" || tab === "closed") && <label className="a24-only"><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> Só as da conta</label>}</div>
     {tab === "open" && <><h2 className="a24-sec">Na conta</h2>{v.open.some((t) => t.approved) ? cards(v.open.filter((t) => t.approved)) : <div className="card empty"><b>Nenhuma operação na conta agora.</b><span>{next.length ? `Ela espera o 4h confirmar em ${next.join(", ")}.` : "Ela só entra quando o 4h confirma a favor do diário."}</span></div>}{!only && v.open.some((t) => !t.approved) && <><h2 className="a24-sec">Só observação</h2><p className="mt a24-set">Sinais de 1h ou barrados pelo risco. Não mexem no saldo; servem para medir a regra.</p>{cards(v.open.filter((t) => !t.approved))}</>}</>}{tab === "closed" && list(v.closed)}
     {tab === "wait" && (v.watch.length ? <ul className="a24-w" data-testid="a24-wait">{[...v.watch].sort((a, b) => Number(b.tf) - Number(a.tf) || b.rr - a.rr).map((w) => { const p = live[w.symbol], L = w.side === "long", inz = p && (L ? p >= w.high : p <= w.low), dist = p ? ((L ? w.high : w.low) - p) / p * 100 : null; return <li key={`${w.symbol}${w.tf}`} className="card"><a href={`/trade?s=${w.symbol}&tf=${w.tf}&v=chart`}><Coin symbol={w.symbol} size={26} /><span className="a24-wn"><b>{w.symbol.replace("USDT", "")}</b> <span className={`bp-side ${L ? "l" : "s"}`}>{L ? "Long" : "Short"}</span> <small className="mt">{TF_LABEL[w.tf]}</small><small>{AI24_SETUP[w.setup]}{w.counter ? " (contra-tendência)" : ""}</small></span><span className="a24-wr"><b>{inz ? "Passou do gatilho, falta fechar" : dist === null ? "—" : `a ${n2(Math.abs(dist))}% do gatilho`}</b><small className="mt">Entra se fechar {L ? "acima de" : "abaixo de"} {px(L ? w.high : w.low)}</small></span></a></li>; })}</ul> : <div className="card empty"><b>Nenhum setup se formando agora.</b><span>Ela relê cada moeda quando fecha a vela de 1h e a de 4h.</span></div>)}

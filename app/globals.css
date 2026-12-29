@@ -2295,6 +2295,11 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
 .av-i{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}.av:has(.av-i){overflow:hidden;padding:0}.ph-e{display:grid;gap:6px;margin-top:12px}.ph-e p{margin:0}
 .cm-wel{display:grid;gap:12px;margin-bottom:18px;padding:22px}.cm-wel h2,.cm-wel p{margin:0}.cm-wel p{line-height:1.5}@media(max-width:900px){.cm-wel.in{display:none}}
 .cm-av.lk{background:var(--sf2);color:var(--mt)}.cm-lk{flex:1;display:grid;align-content:center;justify-items:center;gap:12px;padding:32px 22px;text-align:center}.cm-lk>span{display:grid;place-items:center;width:64px;height:64px;border-radius:20px;background:var(--gd);color:var(--g-tx)}.cm-lk h3,.cm-lk p{margin:0}.cm-lk p{max-width:420px;color:var(--mt);line-height:1.5}
+/* Trade mostrado no gráfico */
+.tb-i{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px;padding:8px 6px 8px 14px;border:1px solid var(--bd);border-radius:14px;background:var(--sf);font-size:13.5px}.tb-i span{flex:1 1 190px;color:var(--mt)}.tb-m{display:flex;flex-wrap:wrap;gap:6px}.tb-w{--w:#3FF0A8;border:1px solid var(--w);border-radius:99px;padding:3px 11px;background:color-mix(in srgb,var(--w) 16%,transparent);color:var(--tx);font:600 12.5px/1.4 inherit;font-family:inherit}.tb-w.claude{--w:#FFAE8A}.tb-w.ia24{--w:#7CC0FF}.tb-w.vip{--w:#FFD060}button.tb-w{min-height:32px;cursor:pointer}button.tb-w[aria-pressed=false]{background:none;color:var(--mt);border-color:var(--bd2)}
+@media(max-width:430px){header.hdr .um .row{gap:0!important}header.hdr .um-btn.ic{min-width:18px!important;width:18px!important}}
+.cld-w .cld-item{padding:14px;border:0}
+:root[data-theme=light] .bp-side.l{color:#0B6B3C}:root[data-theme=light] .bp-side.s{color:#A81E33}.bp-kv dd small{opacity:1}
 /* App instalado no celular: a página em si não rola, só o miolo (.app-sc). No iPhone, quando a página inteira rola, o sistema às vezes perde a posição
    dos itens fixos e a barra de baixo sobe junto com o conteúdo. Aqui ela é o último item da coluna, então não tem como sair do rodapé.
    Sem overscroll, a tela também não é puxada para os lados nem além das bordas. */

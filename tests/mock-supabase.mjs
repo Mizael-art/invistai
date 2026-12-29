@@ -427,6 +427,8 @@ http.createServer(async (req, res) => {
     if (u.pathname.endsWith("runs")) return send(200, A.runs); if (u.pathname.endsWith("state")) return send(200, Object.entries(A.state).map(([key, value]) => ({ key, value })));
     const st = u.searchParams.get("status") || ""; return send(200, A.t.filter((x) => (mx || x.status !== "open") && (st.startsWith("eq.") ? x.status === st.slice(3) : st.startsWith("neq.") ? x.status !== st.slice(4) : true)));
   }
+  if (u.pathname === "/rest/v1/rpc/method_trades") { const sub = subOf(req), b = await readBody(req); if (!sub) return send(403, { code: "42501", message: "nao autorizado" }); if (!isMax(sub) && !admins.has(sub)) return send(200, []);
+    return send(200, b.p_symbol === "BTCUSDT" ? [{ m: "claude", side: "short", entry: 47879.43, stop: 50030, target: null, trail: 50030, opened: Date.UTC(2026, 11, 28, 8, 2) }] : b.p_symbol === "ONDOUSDT" ? [{ m: "ia24", side: "short", entry: 0.1573, stop: 0.1715, target: 0.1148, trail: 0.155433, opened: Date.UTC(2026, 11, 25, 16, 2) }, { m: "vip", side: "short", entry: 0.16, stop: 0.172, target: 0.12, trail: null, opened: Date.UTC(2026, 11, 26, 16, 2) }] : []); }
   // bot simulado (espelho em memória das funções 24)
   if (u.pathname === "/rest/v1/rpc/owner_alerts") return send(200, []);
   if (u.pathname === "/rest/v1/rpc/ai24_signals") return send(200, []);

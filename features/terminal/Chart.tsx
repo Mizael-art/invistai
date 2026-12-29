@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { CandlestickSeries, ColorType, createChart, CrosshairMode, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type UTCTimestamp } from "lightweight-charts";
 import { LIVE, type ChartRead } from "@/lib/trading/chartRead";
 import { AHEAD, drawRead } from "./drawRead";
+import { barMs, boxIndex, type TradeBox } from "@/lib/tradeBox";
+import { closedAhead, OPEN_AHEAD, TradePrimitive, type BoxData } from "./tradePrimitive";
 import { decimals, ema, INTERVALS, type Candle, type IntervalKey } from "@/lib/futures/market";
 
 export interface Level { price: number; kind: "entry" | "sl" | "tp" | "liq" | "draft-sl" | "draft-tp" | "draft-entry" | "draw"; label: string }
@@ -10,7 +12,6 @@ const COL: Record<Level["kind"], string> = { entry: "#60A5FA", sl: "#FF6474", tp
 /** Leitura da IA desenhada sobre as velas; `clock.t` (ms) só anda enquanto o gráfico está desenhando na tela, então nada é pulado em aparelho lento ou aba fechada. */
 export interface Overlay { read: ChartRead; clock: { t: number }; hist?: { bars: number; all: { n: number } } | null; tag?: string }
 const css = (v: string, f: string) => (typeof window === "undefined" ? f : getComputedStyle(document.documentElement).getPropertyValue(v).trim() || f);
-const sec = (ms: number) => Math.floor(ms / 1000) as UTCTimestamp;
 
 /** Nível que o usuário arrasta pela etiqueta à esquerda do gráfico. */
 export interface Handle { id: string; price: number; label: string; tone: "sl" | "tp" | "entry" }
@@ -18,15 +19,18 @@ export interface Handle { id: string; price: number; label: string; tone: "sl" |
 const EMAS = [["#F5A623", 7], ["#60A5FA", 14], ["#C084FC", 28], ["#F472B6", 50], ["#E5E7EB", 200]] as const;
 /** Gráfico de velas reais (Bybit) com volume, EMA 7/14/28 e 50/200, linhas de posição/stop/alvo/liquidação e linhas horizontais desenhadas pelo usuário.
  *  Rolando para a esquerda carrega o histórico anterior. */
-export function Chart({ symbol, interval, onInterval, tick, last, levels, onPickPrice, drawMode = false, onDraw, handles, onHandle, overlay = null, onClearOverlay }: {
+export function Chart({ symbol, interval, onInterval, tick, last, levels, onPickPrice, drawMode = false, onDraw, handles, onHandle, overlay = null, onClearOverlay, trade = null, focus = 0, who = null, soft = false }: {
   symbol: string; interval: IntervalKey; onInterval: (i: IntervalKey) => void; tick: number; last: Candle | null; levels: Level[];
   onPickPrice?: (p: number) => void; drawMode?: boolean; onDraw?: (p: number) => void; handles?: Handle[]; onHandle?: (id: string, price: number) => void;
   overlay?: Overlay | null; onClearOverlay?: () => void;
+  /** trade para mostrar como caixa de ganho e perda; `focus` muda para centralizar de novo */ trade?: TradeBox | null; focus?: number; who?: BoxData["who"]; soft?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null); const chart = useRef<IChartApi | null>(null);
   const cs = useRef<ISeriesApi<"Candlestick"> | null>(null); const vs = useRef<ISeriesApi<"Histogram"> | null>(null); const es = useRef<ISeriesApi<"Line">[]>([]);
+  // o gráfico só sabe escrever a hora de Londres: as velas entram já no relógio do aparelho (menos no diário, que é por data)
+  const shift = useRef(0); const sec = (ms: number) => (Math.floor(ms / 1000) + shift.current) as UTCTimestamp;
   const data = useRef<Candle[]>([]); const lines = useRef<IPriceLine[]>([]); const loadingOld = useRef(false); const noMore = useRef(false);
-  const [state, setState] = useState<"loading" | "ok" | "error">("loading"); const [showEma, setShowEma] = useState(true); const [showLong, setShowLong] = useState(true); const emaOn = (k: number) => (k < 3 ? showEma : showLong); const [showVol, setShowVol] = useState(true);
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading"); const [showEma, setShowEma] = useState(!trade || soft); const [showLong, setShowLong] = useState(true); const emaOn = (k: number) => (k < 3 ? showEma : showLong); const [showVol, setShowVol] = useState(true);
   const [free, setFree] = useState(false); const auto = () => { chart.current?.priceScale("right").applyOptions({ autoScale: true }); setFree(false); };
   const [ohlc, setOhlc] = useState<Candle | null>(null);
   const cb = useRef({ onPickPrice, drawMode, onDraw }); cb.current = { onPickPrice, drawMode, onDraw };
@@ -41,6 +45,12 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
   const hKey = hs.current.map((h) => h.price).join();
   useEffect(() => { if (hasHandles && !drag.current) cs.current?.applyOptions({}); }, [hKey, hasHandles]);
   const moveTo = (e: React.PointerEvent) => { const r = box.current?.getBoundingClientRect(); if (!r || !drag.current) return; const p = cs.current?.coordinateToPrice(Math.min(Math.max(e.clientY - r.top, 2), r.height - 28)); if (p != null && p > 0) onHandle?.(drag.current, p); };
+
+  // caixa do trade: desenhada pelo próprio gráfico, então acompanha zoom e arrasto sem custo extra
+  const bx = useRef<BoxData | null>(null); bx.current = trade ? { box: trade, candles: data.current, bar: barMs(interval), dp: decimals(tick), text: css("--text-primary", "#F4FAF7"), bg: css("--surface", "#0A0E0D"), who, soft } : null; const prim = useRef<TradePrimitive | null>(null);
+  const frame = () => { const b = bx.current, d = data.current, c = chart.current; if (!b || !c || !d.length) return; const last = d.length - 1, i0 = Math.max(boxIndex(d, b.box.openedAt, b.bar), 0), ie = b.box.closedAt ? boxIndex(d, b.box.closedAt, b.bar) : last, i1 = ie + (b.box.closedAt ? closedAhead(ie - i0) : OPEN_AHEAD), n = i1 - i0, pad = Math.max(8, n * 0.35, (36 - n) / 2); auto(); c.timeScale().setVisibleLogicalRange({ from: i0 - pad, to: i1 + pad * 0.4 }); };
+  useEffect(() => { const s = cs.current; if (!s || !trade || state !== "ok") return; const p = new TradePrimitive(() => (bx.current ? { ...bx.current, candles: data.current } : null)); prim.current = p; s.attachPrimitive(p); return () => { prim.current = null; try { s.detachPrimitive(p); } catch { /* gráfico já removido */ } }; }, [trade, state]);
+  useEffect(() => { if (trade && !soft && state === "ok") frame(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [trade?.openedAt, trade?.entry, focus, soft, state]);
 
   // desenhos da IA: tela transparente por cima, redesenhada só quando algo muda (animação, zoom, preço)
   const ov = useRef<Overlay | null>(null); ov.current = overlay && overlay.read.symbol === symbol && overlay.read.interval === interval ? overlay : null; const cvs = useRef<HTMLCanvasElement>(null); const [drawn, setDrawn] = useState(false); const hasOv = !!ov.current && state === "ok"; const emaWas = useRef<boolean | null>(null);
@@ -103,10 +113,13 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
 
   // carrega histórico ao trocar de contrato/tempo
   useEffect(() => {
-    let off = false; auto(); setState("loading"); data.current = []; noMore.current = false;
+    let off = false; auto(); setState("loading"); data.current = []; noMore.current = false; shift.current = interval === "D" ? 0 : -new Date().getTimezoneOffset() * 60;
     const dp = decimals(tick); cs.current?.applyOptions({ priceFormat: { type: "price", precision: dp, minMove: tick || 0.01 } });
-    fetch(`/api/futures/kline?symbol=${symbol}&interval=${interval}&limit=500`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: { candles: Candle[] }) => {
-      if (off) return; data.current = j.candles; paint(); chart.current?.timeScale().scrollToRealTime(); setOhlc(j.candles.at(-1) ?? null); setState(j.candles.length ? "ok" : "error");
+    fetch(`/api/futures/kline?symbol=${symbol}&interval=${interval}&limit=500`).then((r) => (r.ok ? r.json() : Promise.reject())).then(async (j: { candles: Candle[] }) => {
+      // trade antigo: busca velas até a hora em que ele abriu (no máximo mais 4 páginas)
+      const from = bx.current?.soft ? undefined : bx.current?.box.openedAt; let all = j.candles;
+      for (let k = 0; from && k < 4 && !off && all.length && all[0].t > from - 20 * barMs(interval); k++) { const o = await fetch(`/api/futures/kline?symbol=${symbol}&interval=${interval}&limit=500&end=${all[0].t - 1}`).then((x) => x.json()).catch(() => ({})) as { candles?: Candle[] }, older = (o.candles ?? []).filter((c) => c.t < all[0].t); if (!older.length) break; all = [...older, ...all]; }
+      if (off) return; data.current = all; paint(); chart.current?.timeScale().scrollToRealTime(); setOhlc(all.at(-1) ?? null); setState(all.length ? "ok" : "error");
     }).catch(() => !off && setState("error"));
     const ts = chart.current?.timeScale();
     const onRange = (r: { from: number; to: number } | null) => {
@@ -129,6 +142,7 @@ export function Chart({ symbol, interval, onInterval, tick, last, levels, onPick
     if (!last || !cs.current || !data.current.length) return; const d = data.current; const tail = d.at(-1)!;
     if (last.t < tail.t) return; if (last.t === tail.t) d[d.length - 1] = last; else d.push(last);
     cs.current.update({ time: sec(last.t), open: last.o, high: last.h, low: last.l, close: last.c });
+    prim.current?.refresh();
     if (showVol) vs.current?.update({ time: sec(last.t), value: last.v, color: last.c >= last.o ? "rgba(32,201,151,.35)" : "rgba(255,100,116,.35)" });
     if (showEma || showLong) { const closes = d.map((x) => x.c); EMAS.forEach(([, len], i) => { if (!emaOn(i)) return; const v = ema(closes, len).at(-1); if (v != null) es.current[i]?.update({ time: sec(last.t), value: v }); }); }
     // eslint-disable-next-line react-hooks/exhaustive-deps

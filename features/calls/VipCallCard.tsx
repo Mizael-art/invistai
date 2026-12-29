@@ -3,7 +3,7 @@ import { Coin } from "@/components/ui/Coin";
 import { Icon } from "@/components/ui/Icon";
 import { clock, type Lang } from "@/lib/format";
 import { movePct, targets, type VipCall } from "@/lib/calls";
-import { callContract, tradeHref } from "@/lib/callView";
+import { callBoxHref, callContract, tradeHref } from "@/lib/callView";
 import { CallLive } from "./CallLive";
 import { lv, sgn } from "./CallCard";
 
@@ -13,7 +13,7 @@ export function spanText(from: string, to: number): string { const m = Math.max(
 /** Call do assinante: fechada mostra o essencial (ROI, régua e preços); aberta explica onde entrar, onde parar e onde lucrar.
  *  Na lista ela abre no toque; na página da call (sem href) já vem aberta. */
 export function VipCallCard({ c, l, lang, href }: { c: VipCall; l: Record<string, string>; lang: Lang; href?: string }) {
-  const tps = targets(c), pt = lang === "pt", up = c.direction === "long", active = c.status === "active", go = active ? tradeHref(c) : null, res = c.gross_result_pct ?? 0;
+  const tps = targets(c), pt = lang === "pt", up = c.direction === "long", active = c.status === "active", go = active ? tradeHref(c) : null, see = callBoxHref(c), res = c.gross_result_pct ?? 0;
   const st = active ? ["live", pt ? "Ativa" : "Active"] : c.status === "canceled" ? ["cx", l["cv.st.canceled"]] : c.status === "draft" ? ["cx", l["cv.st.draft"]] : c.close_reason === "stop" ? ["neg", "Stop"] : [res > 0 ? "pos" : res < 0 ? "neg" : "cx", l["cv.st.closed"]];
   const head = <CallLive symbol={callContract(c)} direction={c.direction} entry={c.entry} stop={c.stop} tps={tps} hit={c.targets_hit} leverage={c.leverage} active={active} exit={c.status === "closed" ? c.exit_price : null} result={c.status === "closed" ? c.gross_result_pct : null} lang={lang} fold={!!href}
     time={spanText(c.published_at ?? c.created_at, active ? Date.now() : Date.parse(c.closed_at ?? c.updated_at))}
@@ -26,7 +26,7 @@ export function VipCallCard({ c, l, lang, href }: { c: VipCall; l: Record<string
       <div className="st"><dt>{pt ? "Stop (sai no prejuízo)" : "Stop (exit at a loss)"}</dt><dd className="num">{lv(c.stop, lang)} <small>{sgn(movePct(c, c.stop), lang)}</small></dd></div>
       {tps.map((t, i) => <div key={i} className={`tp${c.targets_hit > i ? " ok" : ""}`}><dt>TP{i + 1}{i === 0 ? (pt ? " (sai no lucro)" : " (take profit)") : ""}{c.targets_hit > i ? (pt ? " ✓ atingido" : " ✓ hit") : ""}</dt><dd className="num">{lv(t, lang)} <small>{sgn(movePct(c, t), lang)}</small></dd></div>)}
     </dl>
-    {(go || href) && <div className="vc-a">{go && <Link href={go} className="btn" data-testid="cv-trade"><Icon name="candles" size={18} />{pt ? "Operar esta call" : "Trade this call"}</Link>}{href && <Link href={href} className="btn s" data-testid="cv-open">{pt ? "Ver detalhes" : "Details"}</Link>}</div>}
+    {(go || see || href) && <div className="vc-a">{go && <Link href={go} className="btn" data-testid="cv-trade"><Icon name="candles" size={18} />{pt ? "Operar esta call" : "Trade this call"}</Link>}{see && <a href={see} className="btn s" data-testid="cv-chart">{pt ? "Ver no gráfico" : "See on chart"}</a>}{href && <Link href={href} className="btn s" data-testid="cv-open">{pt ? "Ver detalhes" : "Details"}</Link>}</div>}
   </div>);
   return href ? <details className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}><summary>{head}</summary>{body}</details> : <article className={`vc ${c.direction}`} data-testid="cv-card" data-status={c.status}>{head}{body}</article>;
 }

@@ -1,4 +1,5 @@
 /** Dados e contas da aba Claude (mesa simulada). Sem rede. */
+import { boxHref, type Method } from "@/lib/tradeBox";
 export type Pos = { moeda: string; lado: 1 | -1; entrada: number; agora: number; stop: number; stop0: number; alvo: number | null; qtd: number; risco: number; setup: string; em: number; funding?: number };
 export type Closed = Pos & { saida: number; saiuEm: number; pnl: number; r: number; motivo: string };
 export type Acc = { caixa: number; abertas: Pos[]; fechadas: Closed[] };
@@ -8,6 +9,9 @@ export type ScalpTrade = { lado: 1 | -1; entrada: number; saida: number; em: num
 export type ScalpAcc = { inicio: number; caixa: number; topo: number; parado: boolean };
 export type Scalp = { desde: number; contas: { cfd: ScalpAcc; bybit: ScalpAcc }; aberta: { lado: 1 | -1; entrada: number; stop: number; em: number; fim: number; agora?: number } | null; fechadas: ScalpTrade[] };
 export type Desk = { /** só o que já terminou (planos sem acesso ao vivo) */ historico?: boolean; scalp?: Scalp | null; scalpB?: Scalp | null; atualizado: string | null; parada: unknown; ligada: boolean; saude: { ok: boolean; falhas: string[] } | null; contas: Record<string, Acc>; claude: { vigias: Watch[]; chamadas: CallLog[] } | null; sessoes: Record<string, string>; curva: [number, Record<string, number>][] };
+
+/** Abre o gráfico com a caixa do trade (entrada, stop, alvo e saída). */
+export const posHref = (p: Pos & Partial<Closed>, m?: Method) => boxHref(p.moeda, { side: p.lado > 0 ? "long" : "short", entry: p.entrada, stop: p.stop0 || p.stop, target: p.alvo, openedAt: p.em, exit: p.saida ?? null, closedAt: p.saiuEm ?? null, trail: p.saiuEm ? null : p.stop }, undefined, m);
 
 const FEE = 0.00055;
 /** Resultado de uma posição aberta se saísse no preço de agora, já com as taxas (mesma conta do motor). */

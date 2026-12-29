@@ -1,3 +1,4 @@
+import { boxHref } from "@/lib/tradeBox";
 import type { VipCall } from "@/lib/calls";
 type C = Pick<VipCall, "direction" | "entry" | "stop" | "leverage"> & { tps: number[] };
 export interface CallNow { entryAt: number; tpsAt: number[]; nowAt: number | null; move: number | null; state: "for" | "against" | "entry" | "stop" | null }
@@ -14,6 +15,11 @@ export const callContract = (c: Pick<VipCall, "symbol" | "market">): string | nu
 export function tradeHref(c: Pick<VipCall, "symbol" | "market" | "direction" | "entry" | "stop" | "tp1" | "leverage">): string | null {
   const s = callContract(c); if (!s || c.market !== "crypto_futures") return null;
   return `/trade?${new URLSearchParams({ s, lado: c.direction, en: String(c.entry), sl: String(c.stop), tp: String(c.tp1), ...(c.leverage ? { lev: String(c.leverage) } : {}) })}`;
+}
+/** Gráfico com a caixa da call: da publicação até o fechamento, com o último alvo. */
+export function callBoxHref(c: Pick<VipCall, "symbol" | "market" | "direction" | "entry" | "stop" | "tp1" | "tp2" | "tp3" | "tp4" | "status" | "exit_price" | "published_at" | "created_at" | "closed_at">): string | null {
+  const s = callContract(c); if (!s || c.market !== "crypto_futures" || (c.status !== "active" && c.status !== "closed")) return null; const closed = c.status === "closed"; if (closed && (!c.exit_price || !c.closed_at)) return null;
+  return boxHref(s, { side: c.direction, entry: c.entry, stop: c.stop, target: c.tp4 ?? c.tp3 ?? c.tp2 ?? c.tp1, openedAt: c.published_at ?? c.created_at, exit: closed ? c.exit_price : null, closedAt: closed ? c.closed_at : null }, undefined, "vip");
 }
 /** Lê o preenchimento vindo do link; ignora tudo se algum nível for inválido. */
 export function readTradePrefill(get: (k: string) => string | null) {
