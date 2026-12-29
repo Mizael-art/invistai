@@ -21,7 +21,8 @@ export const SLIP_PCT = 0.1;
 const dec = (step: number) => { if (!(step > 0)) return 8; const t = step.toString(); const m = t.match(/e-(\d+)$/); if (m) return Math.min(12, +m[1] + ((t.split("e")[0].split(".")[1] ?? "").length)); return Math.min(12, (t.split(".")[1] ?? "").length); };
 const floorTo = (v: number, step: number) => (step > 0 ? Math.floor(v / step + 1e-9) * step : v);
 const roundTo = (v: number, step: number, mode: "floor" | "ceil" | "round") => (step > 0 ? Math[mode](v / step - (mode === "ceil" ? 1e-9 : mode === "floor" ? -1e-9 : 0)) * step : v);
-export const fmtNum = (v: number, step: number) => v.toFixed(dec(step)).replace(/\.?0+$/, "") || "0";
+/** Escreve o número para a corretora. Só tira zeros depois da vírgula: 73700 com lote de 100 tem de sair "73700", nunca "737". */
+export const fmtNum = (v: number, step: number) => { const t = v.toFixed(dec(step)); return t.includes(".") ? t.replace(/\.?0+$/, "") : t; };
 
 export interface Plan { req: OrderReq; ref: number; mark: number; rules: SymbolRules; qty: number; estLoss: number; notional: number; fmt: { qty: string; price: string | null; sl: string | null; tp: string | null } }
 export type Check = { ok: true; plan: Plan } | { ok: false; reason: string };

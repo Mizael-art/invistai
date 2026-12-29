@@ -64,3 +64,10 @@ describe("robôs", () => {
   });
   it("em cruzada com posição aberta: não abre, mas fecha", async () => { open("BTCUSDT"); const ex = alwaysIsolated(bybitBot(by)); await expect(ex.order(ord())).rejects.toThrow("isolada"); expect(opened()).toBe(1); await ex.order(ord({ side: "sell", reduceOnly: true })); expect(opened()).toBe(2); });
 });
+
+describe("quantidade escrita para a corretora", () => {
+  it("número inteiro não perde os zeros do fim (73.700 moedas não viram 737)", async () => {
+    const { fmtNum } = await import("@/lib/broker/execute");
+    for (const [v, step, out] of [[73700, 100, "73700"], [120, 1, "120"], [1000, 1, "1000"], [90000, 10, "90000"], [120, 0.1, "120"], [12.5, 0.1, "12.5"], [0.0120, 0.0001, "0.012"], [0.003292, 0.000001, "0.003292"], [0, 1, "0"]] as const) expect(fmtNum(v, step)).toBe(out);
+  });
+});
