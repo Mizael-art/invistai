@@ -1,10 +1,22 @@
 import type { ReactNode } from "react";
 import { openPnl, posHref, type Closed, type Pos } from "@/features/claude/desk";
-import { ago, TradeCard } from "./TradeCard";
+import { callHref } from "@/lib/tradeBox";
+import { ago, price, signed, TradeCard } from "./TradeCard";
 
 const WHY: Record<string, string> = { stop: "Stop", "stop movel": "Stop móvel", alvo: "Alvo", tempo: "Prazo", "meta do mes": "Meta do mês", "stop do mes": "Stop do mês" };
-/** Trade da Claude ou do Bot, como o motor grava, no cartão padrão. */
-export function PosCard({ p, now, m, children }: { m: "claude" | "bot"; p: Pos & Partial<Closed> & { margem?: number; alav?: number }; now: number; children?: ReactNode }) {
-  const cl = p.saiuEm != null && p.saida != null, stop0 = p.stop0 || p.stop || NaN, why = WHY[p.motivo ?? ""] ?? p.motivo ?? "Encerrado";
-  return <TradeCard testid={cl ? "pos-closed" : "pos-open"} t={{ symbol: p.moeda, side: p.lado > 0 ? "long" : "short", closed: cl, time: cl ? `${why.charAt(0).toUpperCase()}${why.slice(1)} · ${ago(p.saiuEm!, now)}` : ago(p.em, now), badge: { text: "Conta simulada" }, entry: p.entrada, mark: cl ? p.saida! : p.agora, stop0, stop: p.stop || stop0, target: p.alvo, money: cl ? p.pnl ?? null : openPnl(p), unit: "US$", margin: p.margem, lev: p.alav, risk: p.risco, chart: posHref(p, m) }}>{children}</TradeCard>;
+const usd = (v: number) => `US$ ${Math.abs(v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, when = (t: number) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Bahia", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(t);
+/** Trade da Claude ou do Bot, como o motor grava, no mesmo cartão da IA 24h: motivo, "Ver a análise", gráfico e, para o administrador, postar como call. */
+export function PosCard({ p, now, m, admin = false, children }: { m: "claude" | "bot"; admin?: boolean; p: Pos & Partial<Closed> & { margem?: number; alav?: number; nota?: number; melhor?: number; valor?: number }; now: number; children?: ReactNode }) {
+  const cl = p.saiuEm != null && p.saida != null, stop0 = p.stop0 || p.stop || NaN, stop = p.stop || stop0, why = WHY[p.motivo ?? ""] ?? p.motivo ?? "Encerrado", L = p.lado > 0, d = p.lado, side = L ? "long" as const : "short" as const, risk = Math.abs(p.entrada - stop0), r = (v: number) => (d * (v - p.entrada)) / risk, best = p.melhor && risk > 0 ? r(p.melhor) : null, moved = Math.abs(stop - stop0) > p.entrada * 1e-7;
+  const head = m === "bot" ? [p.setup || "Tendência", "no 4h", ...(p.nota ? [`· contexto ${p.nota} de 5`] : [])] : ["Análise da Claude", "confirmada duas vezes"];
+  return <TradeCard testid={cl ? "pos-closed" : "pos-open"} actions={admin && !cl ? <a className="btn s sm" href={callHref(p.moeda, { stop, target: p.alvo, lev: p.alav })} data-testid="pos-call">Postar como call</a> : null}
+    t={{ symbol: p.moeda, side, closed: cl, time: cl ? `${why.charAt(0).toUpperCase()}${why.slice(1)} · ${ago(p.saiuEm!, now)}` : ago(p.em, now), badge: { text: "Na conta" }, entry: p.entrada, mark: cl ? p.saida! : p.agora, stop0, stop, target: p.alvo, money: cl ? p.pnl ?? null : openPnl(p), unit: "US$", margin: p.margem, lev: p.alav, risk: p.risco, chart: posHref(p, m) }}>
+    <p className="a24-set"><b>{head[0]}</b> {head.slice(1).join(" ")}</p>
+    <div className="a24-c">{children ?? <p style={{ margin: 0 }}>{cl ? `${L ? "Comprou" : "Vendeu"} em ${price(p.entrada)} e saiu em ${price(p.saida!)}.` : `${L ? "Comprou" : "Vendeu"} em ${price(p.entrada)}. ${moved ? `O stop já andou para ${price(stop)}` : `Se errar, sai em ${price(stop)}`}; se o preço andar a favor, o stop acompanha.`}</p>}</div>
+    <details className="a24-d" data-testid="pos-more"><summary>Ver a análise</summary>
+      <p><b>Entrada:</b> {when(p.em)}, {L ? "compra (ganha se o preço subir)" : "venda (ganha se o preço cair)"}.</p>{cl && <p><b>Saída:</b> {when(p.saiuEm!)}, {why.toLowerCase()}.</p>}
+      {stop0 > 0 && <p><b>Stop inicial:</b> {price(stop0)}, a {Math.abs(((stop0 - p.entrada) / p.entrada) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% da entrada{p.risco ? `, perda de cerca de ${usd(p.risco)}` : ""}.</p>}
+      <p><b>Alvo:</b> {p.alvo ? price(p.alvo) : "sem alvo fixo. O lucro corre e o stop móvel fecha o trade"}.</p>{!!p.valor && <p><b>Tamanho:</b> {usd(p.valor)}{p.margem ? `, com ${usd(p.margem)} de margem` : ""}.</p>}
+      {best !== null && best > 0.05 && <p className="mt">No melhor momento o ganho foi de {signed(best, 1)} vez o risco.</p>}</details>
+  </TradeCard>;
 }

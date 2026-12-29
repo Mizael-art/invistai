@@ -18,6 +18,12 @@ export function ScrollKeeper() {
     window.addEventListener("popstate", pop); document.addEventListener("scroll", save, { capture: true, passive: true });
     return () => { window.removeEventListener("popstate", pop); document.removeEventListener("scroll", save, true); };
   }, []);
+  // iPhone com o app instalado: se a tela informada continuar menor que a real, a barra de baixo tira a própria folga (ver data-vgap no globals.css)
+  useEffect(() => {
+    if (!(navigator as { standalone?: boolean }).standalone) return; const d = document.documentElement;
+    const see = () => { const g = window.innerHeight > window.innerWidth ? window.screen.height - window.innerHeight : 0; if (g > 20 && g < 90) d.dataset.vgap = String(g); else delete d.dataset.vgap; };
+    see(); const t = setTimeout(see, 600); window.addEventListener("resize", see); return () => { clearTimeout(t); window.removeEventListener("resize", see); };
+  }, []);
   useIso(() => {
     if (key.current === path) return;
     key.current = path; const back = popped.current; popped.current = false;

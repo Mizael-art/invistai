@@ -7,7 +7,7 @@ import { Markdown } from "@/features/ai/Markdown";
 import { ACCOUNT, type Odds, type Overview, type Plan } from "@/lib/ai24/engine";
 import { TF_LABEL, type Section, type Side } from "@/lib/trading/chartRead";
 import { ago, price as px, signed as sg, TradeCard } from "@/features/methods/TradeCard";
-import { boxHref } from "@/lib/tradeBox";
+import { boxHref, callHref } from "@/lib/tradeBox";
 import { AI24_SETUP, type Ai24Setup } from "@/lib/ai24/labels";
 
 type Tf = "60" | "240";
@@ -27,7 +27,7 @@ const endOf = (t: Trade) => (t.status === "stop" && t.r !== null && +t.r > 0 ? "
 
 function Card({ t, live, open, admin }: { t: Trade; live: number | null; open: boolean; admin: boolean }) {
   const L = t.side === "long", d = L ? 1 : -1, e = +t.entry, cl = t.status !== "open", mark = cl ? +t.exit! : live ?? (t.last_price ? +t.last_price : null), r = cl ? +t.r! : mark ? ((mark - e) * d) / Math.abs(e - +t.stop) : null, money = t.approved && r !== null ? (cl ? +t.pnl! : r * +t.risk_usd) : null, sim = r === null ? null : (r * ACCOUNT.start * ACCOUNT.riskPct) / 100, a = t.analysis, o = a.odds, mv = !!a.exit;
-  return <TradeCard id={`t-${t.id}`} testid={cl ? "a24-closed" : "a24-open"} chartTest="a24-chart" actions={admin && !cl ? <a className="btn s sm" href={`/admin/calls/nova?s=${t.symbol}`}>Postar como call</a> : null}
+  return <TradeCard id={`t-${t.id}`} testid={cl ? "a24-closed" : "a24-open"} chartTest="a24-chart" actions={admin && !cl ? <a className="btn s sm" href={callHref(t.symbol, { stop: mv && t.trail ? +t.trail : +t.stop, target: +t.target, lev: ACCOUNT.leverage })}>Postar como call</a> : null}
     t={{ symbol: t.symbol, side: t.side, closed: cl, time: cl ? `${endOf(t)} · ${ago(t.closed_at!)}` : ago(t.opened_at), badge: { text: t.approved ? "Na conta" : "Só observação", warn: !t.approved }, entry: e, mark, stop0: +t.stop, stop: mv && t.trail ? +t.trail : +t.stop, target: +t.target, targetLabel: mv ? "Objetivo" : "Alvo", money, margin: t.approved ? +t.margin_usd : null, lev: ACCOUNT.leverage, risk: t.approved ? +t.risk_usd : null,
       chart: boxHref(t.symbol, { side: t.side, entry: t.entry, stop: t.stop, target: t.target, openedAt: t.opened_at, exit: cl ? t.exit : null, closedAt: cl ? t.closed_at : null, trail: mv ? t.trail : null }, t.tf, "ia24") }}>
     <p className="a24-set"><b>{AI24_SETUP[t.setup]}</b> no {TF_LABEL[t.tf]} · confiança {t.confidence}</p>

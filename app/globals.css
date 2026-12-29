@@ -1459,9 +1459,10 @@ main>.tt{max-height:none!important;overflow:visible!important;background:none!im
 
 /* Barra inferior mais baixa e plana (como Bybit): sem botão central saltado, menos espaço sob os rótulos */
 @media (max-width:860px){
-  :root{--bn-safe:max(6px,calc(env(safe-area-inset-bottom,0px) - 14px))}
+  :root{--bn-safe:max(5px,calc(env(safe-area-inset-bottom,0px) - 18px))}
   #bn{padding:2px 4px var(--bn-safe)!important;align-items:stretch!important}
-  #bn a,#bn button{min-height:50px!important;padding:5px 2px 2px!important;gap:2px!important;font-size:11px}
+  #bn a,#bn button{min-height:46px!important;padding:4px 2px 1px!important;gap:1px!important;font-size:11px}
+  html[data-vgap]{--bn-safe:2px} /* a faixa vazia já afasta do traço do iPhone */
   .bn-fab{width:auto!important;height:auto!important;margin:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:inherit}
   #bn .bn-c svg{color:inherit!important}#bn .bn-c.on svg,#bn .bn-c.on{color:var(--g-tx)!important}
   #bn a.on span:after{content:none!important}
@@ -2162,7 +2163,7 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
 @media (max-width:360px){.ai-cta{max-width:100%;padding-inline:14px!important;font-size:13.5px}.ast-24,.as-24{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media (max-width:360px){.kv24{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Barra de baixo: a IA no centro, num círculo com a cor do app. Onde já existe algo colado na barra (caixa da IA, botões de compra), o círculo não sobe */
-@media (max-width:860px){#bn .bn-c .bn-fab{display:grid!important;place-items:center;width:54px!important;height:54px!important;margin:-20px auto 0!important;border-radius:50%!important;background:var(--g)!important;box-shadow:0 0 0 5px var(--bg)!important;transition:transform .15s}
+@media (max-width:860px){#bn .bn-c .bn-fab{display:grid!important;place-items:center;width:48px!important;height:48px!important;margin:-18px auto 0!important;border-radius:50%!important;background:var(--g)!important;box-shadow:0 0 0 5px var(--bg)!important;transition:transform .15s}
   #bn .bn-c .bn-fab svg,#bn .bn-c.on .bn-fab svg{width:26px;height:26px;color:var(--on)!important;filter:none!important}#bn .bn-c .bn-fab svg path{fill:none!important}#bn .bn-c{gap:1px!important;color:var(--g-tx)!important}#bn .bn-c:active .bn-fab{transform:scale(.94)}#bn .bn-c::before{content:none!important}
   html:has(:is(.ai-wrap,.bx-bar)) #bn .bn-c{align-content:center}html:has(:is(.ai-wrap,.bx-bar)) #bn .bn-c .bn-fab{width:46px!important;height:46px!important;margin:0 auto!important;box-shadow:none!important}html:has(:is(.ai-wrap,.bx-bar)) #bn .bn-c>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 /* Desempenho da conta */
@@ -2305,7 +2306,8 @@ html:has(.ai-wrap){overflow:hidden;overscroll-behavior:none}html:has(.ai-wrap) :
    Sem overscroll, a tela também não é puxada para os lados nem além das bordas. */
 @media (max-width:860px) and (display-mode:standalone){
   html,.app-sc{overscroll-behavior:none}
-  html:has(#bn){overflow:hidden}html:has(#bn) body{min-height:0}
+  /* iPhone: com a barra do relógio transparente, o sistema às vezes conta a tela sem ela e sobra uma faixa vazia embaixo. Página um pouco mais alta que a tela faz ele usar a altura toda. */
+  html:has(#bn){overflow:hidden;min-height:calc(100% + env(safe-area-inset-top,0px))}html:has(#bn) body{min-height:calc(100vh + env(safe-area-inset-top,0px))}
   .app{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;bottom:0;display:flex;flex-direction:column;min-height:0}
   .app-sc{flex:1 1 0;min-height:0;overflow-x:hidden;overflow-y:auto}
   #bn{position:relative;flex:none;margin-top:auto}

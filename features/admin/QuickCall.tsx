@@ -1,6 +1,6 @@
 "use client";
 import { secureFetch } from "@/features/security/secureFetch";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Coin } from "@/components/ui/Coin";
 import { Chart, type Handle, type Level } from "@/features/terminal/Chart";
@@ -18,7 +18,7 @@ const num = (s: string) => { const n = Number(s.replace(",", ".")); return s.tri
 
 /** Nova call pelo gráfico: escolhe a moeda, o app traz preço e velas da Bybit, e o admin marca stop e alvos (toque ou arraste).
  *  Direção, entrada (preço atual) e alavancagem são automáticas e podem ser ajustadas antes de publicar. */
-export function QuickCall({ initial }: { initial: string }) {
+export function QuickCall({ initial, from }: { initial: string; /** níveis de um trade que já existe */ from?: { stop: number | null; tp: number | null; lev: number | null } }) {
   const [symbol, setSymbol] = useState(initial); const [interval, setIntervalKey] = useState<IntervalKey>("60"); const [picker, setPicker] = useState(false);
   const [inst, setInst] = useState<Instrument[]>([]); const [tks, setTks] = useState<Map<string, Ticker>>(new Map());
   const [txt, setTxt] = useState<Record<string, string>>({}); const [nTp, setNTp] = useState(1); const [slot, setSlot] = useState<Slot>("stop"); const [limit, setLimit] = useState(false);
@@ -33,6 +33,8 @@ export function QuickCall({ initial }: { initial: string }) {
   }, []);
   const str = (v: number) => toTick(v, tick).toFixed(dp); const f = (v: number | null | undefined) => (v == null ? "—" : v.toLocaleString("pt-BR", { minimumFractionDigits: dp, maximumFractionDigits: dp }));
   const put = (k: Slot, v: number) => { setErr(null); setTxt((p) => ({ ...p, [k]: str(v) })); };
+  // veio de um trade: preenche quando o passo de preço do contrato chega, para os níveis saírem redondos
+  const filled = useRef(false); useEffect(() => { if (!info || filled.current || symbol !== initial) return; filled.current = true; if (from?.stop) { put("stop", from.stop); setSlot("tp1"); } if (from?.tp) put("tp1", from.tp); if (from?.lev) setLev(String(Math.min(from.lev, info.maxLeverage))); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [info]);
   const pickSymbol = (s: string) => { setSymbol(s); ls.set(LAST, s); setPicker(false); setTxt({}); setNTp(1); setSlot("stop"); setLimit(false); setLev(""); setErr(null); };
   const tapped = (v: number) => { put(slot, v); if (slot === "stop" && !txt.tp1) setSlot("tp1"); };
   const stop = num(txt.stop ?? ""); const tps = Array.from({ length: nTp }, (_, i) => num(txt[`tp${i + 1}`] ?? ""));
