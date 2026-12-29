@@ -26,7 +26,7 @@ const Body = ({ t, me, ppl }: { t: string; me: string; ppl: Record<string, Card>
 function Post({ m, onLoad }: { m: Msg; onLoad: () => void }) {
   const p = postParts(m.body), src = `/api/comunidade/imagem?id=${m.id}`;
   return (<div className="cm-post">{m.img && <a className="cm-img" href={src} target="_blank" rel="noopener"><img src={src} alt={`Gráfico${p.title ? ` de ${p.title}` : " da análise"}. Toque para ampliar.`} loading="lazy" onLoad={onLoad} /></a>}{p.title && <h3>{p.title}</h3>}{!(m.img && p.text === "Foto") && <p>{p.text}</p>}
-    {p.levels.length > 0 && <dl>{p.levels.map(([k, v]) => <div key={k} className={k[0] === "C" ? "ok" : k[0] === "D" ? "no" : ""}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}{p.foot && <small>{p.foot}</small>}</div>);
+    {p.touch && <aside className="cm-tq" data-testid="cm-touch"><Icon name="sparkle" size={17} /><p><b>Toque TRADEON</b>{p.touch}</p></aside>}{p.levels.length > 0 && <dl>{p.levels.map(([k, v]) => <div key={k} className={k[0] === "C" ? "ok" : k[0] === "D" ? "no" : ""}><dt>{k}</dt><dd className="num">{v}</dd></div>)}</dl>}{p.foot && <small>{p.foot}</small>}</div>);
 }
 /** Foto de uma mensagem comum: toca para abrir inteira. */
 const Shot = ({ id, who, onLoad }: { id: number; who: string; onLoad?: () => void }) => <a className="cm-shot" href={`/api/comunidade/imagem?id=${id}`} target="_blank" rel="noopener" data-testid="cm-shot"><img src={`/api/comunidade/imagem?id=${id}`} alt={`Foto enviada por ${who}. Toque para ampliar.`} loading="lazy" onLoad={onLoad} /></a>;

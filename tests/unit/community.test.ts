@@ -165,8 +165,8 @@ describe("respostas de quem cancela", () => {
 });
 describe("análise do canal vira cartão", () => {
   it("separa título, níveis e assinatura; mensagem comum fica igual", () => {
-    expect(postParts("AVAX: triângulo no fim\n\nO preço aperta.\n\nSegundo bloco.\n\nPreço agora: US$ 20\nConfirma a ideia: acima de US$ 22\nDesfaz a ideia: abaixo de US$ 18\n\nAnálise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento.")).toEqual({ title: "AVAX: triângulo no fim", text: "O preço aperta.\n\nSegundo bloco.", levels: [["Preço agora", "US$ 20"], ["Confirma a ideia", "acima de US$ 22"], ["Desfaz a ideia", "abaixo de US$ 18"]], foot: "Análise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento." });
-    expect(postParts("Oi\n\ntudo bem?")).toEqual({ title: null, text: "Oi\n\ntudo bem?", levels: [], foot: null }); expect(postParts("Boa noite!\n\nO BTC...\n\nEscrito pela IA Claude. É um estudo").title).toBeNull();
+    expect(postParts("AVAX: triângulo no fim\n\nO preço aperta.\n\nSegundo bloco.\n\nPreço agora: US$ 20\nConfirma a ideia: acima de US$ 22\nDesfaz a ideia: abaixo de US$ 18\n\nAnálise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento.")).toEqual({ title: "AVAX: triângulo no fim", text: "O preço aperta.\n\nSegundo bloco.", touch: null, levels: [["Preço agora", "US$ 20"], ["Confirma a ideia", "acima de US$ 22"], ["Desfaz a ideia", "abaixo de US$ 18"]], foot: "Análise feita pela IA Gemini. Gráfico: X. Não é recomendação de investimento." });
+    expect(postParts("Oi\n\ntudo bem?")).toEqual({ title: null, text: "Oi\n\ntudo bem?", touch: null, levels: [], foot: null }); expect(postParts("Boa noite!\n\nO BTC...\n\nEscrito pela IA Claude. É um estudo").title).toBeNull();
   });
 });
 describe("filtro do texto", () => {
