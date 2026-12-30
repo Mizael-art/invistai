@@ -8,4 +8,8 @@ const fora = (u) => { const x = ler(u); return !!x && (x.protocol === "https:" |
 const doSite = (u, base = SITE) => { const x = ler(u); return !!x && x.origin === new URL(base).origin; };
 /** Só caminho interno: um aviso nunca leva a outro site. */
 const alvo = (t, base = SITE) => { if (typeof t !== "string" || !t.startsWith("/") || t.startsWith("//") || t.includes("\\")) return base; const u = new URL(t, base); return u.origin === new URL(base).origin ? u.href : base; };
-module.exports = { SITE, dentro, fora, doSite, alvo };
+/** Endereço de uma janela extra: leva o número dela, para cada uma guardar os próprios gráficos. */
+const janela = (u, id) => { const x = ler(u); if (!x || id < 2) return u; x.searchParams.set("janela", String(id)); return x.href; };
+/** Tira do registro o que vem depois de ? ou # em endereços, e quebras de linha repetidas. */
+const limpo = (t) => String(t ?? "").replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, "$1").replace(/\s*\n\s*/g, " | ").slice(0, 1500);
+module.exports = { SITE, dentro, fora, doSite, alvo, janela, limpo };

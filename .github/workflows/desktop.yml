@@ -24,4 +24,4 @@ jobs:
       - name: Publicar
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create $env:GITHUB_REF_NAME dist/TRADEON-Setup.exe dist/SHA256.txt --title "TRADEON para PC $($env:GITHUB_REF_NAME -replace 'desktop-v','')" --notes "Instalador do TRADEON para Windows 10 e 11 (64 bits)."
+        run: gh release create $env:GITHUB_REF_NAME dist/TRADEON-Setup.exe dist/TRADEON-Setup.exe.blockmap dist/latest.yml dist/SHA256.txt --title "TRADEON para PC $($env:GITHUB_REF_NAME -replace 'desktop-v','')" --notes "Instalador do TRADEON para Windows 10 e 11 (64 bits)."

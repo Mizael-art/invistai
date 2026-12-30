@@ -15,6 +15,8 @@ import { EmailBanner } from "@/features/auth/EmailBanner";
 import { unreadCount } from "@/services/notifications";
 import { isAdmin } from "@/services/calls";
 import { aiCredits } from "@/services/subscription";
+import { getPc } from "@/lib/pc";
+import { PcShell } from "@/features/pc/PcShell";
 import { myPhoto } from "@/services/profile";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
@@ -23,6 +25,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   const labels = dict[lang] as unknown as Record<string, string>;
   const [unread, admin, credits, photo] = user ? await Promise.all([unreadCount(user.id), isAdmin(), aiCredits().catch(() => null), myPhoto()]) : [null, false, null, null];
   const initials = user ? ((user.name ?? user.email ?? "?").trim().split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase() || "?") : null;
+  const pc = await getPc(); if (pc.on) return <PcShell user={initials ? { initials, admin, photo } : null} unread={unread} credits={credits?.left ?? null} labels={labels} version={pc.version} banner={!!user && !user.emailConfirmed}>{children}</PcShell>;
   return (
     <div className="app">
       <Sidebar labels={labels} unread={unread} admin={admin} />

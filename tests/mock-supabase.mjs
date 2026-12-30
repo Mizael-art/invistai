@@ -354,6 +354,15 @@ http.createServer(async (req, res) => {
     if (req.method === "DELETE") { for (const a of mine) A.splice(A.indexOf(a), 1); return send(204); }
     return send(403, { code: "42501" });
   }
+  // app de PC (espelho da migração 63): documentos e alertas de estratégia, cada um só com os seus
+  if (["/rest/v1/pc_docs", "/rest/v1/rpc/pc_docs_put", "/rest/v1/strategy_alerts", "/rest/v1/rpc/strategy_alert_create", "/rest/v1/rpc/strategy_alerts_load", "/rest/v1/rpc/strategy_alerts_save"].includes(u.pathname)) {
+    const fn = u.pathname.split("/").pop(), sub = subOf(req), D = (globalThis.__docs ||= []), S = (globalThis.__salerts ||= []), b = req.method === "POST" ? await readBody(req) : {};
+    if (fn === "strategy_alerts_load" || fn === "strategy_alerts_save") { if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" }); if (fn === "strategy_alerts_load") return send(200, S.filter((x) => x.active && b.p_ivs.includes(x.iv))); for (const o of b.ops) { const x = S.find((q) => q.id === o.id); if (x) { x.state = o.state; if (o.fired) { x.last_at = new Date().toISOString(); x.last_text = o.text; if (!x.repeat) x.active = false; } } } return send(200, null); }
+    if (!sub) return send(401, { code: "28000" }); if (fn === "pc_docs") return send(200, D.filter((x) => x.user_id === sub).map(({ user_id: _u, ...r }) => r));
+    if (fn === "pc_docs_put") { for (const x of b.p_docs) { const i = D.findIndex((q) => q.user_id === sub && q.kind === x.kind && q.id === x.id); if (i >= 0 && D[i].at >= x.at) continue; if (i >= 0) D.splice(i, 1); if (!x.del) D.push({ user_id: sub, id: x.id, kind: x.kind, data: x.data, at: x.at }); } return send(200, null); }
+    if (fn === "strategy_alert_create") { const id = crypto.randomUUID(); S.push({ id, user_id: sub, name: b.p_name, strategy: b.p_strategy, symbols: b.p_symbols, iv: b.p_iv, repeat: b.p_repeat, active: true, expires_at: b.p_expires, created_at: new Date().toISOString(), last_at: null, last_text: null, state: {} }); return send(200, id); }
+    const id = (u.searchParams.get("id") || "").replace(/^eq\./, ""), mine = S.filter((x) => x.user_id === sub && (!id || x.id === id)); if (req.method === "DELETE") { for (const x of mine) S.splice(S.indexOf(x), 1); return send(204); } return send(200, [...mine].reverse());
+  }
   const P27 = ["demo_enable", "demo_get", "demo_put", "demo_active", "alert_create", "alerts_active", "alerts_update", "notify_user", "push_list", "watch_load", "watch_save"];
   if (u.pathname.startsWith("/rest/v1/rpc/") && P27.includes(u.pathname.slice("/rest/v1/rpc/".length))) {
     const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);

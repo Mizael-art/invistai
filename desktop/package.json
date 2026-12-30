@@ -1,21 +1,58 @@
 {
   "name": "tradeon-desktop",
   "productName": "TRADEON",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "TRADEON para computador",
   "author": "TRADEON",
   "license": "UNLICENSED",
   "private": true,
   "main": "main.js",
-  "scripts": { "start": "electron .", "test": "node --test regras.test.js", "dist": "electron-builder --win nsis --x64 --publish never" },
-  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test regras.test.js",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
   "build": {
     "appId": "br.com.tradeonaiapp.desktop",
     "productName": "TRADEON",
-    "files": ["main.js", "regras.js", "offline.html", "icon.png"],
-    "directories": { "output": "dist" },
-    "electronLanguages": ["pt-BR", "en-US"],
-    "win": { "icon": "icon.png", "target": "nsis" },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "TRADEON-Setup.${ext}", "createDesktopShortcut": "always", "shortcutName": "TRADEON", "language": "1046" }
+    "files": [
+      "main.js",
+      "regras.js",
+      "offline.html",
+      "icon.png"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ],
+    "win": {
+      "icon": "icon.png",
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "TRADEON-Setup.${ext}",
+      "createDesktopShortcut": "always",
+      "shortcutName": "TRADEON",
+      "language": "1046"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Mizael-art",
+        "repo": "invistai"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

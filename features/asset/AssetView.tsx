@@ -18,12 +18,13 @@ import { LineChart } from "@/components/ui/LineChart";
 import { RefreshButton } from "@/features/home/RefreshButton";
 import { Skeleton } from "@/features/home/blocks";
 import { TradingViewChart } from "./TradingViewChart";
+import { getPc } from "@/lib/pc";
 import { AssetChart } from "@/features/chart/AssetChart";
 import { AssetActions } from "./AssetActions";
 import { computeInsights } from "./insights";
 
 export async function AssetView({ id }: { id: string }) {
-  const { lang, theme, tr } = await getPrefs(); const d = dict[lang];
+  const { lang, theme, tr } = await getPrefs(), pc = await getPc(); const d = dict[lang];
   const r = await getAssetDetail(id);
   if (!r.ok) return (<><h1 style={{ fontSize: 26 }}>{id.slice(0, 60)}</h1><div className="note" role="status"><p>{tr(`err.${r.error}` as Key)}</p>{r.error !== "not_configured" && <RefreshButton labels={{ idle: d["err.retry"], busy: d["home.refreshing"], fail: d["home.refreshFail"], wait: d["home.refreshWait"] }} />}</div></>);
   if (!r.data) notFound();
@@ -54,7 +55,7 @@ export async function AssetView({ id }: { id: string }) {
 
     <section id="grafico" className="card anchor" aria-label={tr("as.sec.chart")}>
       <h2>{tr("as.sec.chart")}</h2>
-      {tv?.startsWith("BINANCE:") ? <AssetChart symbol={tv.slice(8)} /> : tv ? <TradingViewChart symbol={tv} theme={theme} lang={lang} labels={{ loading: d["as.chart.loading"], failed: d["as.chart.failed"], retry: d["as.chart.retry"], period: d["as.period"], type: d["as.type"], candles: d["as.style.candles"], line: d["as.style.line"], attrib: d["as.chart.attrib"], more: d["as.tf.more"], indicators: d["as.tf.ind"], emaLegend: d["as.tf.legend"], "i.1W": d["as.i.1W"], "i.1M": d["as.i.1M"] }} />
+      {pc.on && tv?.startsWith("BINANCE:") ? <AssetChart symbol={tv.slice(8)} /> : tv ? <TradingViewChart symbol={tv} theme={theme} lang={lang} labels={{ loading: d["as.chart.loading"], failed: d["as.chart.failed"], retry: d["as.chart.retry"], period: d["as.period"], type: d["as.type"], candles: d["as.style.candles"], line: d["as.style.line"], attrib: d["as.chart.attrib"], more: d["as.tf.more"], indicators: d["as.tf.ind"], emaLegend: d["as.tf.legend"], "i.1W": d["as.i.1W"], "i.1M": d["as.i.1M"] }} />
         : (<><p className="note" role="status">{tr("as.chart.unsupported")}</p><LineChart values={a.sparkline} label={`${a.name} — 7d`} /></>)}
     </section>
 
