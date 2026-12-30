@@ -41,4 +41,5 @@ Ficam no servidor (`services/strategyAlerts.ts`), conferidos pelo ciclo que já 
 ## Gerar e publicar
 1. `cd desktop`, `npm ci`, `node --test`, `npm run dist` → `desktop/dist/TRADEON-Setup.exe`.
 2. Ordem de publicação: migração 63, depois `main` (site), depois a marca `desktop-v1.1.0`, que faz o GitHub gerar o instalador e o `latest.yml` da atualização automática.
-3. A versão fica em `desktop/package.json` e em `lib/desktop.ts` (`PC_VERSION`); as duas têm de ser iguais.
+3. O instalador é um assistente: boas-vindas, termos (`desktop/build/license.txt`, gerado por `node termos.mjs` a partir de `/termos`), pasta, atalho e conclusão. Instala só para a pessoa, sem pedir administrador.
+4. A versão fica em `desktop/package.json` e em `lib/desktop.ts` (`PC_VERSION`); as duas têm de ser iguais.

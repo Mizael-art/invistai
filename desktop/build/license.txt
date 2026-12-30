@@ -1,0 +1,90 @@
+﻿TERMOS DE USO
+
+Vale a partir de 28 de dezembro de 2026. Escrito para ser lido, sem letra miúda.
+
+Aviso de risco: leia antes de tudo
+
+• Você pode perder dinheiro, inclusive tudo o que colocar. Futuros com alavancagem são de alto risco, e a perda pode ser rápida.
+• Ninguém aqui promete lucro. Resultado passado, teste no passado, conta demo e ranking não garantem resultado futuro.
+• O stop ajuda, mas pode ser executado em um preço pior que o marcado quando o mercado se move rápido.
+• Use só dinheiro que não vai fazer falta. Na dúvida, fique na conta demo.
+
+1. O que é o TRADEON
+
+É um software. Ele mostra dados de mercado, análises feitas por inteligência artificial, trades publicados pela equipe (Calls VIP), robôs, uma conta demo com dinheiro fictício, aulas e uma comunidade. Se você conectar a sua corretora, também envia ordens para a sua conta nela.
+O TRADEON não é corretora, banco nem gestora. Não recebe, não guarda e não consegue sacar o seu dinheiro: ele fica na corretora que você escolheu.
+
+2. Análises, Calls e robôs não são conselho para o seu caso
+
+O conteúdo é o mesmo para todos. Não considera sua renda, seus objetivos nem quanto risco você aguenta. A inteligência artificial erra e pode dar informação incompleta. Decidir se entra, com quanto e quando sair é com você.
+
+3. Quem pode usar
+
+Você precisa ter 18 anos ou mais e informar dados verdadeiros. A conta é pessoal: não empreste nem venda o acesso.
+
+4. Conta demo e conta real
+
+• Demo: dinheiro fictício com preços reais. O resultado na conta real pode ser diferente por causa de taxas, velocidade e falta de liquidez.
+• Real: exige a sua corretora conectada e a verificação em duas etapas. Crie a chave de API sem permissão de saque e nunca envie sua senha da corretora a ninguém, nem à nossa equipe.
+• Preço, taxa, liquidação e regras da operação são da corretora. Antes de abrir conta em uma corretora, principalmente estrangeira, confira se ela tem autorização para oferecer esse produto no Brasil.
+
+5. O que opera sozinho
+
+• Nada automático começa sem você ligar. Depois de ligado, o app abre e fecha trades sem perguntar de novo, até você desligar.
+• Hoje, Bot, Claude e IA 24h operam só na conta demo. Calls VIP automáticas (Max) e robôs (Pro e Max) podem operar na conta real.
+• Ao desligar, os trades já abertos continuam na sua conta. Acompanhe ou feche por conta própria.
+• Internet, corretora, provedores ou o próprio app podem falhar e atrasar ordens, stops e avisos. Não deixe de acompanhar suas posições na corretora.
+
+6. Planos, preço e renovação
+
+• O plano Free é grátis. Pro: R$ 39,90 por mês ou R$ 299 por ano. Max: R$ 79,90 por mês ou R$ 599 por ano. O que cada um inclui está em Assinatura.
+• A IA funciona com créditos: cada mensagem custa 10, cada análise custa 30 e cada robô montado pela IA custa 50. O Free tem 50 por dia; o Pro, 400 por dia e até 1.600 por semana; o Max, 800 por dia e até 4.000 por semana. Créditos não usados não acumulam e não viram dinheiro.
+• Indicação: você ganha 3 Reset Coins quando a pessoa que usou o seu código paga o primeiro plano. Se ela receber o dinheiro de volta, as moedas são retiradas. Reset Coins renovam os créditos, não vencem, não valem dinheiro e não podem ser vendidas. Contas falsas ou combinadas para ganhar moedas podem perder o prêmio.
+• A assinatura renova sozinha no fim de cada período, no mesmo valor, até você cancelar.
+• Se o preço subir, avisamos com pelo menos 30 dias. O novo valor só vale na renovação seguinte, e você pode cancelar antes.
+• A mensalidade paga o software. Perdas em trades e taxas da corretora são à parte.
+
+7. Cancelar e receber o dinheiro de volta
+
+• Até 7 dias depois de assinar: você pode desistir sem dar motivo e recebe todo o valor pago de volta. Peça pelo Suporte.
+• Depois disso: cancele quando quiser em Assinatura, sem multa. O acesso segue até o fim do período pago.
+• Se um recurso pago ficar indisponível por falha nossa, você tem os direitos do Código de Defesa do Consumidor, inclusive o abatimento ou a devolução proporcional.
+
+8. Comunidade e robôs públicos
+
+• Seja respeitoso. É proibido ofender, assediar, enganar, prometer lucro, vender sinais, pedir dinheiro, senha ou chave, divulgar links suspeitos ou conteúdo ilegal.
+• Podemos remover mensagens e suspender quem desrespeitar as regras. Use os três pontinhos para denunciar.
+• Toda conta já faz parte da comunidade. O nome e a foto do seu perfil e as mensagens que você escreve aparecem para os outros. Seu resultado em porcentagem começa escondido e só aparece se você escolher mostrar.
+• Ao publicar um robô, você permite que outras pessoas vejam os parâmetros e o desempenho dele e o copiem. O que outros usuários dizem é opinião deles, não do TRADEON.
+
+9. O que não pode
+
+Tentar invadir ou sobrecarregar o app, copiar o sistema, revender o conteúdo, usar robôs para extrair dados, criar contas falsas ou usar o TRADEON para algo ilegal, como manipular preços.
+
+10. Marcas e conteúdo
+
+A marca, o código, as aulas e as análises são do TRADEON. Seu conteúdo continua seu: você só nos autoriza a mostrá-lo dentro do app. Bybit, Binance, Claude, ChatGPT, Gemini e outras marcas são dos seus donos. Citar essas marcas não significa parceria.
+
+11. Suspensão e encerramento
+
+Você pode apagar sua conta quando quiser em Perfil. Podemos suspender uma conta por fraude, risco à segurança ou quebra destes termos. Sempre que possível avisamos antes, dizemos o motivo e você pode responder pelo Suporte.
+
+12. Nossa responsabilidade
+
+Respondemos por falhas do nosso serviço, como manda a lei. Não respondemos por movimento do mercado, por decisões suas, por falhas da corretora ou por resultado diferente do esperado. Nada nestes termos tira um direito que o Código de Defesa do Consumidor garante a você.
+
+13. Mudanças nestes termos
+
+Se mudarmos algo importante, avisamos no app ou por e-mail antes de valer. Se você é assinante e não concordar, pode cancelar e receber de volta a parte do período que não usou.
+
+14. Seus dados
+
+O que guardamos, por que e como apagar está na Política de privacidade.
+
+15. Lei e contato
+
+Vale a lei brasileira. Se houver disputa, você pode usar a Justiça da cidade onde mora.
+Você também encontra o contato em Suporte. Respondemos em até 5 dias.
+
+Termos completos e atualizados: https://tradeonaiapp.com.br/termos
+Política de privacidade: https://tradeonaiapp.com.br/privacidade
