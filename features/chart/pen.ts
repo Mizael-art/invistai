@@ -17,11 +17,11 @@ export function partial(name: string, pts: P[], u: number, from?: number): { pts
 }
 export interface PenHost { root: HTMLElement; box: HTMLElement; chart: () => Chart | null; pane: string; make: (d: Draw) => void; same: () => boolean; onDraw: (id: string | null) => void }
 export interface Pen { stop: () => void; done: Promise<void> }
-/** Desenha as marcas em sequência. Aba escondida ou toque da pessoa: o que falta entra de uma vez. Quem não quer o movimento desliga no painel da IA
+/** Desenha as marcas em sequência. Mexer no gráfico (arrastar, zoom, toque) não interrompe: o mouse acompanha a tela. Só termina antes com Esc, com o botão "Pular animação" ou com a aba escondida. Quem não quer o movimento desliga no painel da IA
  *  (não seguimos o ajuste de animação do Windows: muita gente desliga só para o PC ficar mais rápido). */
 export function runPen(h: PenHost, list: { d: Draw; m: Mark }[], instant = false): Pen {
   let quick = instant || document.hidden, tool = ""; const each = pace(list.length);
-  const el = document.createElement("div"); el.className = "gx-pen"; el.setAttribute("aria-hidden", "true"); el.innerHTML = ARROW; let pos: XY = [h.root.clientWidth - 40, h.root.clientHeight / 2];
+  const el = document.createElement("div"); el.className = "gx-pen"; el.setAttribute("aria-hidden", "true"); el.innerHTML = ARROW; const skip = document.createElement("button"); skip.type = "button"; skip.className = "gx-pskip"; skip.textContent = "Pular animação"; let pos: XY = [h.root.clientWidth - 40, h.root.clientHeight / 2];
   const put = (p: XY) => { pos = p; el.style.transform = `translate(${p[0]}px,${p[1]}px)`; }, off = (): XY => { const a = h.root.getBoundingClientRect(), b = h.box.getBoundingClientRect(); return [b.left - a.left, b.top - a.top]; };
   const px = (p: P): XY => { const r = h.chart()?.convertToPixel([p as { timestamp: number; value: number }], { paneId: h.pane }) as { x?: number; y?: number }[] | undefined, q = r?.[0], [ox, oy] = off(), w = h.box.clientWidth - 70, y = h.box.clientHeight - 40; return [ox + Math.min(w, Math.max(4, q?.x ?? w)), oy + Math.min(y, Math.max(4, q?.y ?? y / 2))]; };
   const left = (): number | undefined => { const r = h.chart()?.convertFromPixel([{ x: 6, y: 20 }], { paneId: h.pane }) as { timestamp?: number }[] | undefined; return r?.[0]?.timestamp; };
@@ -29,7 +29,7 @@ export function runPen(h: PenHost, list: { d: Draw; m: Mark }[], instant = false
   const glide = (to: () => XY, ms: number) => { const a = pos; return tween(ms, (u) => { const b = to(); put([lerp(a[0], b[0], u), lerp(a[1], b[1], u) - Math.sin(u * Math.PI) * 10]); }); }, press = () => { el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); };
   const hurry = () => { quick = true; }, hid = () => { if (document.hidden) quick = true; }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") quick = true; };
   const done = (async () => {
-    if (!quick) { h.root.append(el); put(pos); } document.addEventListener("visibilitychange", hid); document.addEventListener("keydown", esc); h.box.addEventListener("pointerdown", hurry); h.box.addEventListener("wheel", hurry, { passive: true });
+    if (!quick) { h.root.append(el, skip); put(pos); } skip.addEventListener("click", hurry); document.addEventListener("visibilitychange", hid); document.addEventListener("keydown", esc);
     try { for (const { d } of list) {
       if (!h.chart()) return; const pts = d.points as P[];
       if (!quick && h.same()) {
@@ -41,7 +41,7 @@ export function runPen(h: PenHost, list: { d: Draw; m: Mark }[], instant = false
       // troca de moeda no meio: o que falta não pertence a este gráfico
       const c = h.chart(); if (!c) return; if (!h.same()) { await new Promise((ok) => setTimeout(ok, 80)); if (!h.same()) return; }
       if (c.getOverlays({ id: d.id }).length) c.overrideOverlay({ id: d.id, points: pts as never }); else h.make(d); h.onDraw(null);
-    } } finally { h.onDraw(null); document.removeEventListener("visibilitychange", hid); document.removeEventListener("keydown", esc); h.box.removeEventListener("pointerdown", hurry); h.box.removeEventListener("wheel", hurry); el.classList.add("out"); setTimeout(() => el.remove(), 400); }
+    } } finally { h.onDraw(null); document.removeEventListener("visibilitychange", hid); document.removeEventListener("keydown", esc); skip.remove(); el.classList.add("out"); setTimeout(() => el.remove(), 400); }
   })();
   return { stop: hurry, done };
 }

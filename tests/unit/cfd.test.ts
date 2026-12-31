@@ -88,3 +88,9 @@ describe("uma posição por mercado", () => {
   it("ordem limite que dispara soma na posição e usa o stop dela", () => { const a = put(newAccount(1000), "long", 0.1).account, o = submit(a, EX, S, q(EX), { side: "long", qty: 0.1, sl: M - 45, tp: null, at: M - 20, type: "limit" }).account, z = tick(o, EX, S, q(EX, M - 21)); expect(z.orders).toHaveLength(0); expect(z.positions).toHaveLength(1); expect(z.positions[0].sl).toBe(M - 50); });
   it("contas com três compras viram uma, com o stop mais próximo", () => { const p = go(EX, "long", 0.1).positions[0], l = net([{ ...p, id: "a", sl: M - 50, tp: null }, { ...p, id: "b", sl: M - 10, tp: M + 90 }, { ...p, id: "c", sl: M - 30, tp: M + 60 }]); expect(l).toHaveLength(1); expect(l[0]).toMatchObject({ id: "a", sl: M - 10, tp: M + 60 }); expect(l[0].qty).toBeCloseTo(0.3); });
 });
+describe("área CFD/Forex no app de PC", () => {
+  it("entra na barra nos dois modos e nas barras já salvas, sem repetir", async () => {
+    const { PRO, SIMPLE, withCfd } = await import("@/features/pc/nav"); expect(PRO).toContain("/cfd"); expect(SIMPLE).toContain("/cfd");
+    expect(withCfd(["/grafico", "/trade", "/diario"])).toEqual(["/grafico", "/trade", "/cfd", "/diario"]); expect(withCfd(["/ia", "/calls"])).toEqual(["/ia", "/cfd", "/calls"]); expect(withCfd([])).toEqual(["/cfd"]); expect(withCfd(["/cfd"])).toEqual(["/cfd"]);
+  });
+});

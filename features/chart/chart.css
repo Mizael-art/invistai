@@ -83,5 +83,6 @@ main:has(>.gx-page){max-width:none!important;padding:0!important;gap:0}
 
 /* mouse da IA */
 .gx-pen{position:absolute;left:0;top:0;z-index:9;pointer-events:none;will-change:transform;filter:drop-shadow(0 0 9px rgba(31,224,143,.6));transition:opacity .35s}.gx-pen svg{display:block;margin:-2px 0 0 -2px}.gx-pen b{position:absolute;left:17px;top:19px;padding:1px 7px;border-radius:6px;background:#1FE08F;color:#04100B;font-size:11px;line-height:17px}.gx-pen.out{opacity:0}
+.gx-pskip{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:9;min-height:32px;padding:0 13px;border:1px solid var(--bd2);border-radius:99px;background:var(--sf);color:var(--tx);font:600 12px/1 inherit;font-family:inherit;cursor:pointer}
 .gx-pen::before{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2px solid #1FE08F;border-radius:99px;opacity:0}.gx-pen.on::before{animation:gx-pen .38s ease-out}@keyframes gx-pen{0%{opacity:.9;transform:scale(.3)}100%{opacity:0;transform:scale(1.25)}}
 .gx-t.pen{color:var(--g-tx);background:var(--gd)}

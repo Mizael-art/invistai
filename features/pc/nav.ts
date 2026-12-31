@@ -9,6 +9,8 @@ export const PC_NAV: { g: string; items: PcItem[] }[] = [
 ];
 export const PC_ALL = PC_NAV.flatMap((g) => g.items);
 /** Modo simples: o essencial, com a IA na frente. Nada é tirado da conta; o resto continua no menu e na busca. */
-export const SIMPLE = ["/ia", "/oportunidades", "/automatico", "/calls", "/lab?t=biblioteca", "/alertas", "/grafico"];
-export const PRO = ["/grafico", "/trade", "/scanner", "/lab?t=criar", "/inteligencia", "/fluxo", "/risco", "/diario"];
+export const SIMPLE = ["/ia", "/cfd", "/oportunidades", "/automatico", "/calls", "/lab?t=biblioteca", "/alertas", "/grafico"];
+export const PRO = ["/grafico", "/trade", "/cfd", "/scanner", "/lab?t=criar", "/inteligencia", "/fluxo", "/risco", "/diario"];
+/** Quem já tinha a barra salva recebe a aba CFD/Forex uma vez; se tirar, ela não volta. */
+export const withCfd = (l: string[]) => (l.includes("/cfd") ? l : ((i) => [...l.slice(0, i), "/cfd", ...l.slice(i)])(l.includes("/trade") ? l.indexOf("/trade") + 1 : Math.min(1, l.length)));
 export const rootOf = (p: string) => `/${p.split("?")[0].split("/")[1] ?? ""}`;

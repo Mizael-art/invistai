@@ -16,11 +16,10 @@ import { ivOf, type Iv } from "@/lib/chart/intervals";
 import { fromRead, KINDS, marksFor, type Kind } from "@/lib/chart/marks";
 import { IND } from "@/lib/chart/indicators";
 import type { Mark } from "@/lib/chart/draw";
+import { near, Read } from "./AiRead";
 import { exitText, ruleText, type Strategy } from "@/lib/chart/strategy";
-import { SETUP_LABEL, type ChartRead } from "@/lib/trading/chartRead";
-import type { IntervalKey } from "@/lib/futures/market";
+import type { ChartRead } from "@/lib/trading/chartRead";
 type Msg = { id: number; who: "me" | "ai"; text: string; by?: string; did?: string[]; s?: Strategy; read?: ChartRead; bad?: boolean };
-const near = (iv: Iv): IntervalKey => { const m = ivOf(iv).ms; return m < 3e5 ? "1" : m < 9e5 ? "5" : m < 36e5 ? "15" : m < 144e5 ? "60" : m < 864e5 ? "240" : "D"; };
 const CHIPS: [string, string][] = [["Analisar com ideia de trade", "Analise meu gráfico e desenhe uma ideia de trade"], ["Suporte e resistência", "Marque suportes e resistências"], ["Tendência", "Desenhe as linhas de tendência"], ["FVG e OB", "Marque os FVGs e order blocks"], ["Estrutura", "Marque a estrutura"], ["Liquidez", "Marque a liquidez"], ["Fibonacci", "Desenhe o Fibonacci da última pernada"], ["Padrões", "Marque harmônicos, Wyckoff e divergências"], ["Limpar", "Limpe as marcações da IA"]];
 const f = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: v >= 100 ? 2 : v >= 1 ? 4 : 8 });
 /** IA que comanda o gráfico. Ordens simples rodam na hora, sem gastar créditos; perguntas e análises usam a IA. Tudo o que ela desenha é desenho comum, que dá para mover, mudar e apagar. */
@@ -54,4 +53,3 @@ export function AiPanel({ api, ask, onScan }: { api: ChartApi | null; ask: { n: 
       <form onSubmit={(e) => { e.preventDefault(); void go(q); }}><input value={q} onChange={(e) => setQ(e.target.value)} maxLength={600} placeholder="Peça ou pergunte algo" aria-label="Mensagem para a IA" data-testid="ai-in" /><button type="submit" disabled={busy || !q.trim() || !api} aria-label="Enviar"><Icon name="send" size={16} /></button></form>
       <div className="px-ai-o"><ModelPicker m={model} /><select value={agent} onChange={(e) => pref(e.target.value as Agent, level)} aria-label="Especialista" title={AGENTS[agent].d}>{(Object.keys(AGENTS) as Agent[]).map((k) => <option key={k} value={k}>{AGENTS[k].n}</option>)}</select><select value={level} onChange={(e) => pref(agent, e.target.value)} aria-label="Nível da explicação"><option value="simples">Simples</option><option value="normal">Normal</option><option value="avancado">Avançado</option></select></div></div></div>;
 }
-function Read({ r }: { r: ChartRead }) { const i = r.idea; return <div className="px-ai-r">{i && <><p><b className={i.side === "long" ? "up" : "dn"}>{i.side === "long" ? "Compra" : "Venda"}</b> · {SETUP_LABEL[i.setup]} · ganho/risco {f(i.rr)}</p><dl><div><dt>{i.confirmed ? "Entrada" : `Só se fechar ${i.side === "long" ? "acima" : "abaixo"} de`}</dt><dd className="num">{f(i.entry)}</dd></div><div><dt>Stop (invalida)</dt><dd className="num dn">{f(i.stop)}</dd></div><div><dt>Referência</dt><dd className="num up">{f(i.target)}</dd></div></dl>{!i.confirmed && <p className="lb-n">Hipótese ainda sem confirmação. Pavio não vale: espere a vela fechar.</p>}</>}<details><summary>Por que</summary>{r.favor.length > 0 && <><b>A favor</b><ul>{r.favor.map((x) => <li key={x}>{x}</li>)}</ul></>}{r.against.length > 0 && <><b>Contra</b><ul>{r.against.map((x) => <li key={x}>{x}</li>)}</ul></>}{r.sections.map((s) => <section key={s.title}><b>{s.title}</b><Markdown text={s.text} /></section>)}</details><p className="lb-n">Leitura técnica, não recomendação. Nada é enviado à corretora.</p></div>; }
