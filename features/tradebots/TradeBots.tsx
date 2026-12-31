@@ -41,11 +41,11 @@ export function TradeBots({ initialSymbol, plan, signedIn, startIa = false, star
   useEffect(() => { if (!startCopy) return; try { const i = JSON.parse(sessionStorage.getItem(COPY_KEY) ?? "null") as BotIdea | null; sessionStorage.removeItem(COPY_KEY); history.replaceState(null, "", "/robos"); if (i && METHOD_NAME[i.method] && i.symbols?.length) setSheet({ type: i.method, preset: i }); } catch { /* nada para copiar */ } }, [startCopy]);
   const [tab, setTab] = useState<Tab>("grid"), type: BType = tab === "mart" ? "dca" : tab;
   const [pub, setPub] = useState<PubBot[] | null>(null);
-  const [mine, setMine] = useState<MyBot[] | null>(null);
+  const [mine, setMine] = useState<MyBot[] | null>(null), [others, setOthers] = useState(0);
   const [sheet, setSheet] = useState<{ type: Tab; from?: PubBot; preset?: BotIdea } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const loadPub = useCallback(async () => { const r = await fetch(`/api/tradebots/public?type=${type}`, { cache: "no-store" }); const j = await jsonOrNull(r); setPub(r.ok && j ? j.bots : []); }, [type]);
-  const loadMine = useCallback(async () => { if (!signedIn) { setMine([]); return; } const r = await secureFetch("/api/tradebots", { cache: "no-store" }); const j = await jsonOrNull(r); setMine(r.ok && j ? j.bots : []); }, [signedIn]);
+  const loadMine = useCallback(async () => { if (!signedIn) { setMine([]); return; } const r = await secureFetch("/api/tradebots", { cache: "no-store" }); const j = await jsonOrNull(r); setMine(r.ok && j ? j.bots : []); setOthers(r.ok && j ? j.others ?? 0 : 0); }, [signedIn]);
   useEffect(() => { setPub(null); void loadPub(); }, [loadPub]);
   useEffect(() => { void loadMine(); const t = setInterval(() => { void loadMine(); }, 15000); return () => clearInterval(t); }, [loadMine]);
   const list = (pub ?? []).filter((b) => b.type !== "dca" || tabOf(b) === tab);
@@ -80,6 +80,7 @@ export function TradeBots({ initialSymbol, plan, signedIn, startIa = false, star
         </article>))}</div>)}
     </>)}
 
+    {view === "mine" && others > 0 && <p className="note" data-testid="tb-others">{others} {others === 1 ? "robô continua" : "robôs continuam"} rodando em outra conta. Troque de conta para ver ou parar.</p>}
     {view === "mine" && (<MyBots bots={mine} plan={plan} signedIn={signedIn} reload={loadMine} onMsg={setMsg} />)}
 
     {sheet && <CreateSheet type={sheet.type} from={sheet.from} preset={sheet.preset} initialSymbol={sheet.from?.symbol ?? sheet.preset?.symbol ?? initialSymbol} plan={plan} signedIn={signedIn} onClose={() => setSheet(null)} onDone={(t) => { setSheet(null); setMsg(t); setView("mine"); void loadMine(); void loadPub(); }} />}
@@ -96,8 +97,8 @@ function MyBots({ bots, plan, signedIn, reload, onMsg }: { bots: MyBot[] | null;
   if (bots === null) return <div className="sk" style={{ height: 160 }} />;
   const live = bots.filter((m) => ["starting", "running", "error"].includes(m.bot.status));
   const stop = async (id: string | null) => {
-    setBusy(true); const r = await fetch("/api/tradebots/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, confirmed: true }) }); setBusy(false); setAsk(null);
-    onMsg(r.ok ? "Pedido de parada enviado. Em até 1 minuto o robô cancela as ordens dele e fecha a posição dele na corretora." : "Não foi possível parar agora. Tente de novo."); void reload();
+    setBusy(true); /* "todos" = os desta conta, que são os que aparecem na tela */ const rs = await Promise.all((id ? [id] : live.map((m) => m.bot.id)).map((x) => fetch("/api/tradebots/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: x, confirmed: true }) }).then((r) => r.ok, () => false))); setBusy(false); setAsk(null);
+    onMsg(rs.every(Boolean) ? "Pedido de parada enviado. Em até 1 minuto o robô cancela as ordens dele e fecha a posição dele na corretora." : "Não foi possível parar agora. Tente de novo."); void reload();
   };
   const publish = async (id: string, on: boolean, title?: string) => {
     const r = await fetch("/api/tradebots/publish", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, public: on, title }) }); const j = await jsonOrNull(r);
@@ -106,10 +107,10 @@ function MyBots({ bots, plan, signedIn, reload, onMsg }: { bots: MyBot[] | null;
   const vip = plan !== "free";
   return (<div className="tbz-mine">
     {live.length > 0 && (<div className="tbz-kill">
-      {ask === "all" ? (<><span>Parar <b>todos</b> os robôs? Cada um cancela as próprias ordens e fecha a própria posição a mercado.</span><div className="row"><button className="btn d" disabled={busy} onClick={() => stop(null)} data-testid="tb-stopall-yes">Sim, parar todos</button><button className="btn s" onClick={() => setAsk(null)}>Cancelar</button></div></>)
+      {ask === "all" ? (<><span>Parar <b>todos</b> os robôs desta conta? Cada um cancela as próprias ordens e fecha a própria posição a mercado.</span><div className="row"><button className="btn d" disabled={busy} onClick={() => stop(null)} data-testid="tb-stopall-yes">Sim, parar todos</button><button className="btn s" onClick={() => setAsk(null)}>Cancelar</button></div></>)
         : <button className="btn d" onClick={() => setAsk("all")} data-testid="tb-stopall"><Icon name="close" size={14} /> Parar todos os robôs</button>}
     </div>)}
-    {bots.length === 0 ? <div className="card empty" data-testid="tb-mine-empty"><Icon name="bot" size={28} /><p>Você ainda não tem robôs.</p><p className="mt">Crie um ou copie um robô da vitrine.</p></div> : bots.map(({ bot: b, events }) => {
+    {bots.length === 0 ? <div className="card empty" data-testid="tb-mine-empty"><Icon name="bot" size={28} /><p>Nenhum robô nesta conta.</p><p className="mt">Crie um ou copie um robô da vitrine.</p></div> : bots.map(({ bot: b, events }) => {
       const pnl = Number(b.realized) + Number(b.unrealized); const roi = (pnl / Number(b.investment)) * 100; const s = b.summary ?? {};
       return (<article key={b.id} className="tbz-card mine" data-testid="tb-mine">
         <header><div className="coin-l">{b.symbols.slice(0, 3).map((c) => <Coin key={c} symbol={c} size={24} />)}<b className="mono">{b.symbols.length > 1 ? b.symbols.map((x) => x.replace("USDT", "")).join(" · ") : b.symbol}</b> <span className="tbz-tag">{TYPE_L[tabOf(b)]}</span></div><span className={`tbz-st ${b.status}`} data-testid="tb-status">{STATUS_L[b.status] ?? b.status}</span></header>

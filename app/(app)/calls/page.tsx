@@ -13,7 +13,7 @@ import { Icon } from "@/components/ui/Icon";
 import { VipAuto, type AutoConn, type AutoLog } from "@/features/calls/VipAuto";
 import { getSupabase } from "@/lib/supabase/server";
 import { clock } from "@/lib/format";
-import { EX_NAME } from "@/services/broker";
+import { activeAccount, EX_NAME } from "@/services/broker";
 import { Paywall } from "@/features/calls/Paywall";
 
 export const metadata: Metadata = { title: "Calls VIP — TRADEON" };
@@ -65,7 +65,8 @@ export default async function Calls({ searchParams }: { searchParams: Promise<Re
 async function vipAuto(): Promise<{ conns: AutoConn[]; log: AutoLog[] } | null> {
   const sb = await getSupabase(); if (!sb) return null;
   const { data } = await sb.from("broker_connections").select("id,exchange,label,env,status,can_trade,permissions,trading_enabled,vip_auto,vip_auto_split,vip_auto_seen_at,max_order_risk_usd").order("created_at"); if (!Array.isArray(data)) return null;
-  const { data: t } = await sb.from("vip_auto_trades").select("id,symbol,side,status,reason,created_at").not("call_id", "is", null).order("created_at", { ascending: false }).limit(5);
+  const ent = await getEntitlements(), uses = ent ? (await activeAccount(ent.plan, await isAdmin())).conns.map((c) => c.id) : [];
+  const { data: t } = !uses.length ? { data: [] } : await sb.from("vip_auto_trades").select("id,symbol,side,status,reason,created_at").in("connection_id", uses).not("call_id", "is", null).order("created_at", { ascending: false }).limit(5);
   return { conns: data.map((c) => ({ id: c.id, name: `${c.exchange === "demo" ? c.label || EX_NAME.demo : EX_NAME[c.exchange as keyof typeof EX_NAME]}${c.env === "testnet" ? " (testnet)" : ""}`, demo: c.exchange === "demo", ok: c.status === "active" && !!c.can_trade && c.permissions?.futuresTrade === true, on: !!c.vip_auto && !!c.trading_enabled, split: !!c.vip_auto_split, seen: !!c.vip_auto_seen_at, maxRisk: Number(c.max_order_risk_usd) })), log: (t ?? []).map((x) => ({ id: x.id, symbol: x.symbol, side: x.side, status: x.status, reason: x.reason, when: clock(x.created_at, "pt") })) };
 }
 

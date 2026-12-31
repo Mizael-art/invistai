@@ -6,7 +6,7 @@ import { getEntitlements } from "@/services/subscription";
 import { isAdmin } from "@/services/calls";
 import { getSupabase } from "@/lib/supabase/server";
 import { createBot, TB_ERR } from "@/services/tradebots";
-import { botsAllowed, connAccount } from "@/services/broker";
+import { activeAccount, botsAllowed, connAccount } from "@/services/broker";
 import { logAction, stepUp } from "@/services/security";
 
 export const runtime = "nodejs";
@@ -21,12 +21,13 @@ const Body = z.discriminatedUnion("type", [
 ].map((s) => s.extend({ connection_id: z.string().uuid(), symbol: SYM, investment: z.number().finite().min(5).max(1_000_000), leverage: z.number().int().min(1).max(125),
   title: z.string().max(60).optional(), public: z.boolean().optional(), copied_from: z.string().uuid().nullable().optional(), confirm: z.literal("ATIVAR") }).strict()) as [never, never, never]);
 
-/** Meus robôs (dono). */
+/** Meus robôs na conta em uso. `others` conta os que seguem rodando em outra conta, para ninguém esquecer deles. */
 export async function GET() {
   const ent = await getEntitlements(); if (!ent) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const sb = await getSupabase(); if (!sb) return NextResponse.json({ error: "unavailable" }, { status: 503 });
   const { data, error } = await sb.rpc("tb_mine"); if (error) return NextResponse.json({ error: "unavailable" }, { status: 503 });
-  return NextResponse.json({ bots: data ?? [], plan: ent.plan }, { headers: { "cache-control": "no-store" } });
+  const uses = new Set((await activeAccount(ent.plan, await isAdmin())).conns.map((c) => c.id)), all = (data ?? []) as { bot: { connection_id: string; status: string } }[], others = all.filter((x) => !uses.has(x.bot.connection_id) && ["starting", "running", "stopping", "error"].includes(x.bot.status)).length;
+  return NextResponse.json({ bots: all.filter((x) => uses.has(x.bot.connection_id)), others, plan: ent.plan }, { headers: { "cache-control": "no-store" } });
 }
 /** Cria (ou copia) um robô na conta real. Exige digitar ATIVAR, conexão com envio ligado e plano com corretora. */
 export async function POST(req: Request) {

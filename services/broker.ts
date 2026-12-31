@@ -82,9 +82,11 @@ export async function loadClosed(userId: string, id: string, days: number): Prom
 // ------------------------------------------------------------------ ordens
 export const ORDER_COLS = "id,connection_id,exchange,env,source,symbol,side,order_type,qty,price,stop_loss,take_profit,leverage,est_loss_usd,status,exchange_order_id,avg_price,filled_qty,protection,error,created_at,updated_at";
 export interface OrderRec { id: string; connection_id: string | null; exchange: Exchange; env: Env; source: "site" | "radar"; symbol: string; side: "long" | "short"; order_type: "market" | "limit"; qty: number; price: number | null; stop_loss: number | null; take_profit: number | null; leverage: number; est_loss_usd: number; status: string; exchange_order_id: string | null; avg_price: number | null; filled_qty: number | null; protection: string | null; error: string | null; created_at: string; updated_at: string }
-export async function listOrders(limit = 50): Promise<OrderRec[] | null> {
+/** Ordens enviadas por uma ou mais contas. Cada conta mostra só as próprias. */
+export async function listOrders(connIds: string[], limit = 50): Promise<OrderRec[] | null> {
+  if (!connIds.length) return [];
   const sb = await getSupabase(); if (!sb) return null;
-  const { data, error } = await sb.from("broker_orders").select(ORDER_COLS).order("created_at", { ascending: false }).limit(limit); return error ? null : (data as OrderRec[]);
+  const { data, error } = await sb.from("broker_orders").select(ORDER_COLS).in("connection_id", connIds).order("created_at", { ascending: false }).limit(limit); return error ? null : (data as OrderRec[]);
 }
 /** Erros de negócio com mensagem pronta para o usuário (o resto vira "unavailable"). */
 export const ORDER_ERR: Record<string, string> = {

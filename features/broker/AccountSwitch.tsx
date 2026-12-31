@@ -21,24 +21,27 @@ export function AccountSwitch({ info, compact = false, seg = false }: { info: Ac
     setConfirmReset(false); setCookie("demo"); setOpen(false); window.location.reload();
   }
   const label = compact ? (info.mode === "demo" ? "Demo" : "Real") : info.mode === "demo" ? cur?.label ?? "Conta demo" : info.realLabel ?? "Conta real";
-  const sheet = (<div className="modal-bg tbs-bg" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+  const shut = () => { setOpen(false); setAdd(false); setConfirmReset(false); setMsg(null); }, more = max === 1 ? "O Pro permite 3 contas e o Max, 5." : max === 3 ? "O Max permite 5 contas." : "Você já usa todas as contas do seu plano.", creating = add || !info.demo.exists;
+  const money = <div className="acs-bal"><label className="acs-l">Saldo em USDT<input inputMode="decimal" value={bal} onChange={(e) => setBal(e.target.value)} aria-label="Saldo da demo (USDT)" data-testid="demo-balance" /></label><div className="acs-quick">{[100, 1000, 10000, 100000].map((v) => <button key={v} type="button" className="pill" aria-pressed={bal === String(v)} onClick={() => setBal(String(v))}>{v.toLocaleString("pt-BR")}</button>)}</div></div>;
+  const sheet = (<div className="modal-bg tbs-bg" onClick={(e) => { if (e.target === e.currentTarget) shut(); }}>
     <div className="tbs acs" role="dialog" aria-modal="true" aria-labelledby="acs-h" data-testid="acct-sheet">
-      <header><h2 id="acs-h">Trocar de conta</h2><button className="ic" aria-label="Fechar" onClick={() => setOpen(false)}><Icon name="close" size={18} /></button></header>
-      <button className={`acs-item${info.mode === "real" ? " on" : ""}`} onClick={() => go("real")} data-testid="acct-real">
-        <i className="acs-ic real"><Icon name="wallet" size={18} /></i><span><b>Conta real</b><small>{info.realAllowed ? info.realLabel ?? "Conecte a Bybit ou Binance" : "Corretora conectada · planos Pro e Max"}</small></span>{info.mode === "real" && <em>Em uso</em>}</button>
-      {(list.length ? list : info.demo.exists ? [{ id: "", label: "Conta demo", equity: info.demo.equity, on: true, locked: false }] : []).map((d, i) => { const on = info.mode === "demo" && d.on; return <button key={d.id || i} className={`acs-item${on ? " on" : ""}`} disabled={d.locked} onClick={() => (d.id ? pick(d.id) : go("demo"))} data-testid={i ? `acct-demo-${i + 1}` : "acct-demo"}>
-        <i className="acs-ic demo"><Icon name="candles" size={18} /></i><span><b>{d.label}</b><small>{d.locked ? "Guardada. Volta com o plano que permite mais contas" : `Patrimônio ${usd(d.equity)} · preços reais`}</small></span>{on && <em>Em uso</em>}</button>; })}
-      {info.demo.exists && <p className="acs-n mt">{list.length} de {max} {max === 1 ? "conta demo" : "contas demo"} do seu plano.{max === 1 ? " O Pro permite 3 e o Max, 5." : max === 3 ? " O Max permite 5." : ""} {room && !add && <button type="button" className="lnk" onClick={() => { setAdd(true); setConfirmReset(false); setMsg(null); }} data-testid="demo-add">Abrir mais uma</button>}</p>}
-      <div className="acs-demo">
-        <b>{add ? "Nova conta demo" : info.demo.exists ? `Configurar ${cur?.label ?? "conta demo"}` : "Criar conta demo"}</b>
-        <p className="mt">Saldo fictício em USDT para operar igual à conta real: terminal, trades com IA, robôs e histórico — com os preços reais do mercado. {add ? "As outras contas continuam como estão." : info.demo.exists ? "Definir um novo saldo reinicia a demo (zera posições, ordens e histórico e para os robôs dela)." : ""}</p>
-        {add && <input className="acs-name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={`Nome, por exemplo Nasdaq`} aria-label="Nome da nova conta" data-testid="demo-name" />}
-        <div className="acs-bal"><input inputMode="decimal" aria-label="Saldo da demo (USDT)" value={bal} onChange={(e) => setBal(e.target.value)} data-testid="demo-balance" />
-          <div className="acs-quick">{[1000, 10000, 100000].map((v) => <button key={v} className="pill" onClick={() => setBal(String(v))}>{v.toLocaleString("pt-BR")}</button>)}</div></div>
-        {info.demo.exists && !confirmReset && !add ? <button className="btn s" onClick={() => setConfirmReset(true)} data-testid="demo-reset">Reiniciar demo com este saldo</button>
-          : <button className="btn" disabled={busy} onClick={createDemo} data-testid="demo-create">{add ? "Criar e usar esta conta" : info.demo.exists ? "Confirmar: reiniciar a demo" : "Criar e usar a conta demo"}</button>}{add && <button type="button" className="btn s" onClick={() => setAdd(false)}>Cancelar</button>}
+      <header><h2 id="acs-h">{add ? "Nova conta demo" : "Trocar de conta"}</h2><button type="button" className="ic" aria-label="Fechar" onClick={shut}><Icon name="close" size={18} /></button></header>
+      {add ? <form className="acs-new" onSubmit={(e) => { e.preventDefault(); void createDemo(); }}>
+        <p className="mt">Cada conta tem o próprio saldo, posições e histórico. As outras continuam como estão.</p>
+        <label className="acs-l">Nome<input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder="Por exemplo: Nasdaq" data-testid="demo-name" /></label>{money}
         {msg && <p className="note warn" role="alert">{msg}</p>}
-      </div>
+        <button type="submit" className="btn" disabled={busy} data-testid="demo-create">{busy ? "Criando…" : "Criar conta"}</button><button type="button" className="btn s" disabled={busy} onClick={() => { setAdd(false); setMsg(null); }}>Voltar</button></form>
+      : <><button type="button" className={`acs-item${info.mode === "real" ? " on" : ""}`} onClick={() => go("real")} data-testid="acct-real">
+        <i className="acs-ic real"><Icon name="wallet" size={18} /></i><span><b>Conta real</b><small>{info.realAllowed ? info.realLabel ?? "Conecte a Bybit ou Binance" : "Corretora conectada · planos Pro e Max"}</small></span>{info.mode === "real" && <em>Em uso</em>}</button>
+      {(list.length ? list : info.demo.exists ? [{ id: "", label: "Conta demo", equity: info.demo.equity, on: true, locked: false }] : []).map((d, i) => { const on = info.mode === "demo" && d.on; return <button type="button" key={d.id || i} className={`acs-item${on ? " on" : ""}`} disabled={d.locked} onClick={() => (d.id ? pick(d.id) : go("demo"))} data-testid={i ? `acct-demo-${i + 1}` : "acct-demo"}>
+        <i className="acs-ic demo"><Icon name="candles" size={18} /></i><span><b>{d.label}</b><small>{d.locked ? "Guardada. Volta com o plano que permite mais contas" : `Patrimônio ${usd(d.equity)} · preços reais`}</small></span>{on && <em>Em uso</em>}</button>; })}
+      {info.demo.exists && <button type="button" className="acs-item acs-add" disabled={!room} onClick={() => { setAdd(true); setBal("1000"); setName(""); setConfirmReset(false); setMsg(null); }} data-testid="demo-add"><i className="acs-ic"><Icon name="plus" size={18} /></i><span><b>Nova conta demo</b><small>{list.length} de {max} {max === 1 ? "conta usada" : "contas usadas"}. {room ? "" : more}</small></span></button>}
+      <div className="acs-demo">{info.demo.exists && !confirmReset ? <button type="button" className="btn s" onClick={() => { setConfirmReset(true); setMsg(null); }} data-testid="demo-reset">Reiniciar {cur?.label ?? "conta demo"}</button> : <>
+        <b>{creating ? "Criar conta demo" : `Reiniciar ${cur?.label ?? "conta demo"}`}</b>
+        <p className="mt">{creating ? "Saldo fictício para operar igual à conta real, com os preços reais do mercado." : "Volta ao saldo abaixo e apaga as posições, as ordens e o histórico desta conta. Os robôs dela param."}</p>{money}
+        <button type="button" className="btn" disabled={busy} onClick={() => void createDemo()} data-testid="demo-create">{creating ? "Criar e usar a conta demo" : "Confirmar: reiniciar a demo"}</button>{!creating && <button type="button" className="btn s" onClick={() => setConfirmReset(false)}>Cancelar</button>}
+        {msg && <p className="note warn" role="alert">{msg}</p>}</>}
+      </div></>}
     </div></div>);
   // visual "Dia": dois botões lado a lado. Tocar na outra conta troca; tocar na que está em uso (ou criar a demo) abre a folha.
   if (seg) return (<>

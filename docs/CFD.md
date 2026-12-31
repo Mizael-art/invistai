@@ -17,7 +17,9 @@ Free 1, Pro 3, Max e admin 5. O limite está em `DEMO_MAX` (`lib/plans.ts`) e é
 
 ## Regras do cálculo
 - Compra no `ask`, vende no `bid`. Líquido = bruto − spread − slippage − comissão − taxas − noites. Nada conta duas vezes; os testes conferem.
-- Margem e risco são travas separadas. O stop é obrigatório.
+- Uma posição por mercado: comprar de novo soma (preço médio, um stop, um alvo); a ordem contrária reduz, fecha ou vira.
+- Margem e risco são travas separadas. O stop é obrigatório para abrir e pode ser retirado depois, no ✕ dele.
+- Cada conta mostra só as próprias operações, ordens e robôs. Na conta real a aba mostra só o gráfico.
 - Custo desconhecido deixa o cálculo incompleto e nunca fica verde.
 - A noite vira às 17h de Nova York. O agendador executa stop e alvo com o app fechado, uma vez por minuto.
 
