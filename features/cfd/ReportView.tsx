@@ -1,0 +1,19 @@
+"use client";
+import { BROKERS, IDS } from "@/lib/cfd/brokers";
+import { costOf, report, toCsv } from "@/lib/cfd/report";
+import { MARKETS } from "@/lib/cfd/markets";
+import type { Account } from "@/lib/cfd/types";
+import { cls, f, Line, Stat, when } from "@/features/pc/viz";
+import { m, mc, mg } from "./ui";
+/** Resultado das operações simuladas, por corretora e juntas. */
+export function ReportView({ a }: { a: Account }) {
+  const all = [...a.trades].sort((x, y) => x.done - y.done), names = Object.fromEntries(IDS.map((id) => [id, BROKERS[id].NAS100.name])), t = report(all, a.initial);
+  const save = () => { const u = URL.createObjectURL(new Blob([toCsv(all, names)], { type: "text/csv;charset=utf-8" })), a = document.createElement("a"); a.href = u; a.download = `cfd-demo-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); };
+  if (!all.length) return <div className="nq-pad"><p className="nq-e">Nenhuma operação fechada ainda. Quando você fechar uma, o resultado e os custos aparecem aqui.</p></div>;
+  return <div className="nq-pad" data-testid="nq-report"><div className="nq-act"><h2>Resultado em CFD/Forex</h2><button type="button" className="btn s" onClick={save} data-testid="nq-csv">Baixar CSV</button></div>
+    <div className="nq-st"><Stat n="Operações" v={t.n} /><Stat n="Bruto" v={mg(t.gross)} c={cls(t.gross)} /><Stat n="Custos" v={mc(t.cost)} s={`${mc(t.fees)} de comissão e taxas`} /><Stat n="Líquido" v={mg(t.net)} c={cls(t.net)} /><Stat n="Custo médio" v={mc(t.avgCost)} /><Stat n="Vencedoras" v={`${f(t.win, 0)}%`} /><Stat n="Maior queda" v={m(t.dd)} s={`${f(t.ddPct, 1)}% do topo`} /></div>
+    {t.eaten !== null && t.eaten > 25 && <p className="nq-w" role="alert">Os custos somam {f(t.eaten, 0)}% de tudo o que as operações vencedoras ganharam antes dos custos.</p>}{t.incomplete > 0 && <p className="nq-w">{t.incomplete} {t.incomplete === 1 ? "operação tem" : "operações têm"} custo desconhecido: o líquido real seria pior.</p>}
+    {all.length > 1 && <Line label="Saldo contando só CFD/Forex" h={150} area series={[{ n: "Saldo", c: "#20C997", v: t.curve }]} fmt={(v) => m(v)} />}
+    <div className="nq-tb"><table><thead><tr>{["Taxas da", "Operações", "Bruto", "Custos", "Líquido", "Custo médio", "Custos ÷ lucro bruto", "Vencedoras", "Maior queda"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{IDS.filter((id) => all.some((x) => x.broker === id)).map((id) => { const r = report(all.filter((x) => x.broker === id), a.initial); return <tr key={id}><th scope="row">{names[id]}</th><td className="num">{r.n}</td><td className={`num ${cls(r.gross)}`}>{r.n ? mg(r.gross) : "—"}</td><td className="num">{r.n ? mc(r.cost) : "—"}</td><td className={`num ${cls(r.net)}`}>{r.n ? mg(r.net) : "—"}</td><td className="num">{r.n ? mc(r.avgCost) : "—"}</td><td className="num">{r.eaten === null ? "—" : `${f(r.eaten, 0)}%`}</td><td className="num">{r.n ? `${f(r.win, 0)}%` : "—"}</td><td className="num">{r.n ? m(r.dd) : "—"}</td></tr>; })}</tbody></table></div>
+    <h2>Todas as operações</h2><div className="nq-tb"><table data-testid="nq-all"><thead><tr>{["Fechada em", "Mercado", "Taxas da", "Lado", "Tamanho", "Entrada", "Saída", "Bruto", "Custos", "Líquido", "Motivo"].map((h) => <th scope="col" key={h}>{h}</th>)}</tr></thead><tbody>{[...all].reverse().slice(0, 300).map((x) => <tr key={x.id}><td className="num">{when(x.t1)}</td><td>{MARKETS[x.market].name}</td><td>{names[x.broker]}</td><td>{x.side === "long" ? "Compra" : "Venda"}</td><td className="num">{x.qty.toLocaleString("pt-BR")}</td><td className="num">{f(x.in, MARKETS[x.market].dp)}</td><td className="num">{f(x.out, MARKETS[x.market].dp)}</td><td className={`num ${cls(x.gross)}`}>{mg(x.gross)}</td><td className="num">{mc(costOf(x))}</td><td className={`num ${cls(x.net)}`}>{mg(x.net)}{!x.complete && " *"}</td><td>{x.reason}</td></tr>)}</tbody></table></div></div>;
+}

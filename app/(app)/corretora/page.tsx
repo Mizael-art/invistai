@@ -75,6 +75,7 @@ async function Account({ conn, userId, lang, holder }: { conn: Conn; userId: str
   return (<div className="bk" data-testid="bk-account">
     <div className="wl-page"><BalanceBox page connected exchange={conn.exchange === "demo" ? "TRADEON Demo" : NAME[conn.exchange]} exId={conn.exchange} env={conn.env} equity={s.equityUsd} available={s.availableUsd} upnl={s.unrealizedPnlUsd} realized7d={s.realizedPnl7dUsd} curve={weekCurve(s)} positions={s.positions.length} orders={s.openOrders.length} />{head}</div>
     {s.errors.length > 0 && <p className="note" role="status" data-testid="bk-partial">Algumas seções não puderam ser lidas agora: {[...new Set(s.errors.map((e) => SEC[e.section] ?? e.section))].join(", ")}.</p>}
+    {!!s.cfdOpen && <p className="note" data-testid="bk-cfd">{s.cfdOpen} {s.cfdOpen === 1 ? "operação" : "operações"} em <Link href="/cfd">CFD/Forex</Link> usando este mesmo saldo.</p>}
     <Tabs label="Detalhes da conta" testid="bk-tabs2" items={[
       { id: "pos", name: "Posições", n: s.positions.length, body: <section className="card">{s.positions.length === 0 ? <p className="mt">Nenhuma posição aberta.</p> :
       <div className="tw"><table data-testid="bk-positions"><thead><tr><th>Ativo</th><th>Lado</th><th>Tamanho</th><th>Entrada</th><th>Marca</th><th>P&L</th><th className="hs">Liq.</th></tr></thead>

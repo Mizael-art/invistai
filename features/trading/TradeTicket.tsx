@@ -52,7 +52,7 @@ export function TradeTicket({ op, conns, onClose }: { op: Opportunity; conns: Co
       {velho > 10 && <p className="note warn" role="status" data-testid="tt-old">Este trade foi montado há {velho < 60 ? `${velho} min` : `${Math.floor(velho / 60)} h`}. Confira o preço de agora antes de enviar.</p>}
       <div className="tt-acc">
         <label className="field"><span>Corretora e conta de destino</span>
-          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "demo" ? "Conta demo" : `${x.exchange === "bybit" ? "Bybit" : "Binance"}${x.label ? ` · ${x.label}` : ""}`}{x.env === "testnet" ? " (testnet)" : ""}{x.tradingEnabled ? " — envio ligado" : x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
+          {conns.length ? <select value={conn} onChange={(e) => setConn(e.target.value)}>{conns.map((x) => <option key={x.id} value={x.id}>{x.exchange === "demo" ? x.label || "Conta demo" : `${x.exchange === "bybit" ? "Bybit" : "Binance"}${x.label ? ` · ${x.label}` : ""}`}{x.env === "testnet" ? " (testnet)" : ""}{x.tradingEnabled ? " — envio ligado" : x.canTrade ? "" : " (somente leitura)"}</option>)}</select>
             : <span className="src">Nenhuma corretora conectada. <a className="lnk" href="/corretora">Conectar</a></span>}</label>
         {c?.exchange === "demo" ? <span className="bd" data-testid="tt-env">Dinheiro fictício</span> : c?.env === "testnet" ? <span className="bd" data-testid="tt-env">Testnet</span> : <span className="bd r" data-testid="tt-env">Conta real</span>}
       </div>

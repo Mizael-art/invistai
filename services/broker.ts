@@ -8,7 +8,7 @@ import type { Creds, Env, OrderReq, OrderResult, Permissions } from "@/lib/broke
 import { adjustPositionMargin, cancel as exCancel, cancelById, closePosition, closePositionLimit, partialProtect, preflight, query as exQuery, send, setPositionLeverage, setPositionTpSl, setPositionTrailing } from "@/lib/broker/execute";
 import { cookies } from "next/headers";
 import "@/services/notify";   // liga os avisos da conta demo
-import { can, type PlanId } from "@/lib/plans";
+import { can, DEMO_MAX, type PlanId } from "@/lib/plans";
 
 /** Leitura das conexões do usuário (metadados via RLS) e do estado da conta na corretora (credenciais só no servidor). */
 export interface Conn { id: string; exchange: Exchange; label: string; key_hint: string; permissions: Partial<Permissions>; can_trade: boolean; ip_restricted: boolean; bots_allowed: boolean; env: "live" | "testnet"; trading_enabled: boolean; max_order_risk_usd: number; max_orders_day: number; max_leverage: number; status: "active" | "invalid"; last_error: string | null; last_checked_at: string | null; created_at: string }
@@ -19,18 +19,21 @@ export async function listConnections(): Promise<Conn[] | null> {
 }
 export const EX_NAME: Record<Exchange, string> = { bybit: "Bybit", binance: "Binance", demo: "Conta demo" };
 /** Conta ativa (como trocar de conta na corretora): "real" usa as conexões Bybit/Binance (planos Pro e Max); "demo" usa a conta demo (todos os planos).
+ *  Várias demos: o cookie iv_demo diz qual está em uso; quem baixa de plano fica com as mais antigas liberadas (as outras continuam guardadas).
  *  Cookie iv_acct; sem escolha, quem não tem o plano com corretora e já tem demo cai na demo. */
 export type AcctMode = "real" | "demo";
-export async function activeAccount(plan: PlanId, admin: boolean): Promise<{ mode: AcctMode; conns: Conn[]; demo: Conn | null; real: Conn[]; realAllowed: boolean }> {
-  const all = (await listConnections()) ?? []; const demo = all.find((c) => c.exchange === "demo") ?? null; const real = all.filter((c) => c.exchange !== "demo");
-  const realAllowed = can(plan, "broker_api") || admin; const ck = (await cookies()).get("iv_acct")?.value;
+export async function activeAccount(plan: PlanId, admin: boolean): Promise<{ mode: AcctMode; conns: Conn[]; demo: Conn | null; demos: Conn[]; demoMax: number; real: Conn[]; realAllowed: boolean }> {
+  const all = (await listConnections()) ?? []; const demos = all.filter((c) => c.exchange === "demo"), demoMax = admin ? 5 : DEMO_MAX[plan], jar = await cookies(), want = jar.get("iv_demo")?.value, open = demos.slice(0, demoMax), demo = open.find((c) => c.id === want) ?? open[0] ?? null; const real = all.filter((c) => c.exchange !== "demo");
+  const realAllowed = can(plan, "broker_api") || admin; const ck = jar.get("iv_acct")?.value;
   const mode: AcctMode = ck === "demo" && demo ? "demo" : ck === "real" || !demo ? "real" : realAllowed ? "real" : "demo";
-  return { mode, conns: mode === "demo" ? (demo ? [demo] : []) : realAllowed ? real : [], demo, real, realAllowed };
+  return { mode, conns: mode === "demo" ? (demo ? [demo] : []) : realAllowed ? real : [], demo, demos, demoMax, real, realAllowed };
 }
+/** Chave do estado de uma conta demo: a primeira usa o id da pessoa, as outras o da própria conexão. */
+export const demoKey = (userId: string, c: Pick<Conn, "id" | "key_hint">) => (c.key_hint === "DEMO" ? userId : c.id);
 /** Dados do seletor de conta (Conta real ↔ Conta demo). */
 export async function acctInfo(userId: string, a: Awaited<ReturnType<typeof activeAccount>>) {
-  const { demoEquity } = await import("@/lib/broker/demo"); const d = a.demo ? await demoEquity(userId) : null; const r = a.real[0];
-  return { mode: a.mode, realAllowed: a.realAllowed, realLabel: r ? `${EX_NAME[r.exchange]}${r.label ? ` · ${r.label}` : ""}` : null, demo: { exists: !!a.demo, equity: d?.equity ?? null, start: d?.start ?? null } };
+  const { demoEquity } = await import("@/lib/broker/demo"); const eq = await Promise.all(a.demos.map((c) => demoEquity(demoKey(userId, c)))), k = a.demos.findIndex((c) => c.id === a.demo?.id), d = k >= 0 ? eq[k] : null; const r = a.real[0];
+  return { mode: a.mode, realAllowed: a.realAllowed, realLabel: r ? `${EX_NAME[r.exchange]}${r.label ? ` · ${r.label}` : ""}` : null, demo: { exists: !!a.demo, equity: d?.equity ?? null, start: d?.start ?? null, max: a.demoMax, list: a.demos.map((c, i) => ({ id: c.id, label: c.label || "Conta demo", equity: eq[i]?.equity ?? null, on: c.id === a.demo?.id, locked: i >= a.demoMax })) } };
 }
 /** Rotas de ordens: plano com corretora, admin, ou a própria conta demo. */
 export async function brokerAllowed(plan: PlanId, admin: () => Promise<boolean>, connId: string): Promise<boolean> {

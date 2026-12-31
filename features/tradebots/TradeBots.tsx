@@ -156,7 +156,7 @@ function CreateSheet({ type: t0, from, preset, initialSymbol, plan, signedIn, on
   useEffect(() => { if (from) { setType(from.type); setSymbol(from.symbol); } }, [from]);
   useEffect(() => { if (!signedIn) { setConns([]); return; } void fetch("/api/broker", { cache: "no-store" }).then(async (r) => { const j = await jsonOrNull(r); const list = (r.ok && j?.connections ? j.connections : []) as Conn[]; setConns(list);
       const demoMode = /(?:^|; )iv_acct=demo/.test(document.cookie); const pref = list.filter((c) => (c.exchange === "demo") === demoMode);
-      const ok = pref.find((c) => c.status === "active" && c.trading_enabled) ?? list.find((c) => c.status === "active" && c.trading_enabled) ?? list[0]; if (ok) setConn(ok.id); }); }, [signedIn]);
+      const mine = /(?:^|; )iv_demo=([^;]+)/.exec(document.cookie)?.[1], ok = (demoMode ? pref.find((c) => c.id === mine && c.status === "active" && c.trading_enabled) : undefined) ?? pref.find((c) => c.status === "active" && c.trading_enabled) ?? list.find((c) => c.status === "active" && c.trading_enabled) ?? list[0]; if (ok) setConn(ok.id); }); }, [signedIn]);
   const syms = type === "combo" ? legs.map((l) => l.symbol.toUpperCase()) : [symbol.toUpperCase()];
   const symKey = syms.join(",");
   useEffect(() => { if (!conn || !symKey.split(",").every((s) => /^[A-Z0-9]{2,20}USDT$/.test(s))) { setPv(null); return; } const ctl = new AbortController(); const tm = setTimeout(() => { void fetch(`/api/tradebots/preview?conn=${conn}&s=${symKey}`, { cache: "no-store", signal: ctl.signal }).then(async (r) => setPv(r.ok ? await jsonOrNull(r) : null)).catch(() => null); }, 350); return () => { clearTimeout(tm); ctl.abort(); }; }, [conn, symKey]);

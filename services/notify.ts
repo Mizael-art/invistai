@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase/server";
+import { isMarket } from "@/lib/cfd/markets";
 import { setDemoHook } from "@/lib/broker/demo";
 import { sendPush, vapidEnv } from "@/lib/push/send";
 import type { DEvent } from "@/lib/demo/engine";
@@ -23,7 +24,7 @@ const sideL = (s: string) => (s === "long" || s === "buy" ? "Long" : "Short");
 /** Texto padrão dos eventos de conta (demo ou real). */
 export function tradeNote(e: { kind: string; symbol: string; side: string; qty: number; price: number; pnl?: number | null }, demo: boolean): Note {
   const tag = demo ? " (demo)" : ""; const sym = e.symbol;
-  const target = `/trade?s=${sym}`;
+  const target = isMarket(sym) ? `/cfd?m=${sym}` : `/trade?s=${sym}`;
   switch (e.kind) {
     case "tp": return { kind: "trade_tp", category: "account", title: `Alvo atingido${tag} · ${sym}`, message: `${sideL(e.side)} ${sym} fechada no alvo a ${f(e.price)}. Resultado ${money(e.pnl ?? 0)}.`, target };
     case "sl": return { kind: "trade_sl", category: "account", title: `Stop executado${tag} · ${sym}`, message: `${sideL(e.side)} ${sym} fechada no stop a ${f(e.price)}. Resultado ${money(e.pnl ?? 0)}.`, target };

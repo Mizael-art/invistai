@@ -22,6 +22,8 @@ export const PLANS: Record<PlanId, { name: string; priceCents: number; yearCents
   pro: { name: "Pro", priceCents: 3990, yearCents: 29900, rank: 1, features: { calls: false, calls_history: true, finder: true, broker_api: true, bots: true, auto: false, ai24_live: false, radar: false } },
   max: { name: "Max", priceCents: 7990, yearCents: 59900, rank: 2, features: { calls: true, calls_history: true, finder: true, broker_api: true, bots: true, auto: true, ai24_live: true, radar: true } },
 };
+/** Quantas contas demo cada plano pode ter. O banco confere de novo em demo_add (admin: 5). */
+export const DEMO_MAX: Record<PlanId, number> = { free: 1, pro: 3, max: 5 };
 export const isPlanId = (v: unknown): v is PlanId => typeof v === "string" && (PLAN_IDS as readonly string[]).includes(v);
 export const can = (plan: PlanId, f: Feature) => PLANS[plan].features[f];
 /** Menor plano que libera o recurso (para a tela de upgrade). */

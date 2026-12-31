@@ -1,13 +1,15 @@
 /** Conta DEMO: simulador de futuros perpétuos USDT (margem isolada, modo de posição única), com preços reais da Bybit.
  *  Funções puras sobre um estado JSON — as mesmas regras de uma corretora: taxas (taker 0,055% / maker 0,02%), slippage a mercado,
  *  ordens limite que executam quando o preço cruza, stop e alvo da posição, liquidação, margem disponível. */
+import { accountOf, cfdParts, markKey, MARKET_IDS, store, tickMarket, type CfdState, type MarketId } from "@/lib/cfd/shared";
+import type { Account } from "@/lib/cfd/types";
 export interface DPos { symbol: string; side: "long" | "short"; size: number; avg: number; lev: number; sl: number | null; tp: number | null; opened: string; trail?: { dist: number; act: number | null; armed: boolean; best: number } | null }
 export interface DOrd { id: string; clientId: string; symbol: string; side: "buy" | "sell"; type: "market" | "limit"; qty: number; price: number | null; reduceOnly: boolean;
   status: "new" | "filled" | "cancelled" | "rejected"; filled: number; avg: number | null; created: string; updated: string; sl?: number | null; tp?: number | null; lev: number; error?: string | null;
   trigger?: number | null; dir?: "up" | "down" | null }
 export interface DFill { id: string; symbol: string; side: "buy" | "sell"; price: number; qty: number; fee: number; time: string; clientId?: string }
 export interface DClosed { symbol: string; side: "long" | "short"; qty: number; entry: number; exit: number; pnl: number; time: string; reason: string }
-export interface DState { v: 1; start: number; balance: number; positions: DPos[]; orders: DOrd[]; fills: DFill[]; closed: DClosed[]; lev: Record<string, number>; seq: number; created: string }
+export interface DState { v: 1; start: number; balance: number; positions: DPos[]; orders: DOrd[]; fills: DFill[]; closed: DClosed[]; lev: Record<string, number>; seq: number; created: string; /** CFD e Forex: mesmo saldo, motor próprio */ cfd?: CfdState }
 export interface DEvent { kind: "filled" | "tp" | "sl" | "liq" | "closed"; symbol: string; side: "long" | "short" | "buy" | "sell"; qty: number; price: number; pnl?: number; orderId?: string }
 export type Marks = Record<string, number>;
 
@@ -23,9 +25,14 @@ export function metrics(st: DState, marks: Marks) {
   const u = st.positions.reduce((s, p) => s + (marks[p.symbol] ? upnl(p, marks[p.symbol]) : 0), 0);
   const used = st.positions.reduce((s, p) => s + (p.size * p.avg) / p.lev, 0);
   const inOrders = st.orders.filter((o) => o.status === "new" && !o.reduceOnly).reduce((s, o) => s + (o.qty * (o.price ?? marks[o.symbol] ?? 0)) / o.lev, 0);
-  const equity = st.balance + u;
-  return { equity, upnl: u, used, inOrders, available: Math.max(0, equity - used - inOrders) };
+  const cfd = cfdParts(st.cfd, marks), equity = st.balance + u + cfd.open;
+  return { equity, upnl: u + cfd.open, used: used + cfd.used, inOrders, available: Math.max(0, equity - used - cfd.used - inOrders), cfd };
 }
+/** Conta de um mercado de CFD vista de dentro da demo: saldo comum e o que a cripto e os outros mercados já ocupam. */
+export function cfdOf(st: DState, marks: Marks, mk: MarketId): Account { const m = metrics(st, marks), o = cfdParts(st.cfd, marks, mk); return accountOf(st.cfd!, mk, st.balance, { open: m.upnl - m.cfd.open + o.open, used: m.used - m.cfd.used + m.inOrders + o.used }, st.start); }
+/** Grava o que o motor de CFD devolveu e leva os fechamentos para o histórico da demo. */
+export function cfdSave(st: DState, mk: MarketId, a: Account): DEvent[] { const had = new Set((st.cfd!.mk[mk]?.positions ?? []).map((p) => p.id)), { cfd, fresh } = store(st.cfd!, mk, a); st.cfd = cfd; st.balance = Math.max(0, a.balance); const ev: DEvent[] = a.positions.filter((p) => !had.has(p.id)).map((p) => ({ kind: "filled", symbol: mk, side: p.side, qty: p.qty, price: p.fill }));
+  for (const t of fresh) { st.closed.unshift({ symbol: mk, side: t.side, qty: t.qty, entry: t.in, exit: t.out, pnl: t.net, time: new Date(t.t1).toISOString(), reason: t.reason.toLowerCase() }); ev.push({ kind: t.reason === "Alvo" ? "tp" : t.reason === "Stop" ? "sl" : /margem/i.test(t.reason) ? "liq" : "closed", symbol: mk, side: t.side, qty: t.qty, price: t.out, pnl: t.net }); } trim(st); return ev; }
 
 /** Aplica uma execução à posição (aumenta, reduz, fecha ou inverte) e cobra a taxa. Devolve o P&L realizado. */
 function apply(st: DState, symbol: string, side: "buy" | "sell", qty: number, price: number, fee: number, lev: number, now: string, reason: string, clientId?: string): number {
@@ -107,6 +114,7 @@ export function step(st: DState, marks: Marks, now = new Date().toISOString()): 
     ev.push({ kind, symbol: p.symbol, side: p.side, qty: size, price: px, pnl });
   }
   if (st.balance < 0) st.balance = 0;
+  if (st.cfd) for (const k of MARKET_IDS) { const mid = marks[markKey(k)], b = st.cfd.mk[k]; if (mid && b && (b.positions.length || b.orders.length)) ev.push(...cfdSave(st, k, tickMarket(cfdOf(st, marks, k), st.cfd, k, mid, Date.parse(now)))); }
   trim(st); return ev;
 }
 export function cancel(st: DState, by: { clientId?: string; id?: string }, now = new Date().toISOString()): boolean {

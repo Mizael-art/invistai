@@ -1,6 +1,6 @@
 /** Motor de análise TRADEON — tipos comuns, independentes de classe de ativo e de fornecedor de dados. */
-export type AssetClass = "crypto" | "forex" | "stock_br" | "stock_intl" | "fii" | "etf";
-export const ASSET_CLASSES: AssetClass[] = ["crypto", "forex", "stock_br", "stock_intl", "fii", "etf"];
+export type AssetClass = "crypto" | "cfd" | "forex" | "stock_br" | "stock_intl" | "fii" | "etf";
+export const ASSET_CLASSES: AssetClass[] = ["crypto", "cfd", "forex", "stock_br", "stock_intl", "fii", "etf"];
 export type Timeframe = "5m" | "15m" | "1h" | "4h" | "1d" | "1w";
 export const TIMEFRAMES: Timeframe[] = ["15m", "1h", "4h", "1d"];
 export const TF_MS: Record<Timeframe, number> = { "5m": 300_000, "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000, "1w": 604_800_000 };

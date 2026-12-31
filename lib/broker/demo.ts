@@ -1,21 +1,27 @@
 import { getSupabase } from "@/lib/supabase/server";
 const fut = () => import("@/lib/futures/server");   // carregado sob demanda (módulo só de servidor)
 import { cancel as dCancel, metrics, newState, place, position, setLeverage as dSetLev, setStops, setTrail, step, liqPrice, upnl, type DEvent, type DState, type Marks } from "@/lib/demo/engine";
+import { MARKETS } from "@/lib/cfd/markets";
+import { markKey, MARKET_IDS, openCount } from "@/lib/cfd/shared";
+const CFD_SRC = new Map(MARKET_IDS.map((m) => [MARKETS[m].src, m]));
 import type { BotEx } from "./bots";
 import { BrokerError, ExchangeReject, type AccountSnapshot, type ClosedPnl, type Creds, type OrderReq, type OrderResult, type Permissions, type SymbolRules } from "./types";
 
 /** Adaptador "corretora" da CONTA DEMO: mesmas funções da Bybit/Binance, mas executando no simulador com preços reais.
- *  O estado fica no banco (uma linha por usuário), gravado com versão (sem perder atualizações simultâneas). Creds.apiKey = id do usuário. */
+ *  O estado fica no banco (uma linha por conta), gravado com versão (sem perder atualizações simultâneas). Creds.apiKey = chave da conta: o id do usuário na primeira, o id da conexão nas outras. */
 const PERMS: Permissions = { read: true, spotTrade: false, futuresTrade: true, withdraw: false, ipRestricted: false, expiresAt: null };
 export async function demoMarks(symbols?: string[]): Promise<Marks> {
   const t = await (await fut()).tickers("linear"); const m: Marks = {}; const want = symbols ? new Set(symbols) : null;
-  for (const x of t) { const v = x.mark ?? x.last; if (v && (!want || want.has(x.symbol))) m[x.symbol] = v; }
+  for (const x of t) { const v = x.mark ?? x.last; if (v && (!want || want.has(x.symbol))) m[x.symbol] = v; const k = CFD_SRC.get(x.symbol); if (k && x.last) m[markKey(k)] = x.last * MARKETS[k].mul; }
   return m;
 }
 type Hook = (userId: string, events: DEvent[]) => Promise<void>;
 let onEvents: Hook | null = null;
 /** Notificações (alvo, stop, execução) são ligadas pelo serviço de notificações, sem dependência circular. */
 export const setDemoHook = (h: Hook) => { onEvents = h; };
+const owners = new Map<string, string>();
+/** Avisa o dono da conta. Nas contas extras a chave não é o usuário. */
+async function fire(key: string, ev: DEvent[]) { if (!ev.length || !onEvents) return; try { let o = owners.get(key); if (!o) { const { sb, secret } = await db(); const { data } = await sb.rpc("demo_owner", { secret, p_key: key }); o = typeof data === "string" ? data : key; if (owners.size > 2000) owners.clear(); owners.set(key, o); } await onEvents(o, ev); } catch { /* o aviso não pode travar a ordem */ } }
 
 async function db() { const sb = await getSupabase(); const secret = process.env.BILLING_DB_SECRET; if (!sb || !secret) throw new BrokerError("unavailable"); return { sb, secret }; }
 export async function demoLoad(userId: string): Promise<{ st: DState; ver: number } | null> {
@@ -31,7 +37,7 @@ export async function demoMutate<T>(userId: string, fn: ((st: DState, marks: Mar
     void extraSymbols;
     const ev = step(st, marks); const out = fn ? fn(st, marks) : null;
     const { data, error } = await sb.rpc("demo_put", { secret, p_user: userId, p_version: cur.ver, p_state: st }); if (error) throw new BrokerError("unavailable");
-    if (data === true) { if (ev.length && onEvents) await onEvents(userId, ev).catch(() => null); return { st, out, marks }; }
+    if (data === true) { await fire(userId, ev); return { st, out, marks }; }
   }
   throw new BrokerError("unavailable");
 }
@@ -53,7 +59,7 @@ export async function demoPlace(c: Creds, o: OrderReq): Promise<OrderResult> {
   const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId: o.clientId, symbol: o.symbol, side: o.side === "long" ? "buy" : "sell", type: o.type === "limit" ? "limit" : "market", qty: o.qty,
     price: o.type === "limit" ? o.price : null, trigger: o.type === "conditional" ? o.price : null, reduceOnly: o.reduceOnly, sl: o.stopLoss, tp: o.takeProfit, lev: o.leverage }, marks));
   const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada");
-  if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
+  await fire(c.apiKey, r.out!.events);
   return res(ord, "attached")!;
 }
 export async function demoQuery(c: Creds, _s: string, clientId: string): Promise<OrderResult | null> {
@@ -66,7 +72,7 @@ export async function demoCancelById(c: Creds, _s: string, orderId: string): Pro
 export async function demoClose(c: Creds, symbol: string, posSide: "long" | "short", qty: string, clientId: string): Promise<OrderResult> {
   const r = await demoMutate(c.apiKey, (st, marks) => place(st, { clientId, symbol, side: posSide === "long" ? "sell" : "buy", type: "market", qty: +qty, reduceOnly: true }, marks));
   const ord = r.out!.order; if (ord.status === "rejected") throw new ExchangeReject(ord.error ?? "recusada");
-  if (r.out!.events.length && onEvents) await onEvents(c.apiKey, r.out!.events).catch(() => null);
+  await fire(c.apiKey, r.out!.events);
   return res(ord)!;
 }
 const closedSince = (st: DState, from: number): ClosedPnl[] => st.closed.filter((x) => Date.parse(x.time) >= from).map((x) => ({ symbol: x.symbol, side: x.side, qty: x.qty, entry: x.entry, exit: x.exit, pnl: x.pnl, time: x.time, market: "USDT perpétuo" }));
@@ -84,7 +90,7 @@ export async function demoSnapshot(c: Creds): Promise<AccountSnapshot> {
     openOrders: st.orders.filter((o) => o.status === "new").map((o) => ({ id: o.id, symbol: o.symbol, side: o.side, type: o.trigger ? "Condicional" : o.type === "limit" ? "Limit" : "Market", price: o.trigger ?? o.price, qty: o.qty, filled: o.filled, reduceOnly: o.reduceOnly, createdAt: o.created, market: "USDT perpétuo" })),
     trades: st.fills.slice(0, 100).map((f) => ({ id: f.id, symbol: f.symbol, side: f.side, price: f.price, qty: f.qty, fee: f.fee, feeAsset: "USDT", time: f.time, market: "USDT perpétuo" })),
     closedPnl: closedSince(st, week),
-    errors: [], isolated: true };
+    errors: [], isolated: true, cfdOpen: openCount(st.cfd) };
 }
 /** Operações dos robôs na conta demo. */
 export const demoBot = (c: Creds): BotEx => ({

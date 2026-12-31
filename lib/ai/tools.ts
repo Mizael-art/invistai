@@ -51,10 +51,10 @@ export const TOOL_SCHEMAS = {
   suggest_trade_bot: z.object({ method: z.enum(["dca", "mart", "grid", "combo"]).optional(), symbol: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,16}$/).optional(), side: z.enum(["long", "short"]).optional() }),
 };
 export type ToolName = keyof typeof TOOL_SCHEMAS;
-const CLASS_DESC = "Classe do ativo: crypto (cripto, padrão), forex (pares de moedas, ex.: USD/BRL, EUR/USD — só diário). stock_br, stock_intl, fii e etf ainda não têm fonte integrada.";
+const CLASS_DESC = "Classe do ativo: crypto (cripto, padrão), cfd (Nasdaq = NAS100, ouro = XAUUSD, EURUSD e S&P 500 = US500, com intradiário), forex (pares de moedas, ex.: USD/BRL, EUR/USD — só diário). stock_br, stock_intl, fii e etf ainda não têm fonte integrada.";
 /** Definições (JSON Schema) enviadas ao modelo. */
 export const TOOL_DEFS: { name: ToolName; description: string; parameters: Record<string, unknown> }[] = [
-  { name: "get_asset_quote", description: "Cotação atual de um ativo (preço, variação 24h, máxima/mínima, volume) com fonte e horário.", parameters: { type: "object", properties: { symbol: { type: "string", description: "Ex.: BTC, ETHUSDT, SOL, USD/BRL" }, asset_class: { type: "string", enum: ASSET_CLASSES, description: CLASS_DESC } }, required: ["symbol"] } },
+  { name: "get_asset_quote", description: "Cotação atual de um ativo (preço, variação 24h, máxima/mínima, volume) com fonte e horário.", parameters: { type: "object", properties: { symbol: { type: "string", description: "Ex.: BTC, ETHUSDT, SOL, NAS100, XAUUSD, EURUSD, US500, USD/BRL" }, asset_class: { type: "string", enum: ASSET_CLASSES, description: CLASS_DESC } }, required: ["symbol"] } },
   { name: "get_asset_indicators", description: "Snapshot técnico multi-timeframe (15m, 1h, 4h, 1d): EMAs 20/50/200, RSI, MACD, ADX/DMI, ATR, Bollinger, volume relativo, estrutura (HH/HL/LH/LL, BOS/CHOCH), liquidez (topos/fundos iguais, varridas), zona premium/desconto, suportes/resistências, evidências a favor/contra/risco, score de qualidade e níveis técnicos de referência. Use antes de qualquer análise de ativo.", parameters: { type: "object", properties: { symbol: { type: "string" }, asset_class: { type: "string", enum: ASSET_CLASSES, description: CLASS_DESC }, timeframes: { type: "array", items: { type: "string", enum: ["15m", "1h", "4h", "1d"] } } }, required: ["symbol"] } },
   { name: "get_asset_history", description: "Histórico de preços: variação no período, máxima, mínima, maior queda (drawdown) e volatilidade, com série resumida para gráfico.", parameters: { type: "object", properties: { symbol: { type: "string" }, asset_class: { type: "string", enum: ASSET_CLASSES, description: CLASS_DESC }, timeframe: { type: "string", enum: ["15m", "1h", "4h", "1d"] }, periods: { type: "integer", minimum: 10, maximum: 500 } }, required: ["symbol"] } },
   { name: "compare_assets", description: "Compara 2 a 4 ativos da mesma classe: preço, variação, score, viés e regime.", parameters: { type: "object", properties: { symbols: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 4 }, asset_class: { type: "string", enum: ASSET_CLASSES, description: CLASS_DESC } }, required: ["symbols"] } },
@@ -90,7 +90,7 @@ export async function runTool(name: string, rawArgs: unknown, ctx: ToolCtx): Pro
   if (!schema) return { result: { error: "unknown_tool" }, blocks: [] };
   const p = schema.safeParse(rawArgs ?? {}); if (!p.success) return { result: { error: "invalid_arguments", issues: p.error.issues.slice(0, 3).map((i) => i.message) }, blocks: [] };
   const a = p.data as Record<string, unknown>;
-  const classOf = (s: string) => (a.asset_class as AssetClass | undefined) ?? guessClass(s);
+  const classOf = (s: string) => { const g = guessClass(s); return g === "cfd" ? g : (a.asset_class as AssetClass | undefined) ?? g; };   // Nasdaq, ouro, EURUSD e S&P têm fonte própria, mesmo que o modelo erre a classe
   try {
     switch (name as ToolName) {
       case "get_asset_quote": {

@@ -363,21 +363,25 @@ http.createServer(async (req, res) => {
     if (fn === "strategy_alert_create") { const id = crypto.randomUUID(); S.push({ id, user_id: sub, name: b.p_name, strategy: b.p_strategy, symbols: b.p_symbols, iv: b.p_iv, repeat: b.p_repeat, active: true, expires_at: b.p_expires, created_at: new Date().toISOString(), last_at: null, last_text: null, state: {} }); return send(200, id); }
     const id = (u.searchParams.get("id") || "").replace(/^eq\./, ""), mine = S.filter((x) => x.user_id === sub && (!id || x.id === id)); if (req.method === "DELETE") { for (const x of mine) S.splice(S.indexOf(x), 1); return send(204); } return send(200, [...mine].reverse());
   }
-  const P27 = ["demo_enable", "demo_get", "demo_put", "demo_active", "alert_create", "alerts_active", "alerts_update", "notify_user", "push_list", "watch_load", "watch_save"];
+  const P27 = ["demo_add", "demo_extra_reset", "demo_owner", "demo_enable", "demo_get", "demo_put", "demo_active", "alert_create", "alerts_active", "alerts_update", "notify_user", "push_list", "watch_load", "watch_save"];
   if (u.pathname.startsWith("/rest/v1/rpc/") && P27.includes(u.pathname.slice("/rest/v1/rpc/".length))) {
     const fn = u.pathname.slice("/rest/v1/rpc/".length); const b = await readBody(req); const sub = subOf(req);
     const D = (globalThis.__demo ||= new Map()); const A = (globalThis.__alerts ||= []); const W = (globalThis.__watch ||= new Map());
     if (fn === "alert_create") { if (!sub) return send(401, { code: "28000" }); if (A.filter((a) => a.user_id === sub && a.active).length >= 50) return send(400, { code: "22023", message: "too_many_alerts" });
       const id = crypto.randomUUID(); A.push({ id, user_id: sub, symbol: b.p_symbol, op: b.p_op, price: b.p_price, note: b.p_note, repeat: !!b.p_repeat, active: true, created_at: new Date().toISOString(), triggered_at: null, last_price: null }); return send(200, id); }
     if (b.secret !== BILLING_SECRET) return send(403, { code: "42501", message: "billing_forbidden" });
-    if (fn === "demo_enable") { if (!sub) return send(401, { code: "28000" }); let c = brokers.find((x) => x.user_id === sub && x.exchange === "demo");
+    if (fn === "demo_enable") { if (!sub) return send(401, { code: "28000" }); let c = brokers.find((x) => x.user_id === sub && x.exchange === "demo" && x.key_hint === "DEMO");
       if (!c) { c = { id: crypto.randomUUID(), user_id: sub, created_at: new Date().toISOString(), bots_allowed: false, exchange: "demo", env: "live", label: "Conta demo", key_hint: "DEMO", permissions: { read: true, futuresTrade: true, withdraw: false }, can_trade: true, ip_restricted: false, status: "active", last_error: null, last_checked_at: new Date().toISOString(), max_orders_day: 200, max_leverage: 50 }; brokers.push(c); }
       Object.assign(c, { key_enc: b.p_key_enc, secret_enc: b.p_secret_enc, trading_enabled: true, max_order_risk_usd: Math.min(100000, b.p_state.balance) });
       const prev = D.get(sub); D.set(sub, { state: b.p_state, version: (prev?.version ?? 0) + 1, active: false });
       for (const x of (globalThis.__tb?.bots?.values() ?? [])) if (x.connection_id === c.id && x.status !== "stopped") x.status = "stopped";
       return send(200, c.id); }
+    if (fn === "demo_add") { if (!sub) return send(401, { code: "28000" }); const mine = brokers.filter((x) => x.user_id === sub && x.exchange === "demo"), max = admins.has(sub) ? 5 : { free: 1, pro: 3, max: 5 }[curPlan(sub)]; if (!mine.length) return send(400, { code: "22023", message: "main_first" }); if (mine.length >= max) return send(400, { code: "22023", message: "demo_limit" });
+      let i = 2; while (mine.some((x) => x.key_hint === "DEMO" + i)) i++; brokers.push({ ...mine[0], id: b.p_id, created_at: new Date().toISOString(), label: b.p_label || "Conta demo " + i, key_hint: "DEMO" + i, key_enc: b.p_key_enc, secret_enc: b.p_secret_enc, max_order_risk_usd: Math.min(100000, b.p_state.balance) }); D.set(b.p_id, { state: b.p_state, version: 1, active: false, owner: sub }); return send(200, b.p_id); }
+    if (fn === "demo_extra_reset") { const r = D.get(b.p_id); if (!r || r.owner !== sub) return send(200, false); r.state = b.p_state; r.version++; r.active = false; return send(200, true); }
+    if (fn === "demo_owner") return send(200, D.get(b.p_key)?.owner ?? b.p_key);
     if (fn === "demo_get") { const r = D.get(b.p_user); return send(200, r ? [{ state: r.state, version: r.version }] : []); }
-    if (fn === "demo_put") { const r = D.get(b.p_user); if (!r || r.version !== b.p_version) return send(200, false); r.state = b.p_state; r.version++; r.active = (b.p_state.positions?.length ?? 0) > 0 || (b.p_state.orders ?? []).some((o) => o.status === "new"); return send(200, true); }
+    if (fn === "demo_put") { const r = D.get(b.p_user); if (!r || r.version !== b.p_version) return send(200, false); r.state = b.p_state; r.version++; r.active = (b.p_state.positions?.length ?? 0) > 0 || (b.p_state.orders ?? []).some((o) => o.status === "new") || Object.values(b.p_state.cfd?.mk ?? {}).some((k) => k.positions?.length || k.orders?.length); return send(200, true); }
     if (fn === "demo_active") return send(200, [...D.entries()].filter(([, r]) => r.active).map(([k]) => k));
     if (fn === "alerts_active") return send(200, A.filter((a) => a.active).map(({ created_at: _c, triggered_at: _t, active: _a, ...r }) => r));
     if (fn === "alerts_update") { for (const x of b.ops ?? []) { const a = A.find((y) => y.id === x.id); if (!a) continue; a.last_price = x.last; if (x.fired) { a.triggered_at = new Date().toISOString(); if (!a.repeat) a.active = false; } } return send(200, null); }

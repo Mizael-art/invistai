@@ -5,35 +5,38 @@ import { Icon } from "@/components/ui/Icon";
 
 /** Troca de conta como nas corretoras: Conta real (Bybit/Binance) ↔ Conta demo (saldo que você escolhe, preços reais).
  *  Tudo no app (terminal, IA, robôs, Ativos, Início) passa a usar a conta escolhida. */
-export interface AcctInfo { mode: "real" | "demo"; realLabel: string | null; realAllowed: boolean; demo: { exists: boolean; equity: number | null; start: number | null } }
+export interface AcctInfo { mode: "real" | "demo"; realLabel: string | null; realAllowed: boolean; demo: { exists: boolean; equity: number | null; start: number | null; /** quantas o plano permite */ max?: number; list?: { id: string; label: string; equity: number | null; on: boolean; locked: boolean }[] } }
 const usd = (v: number | null) => (v == null ? "—" : `${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`);
 const setCookie = (m: "real" | "demo") => { document.cookie = `iv_acct=${m}; path=/; max-age=31536000; samesite=lax`; };
 
 export function AccountSwitch({ info, compact = false, seg = false }: { info: AcctInfo; compact?: boolean; seg?: boolean }) {
   const [open, setOpen] = useState(false); const [bal, setBal] = useState(String(info.demo.start ?? 10000)); const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null); const [confirmReset, setConfirmReset] = useState(false); 
+  const [msg, setMsg] = useState<string | null>(null); const [confirmReset, setConfirmReset] = useState(false), [add, setAdd] = useState(false), [name, setName] = useState(""), list = info.demo.list ?? [], max = info.demo.max ?? 1, room = info.demo.exists && list.length < max, cur = list.find((d) => d.on);
   const go = (m: "real" | "demo") => { setCookie(m); setOpen(false); window.location.reload(); };
+  const pick = (id: string) => { document.cookie = `iv_demo=${id}; path=/; max-age=31536000; samesite=lax`; go("demo"); };
   async function createDemo() {
     const v = Number(bal.replace(/\./g, "").replace(",", ".")); if (!(v >= 10 && v <= 10_000_000)) { setMsg("Saldo entre 10 e 10.000.000 USDT."); return; }
-    setBusy(true); setMsg(null); const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ balance: v }) }); setBusy(false);
+    setBusy(true); setMsg(null); const r = await fetch("/api/demo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ balance: v, ...(add ? { create: true, label: name.trim() } : cur ? { id: cur.id } : {}) }) }).catch(() => null); setBusy(false); if (!r) { setMsg("Sem conexão agora."); return; }
     if (!r.ok) { const j = await r.json().catch(() => ({})); setMsg(j.message ?? "Não foi possível agora."); return; }
     setConfirmReset(false); setCookie("demo"); setOpen(false); window.location.reload();
   }
-  const label = compact ? (info.mode === "demo" ? "Demo" : "Real") : info.mode === "demo" ? "Conta demo" : info.realLabel ?? "Conta real";
+  const label = compact ? (info.mode === "demo" ? "Demo" : "Real") : info.mode === "demo" ? cur?.label ?? "Conta demo" : info.realLabel ?? "Conta real";
   const sheet = (<div className="modal-bg tbs-bg" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
     <div className="tbs acs" role="dialog" aria-modal="true" aria-labelledby="acs-h" data-testid="acct-sheet">
       <header><h2 id="acs-h">Trocar de conta</h2><button className="ic" aria-label="Fechar" onClick={() => setOpen(false)}><Icon name="close" size={18} /></button></header>
       <button className={`acs-item${info.mode === "real" ? " on" : ""}`} onClick={() => go("real")} data-testid="acct-real">
         <i className="acs-ic real"><Icon name="wallet" size={18} /></i><span><b>Conta real</b><small>{info.realAllowed ? info.realLabel ?? "Conecte a Bybit ou Binance" : "Corretora conectada · planos Pro e Max"}</small></span>{info.mode === "real" && <em>Em uso</em>}</button>
-      {info.demo.exists ? (<button className={`acs-item${info.mode === "demo" ? " on" : ""}`} onClick={() => go("demo")} data-testid="acct-demo">
-        <i className="acs-ic demo"><Icon name="candles" size={18} /></i><span><b>Conta demo</b><small>Patrimônio {usd(info.demo.equity)} · preços reais</small></span>{info.mode === "demo" && <em>Em uso</em>}</button>) : null}
+      {(list.length ? list : info.demo.exists ? [{ id: "", label: "Conta demo", equity: info.demo.equity, on: true, locked: false }] : []).map((d, i) => { const on = info.mode === "demo" && d.on; return <button key={d.id || i} className={`acs-item${on ? " on" : ""}`} disabled={d.locked} onClick={() => (d.id ? pick(d.id) : go("demo"))} data-testid={i ? `acct-demo-${i + 1}` : "acct-demo"}>
+        <i className="acs-ic demo"><Icon name="candles" size={18} /></i><span><b>{d.label}</b><small>{d.locked ? "Guardada. Volta com o plano que permite mais contas" : `Patrimônio ${usd(d.equity)} · preços reais`}</small></span>{on && <em>Em uso</em>}</button>; })}
+      {info.demo.exists && <p className="acs-n mt">{list.length} de {max} {max === 1 ? "conta demo" : "contas demo"} do seu plano.{max === 1 ? " O Pro permite 3 e o Max, 5." : max === 3 ? " O Max permite 5." : ""} {room && !add && <button type="button" className="lnk" onClick={() => { setAdd(true); setConfirmReset(false); setMsg(null); }} data-testid="demo-add">Abrir mais uma</button>}</p>}
       <div className="acs-demo">
-        <b>{info.demo.exists ? "Configurar conta demo" : "Criar conta demo"}</b>
-        <p className="mt">Saldo fictício em USDT para operar igual à conta real: terminal, trades com IA, robôs e histórico — com os preços reais do mercado. {info.demo.exists ? "Definir um novo saldo reinicia a demo (zera posições, ordens e histórico e para os robôs dela)." : ""}</p>
+        <b>{add ? "Nova conta demo" : info.demo.exists ? `Configurar ${cur?.label ?? "conta demo"}` : "Criar conta demo"}</b>
+        <p className="mt">Saldo fictício em USDT para operar igual à conta real: terminal, trades com IA, robôs e histórico — com os preços reais do mercado. {add ? "As outras contas continuam como estão." : info.demo.exists ? "Definir um novo saldo reinicia a demo (zera posições, ordens e histórico e para os robôs dela)." : ""}</p>
+        {add && <input className="acs-name" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={`Nome, por exemplo Nasdaq`} aria-label="Nome da nova conta" data-testid="demo-name" />}
         <div className="acs-bal"><input inputMode="decimal" aria-label="Saldo da demo (USDT)" value={bal} onChange={(e) => setBal(e.target.value)} data-testid="demo-balance" />
           <div className="acs-quick">{[1000, 10000, 100000].map((v) => <button key={v} className="pill" onClick={() => setBal(String(v))}>{v.toLocaleString("pt-BR")}</button>)}</div></div>
-        {info.demo.exists && !confirmReset ? <button className="btn s" onClick={() => setConfirmReset(true)} data-testid="demo-reset">Reiniciar demo com este saldo</button>
-          : <button className="btn" disabled={busy} onClick={createDemo} data-testid="demo-create">{info.demo.exists ? "Confirmar: reiniciar a demo" : "Criar e usar a conta demo"}</button>}
+        {info.demo.exists && !confirmReset && !add ? <button className="btn s" onClick={() => setConfirmReset(true)} data-testid="demo-reset">Reiniciar demo com este saldo</button>
+          : <button className="btn" disabled={busy} onClick={createDemo} data-testid="demo-create">{add ? "Criar e usar esta conta" : info.demo.exists ? "Confirmar: reiniciar a demo" : "Criar e usar a conta demo"}</button>}{add && <button type="button" className="btn s" onClick={() => setAdd(false)}>Cancelar</button>}
         {msg && <p className="note warn" role="alert">{msg}</p>}
       </div>
     </div></div>);

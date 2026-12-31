@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { marketOf, MARKETS, type MarketId } from "@/lib/cfd/markets";
 import { EngineError, type AssetClass, type Candle, type CandleSeries, type Quote, type ResolvedSymbol, type Timeframe } from "./types";
 
 /** Fornecedores de dados de mercado do motor. Cada classe de ativo tem um provedor com capacidades declaradas;
@@ -95,11 +96,28 @@ export const forexProvider: MarketProvider = {
   },
 };
 
-export const PROVIDERS: Partial<Record<AssetClass, MarketProvider>> = { crypto: cryptoProvider, forex: forexProvider };
+// ---------------- CFD/Forex: Nasdaq, ouro, EURUSD e S&P 500 pelos contratos da Bybit (índices na escala do índice) ----------------
+const TFB: Partial<Record<Timeframe, "15" | "60" | "240" | "D">> = { "15m": "15", "1h": "60", "4h": "240", "1d": "D" };
+export const cfdProvider: MarketProvider = {
+  assetClass: "cfd", name: "Bybit (preço de referência)", timeframes: ["15m", "1h", "4h", "1d"],
+  resolve(input) { const m = marketOf(input); return m && { assetClass: "cfd", symbol: m, display: m === "EURUSD" || m === "XAUUSD" ? m : `${MARKETS[m].name} (${m})`, currency: "USD" }; },
+  async candles(sym, tf, limit = 300) {
+    const M = MARKETS[sym.symbol as MarketId], iv = TFB[tf]; if (!M || !iv) throw new EngineError("insufficient_data");
+    let l; try { l = await (await import("@/lib/futures/server")).klinesIv("linear", M.src, iv, Math.min(limit, 1000)); } catch { throw new EngineError("unavailable"); } if (!l.length) throw new EngineError("unknown_symbol");
+    return { symbol: sym.symbol, tf, candles: l.map((c) => ({ t: c.t, o: c.o * M.mul, h: c.h * M.mul, l: c.l * M.mul, c: c.c * M.mul, v: c.v })), closeOnly: false, hasVolume: true, source: `Bybit, ${M.ref}`, fetchedAt: new Date().toISOString() };
+  },
+  async quote(sym) {
+    const M = MARKETS[sym.symbol as MarketId]; let t; try { t = (await (await import("@/lib/futures/server")).tickers("linear")).find((x) => x.symbol === M.src); } catch { throw new EngineError("unavailable"); } if (!t?.last) throw new EngineError("unavailable");
+    const d = await this.candles(sym, "1h", 24).then((s) => s.candles, () => []), r = (v: number) => +v.toFixed(M.dp);
+    return { symbol: sym.display, assetClass: "cfd", price: r(t.last * M.mul), changePct24h: t.change24hPct ?? null, high24h: d.length ? r(Math.max(...d.map((c) => c.h))) : null, low24h: d.length ? r(Math.min(...d.map((c) => c.l))) : null, quoteVolume24h: null, currency: "USD", source: `Bybit, ${M.ref}`, asOf: new Date().toISOString() };
+  },
+};
+
+export const PROVIDERS: Partial<Record<AssetClass, MarketProvider>> = { crypto: cryptoProvider, cfd: cfdProvider, forex: forexProvider };
 export const PENDING_CLASSES: AssetClass[] = ["stock_br", "stock_intl", "fii", "etf"];
 export function providerFor(cls: AssetClass): MarketProvider { const p = PROVIDERS[cls]; if (!p) throw new EngineError("unsupported_asset_class"); return p; }
 /** Detecta a classe quando não informada: par de moedas fiduciárias conhecido → forex; caso contrário cripto. */
-export function guessClass(input: string): AssetClass { return forexProvider.resolve(input) && /^[A-Z]{3}[/ ]?[A-Z]{3}$/i.test(input.trim()) && !/USDT|USDC/i.test(input) ? "forex" : "crypto"; }
+export function guessClass(input: string): AssetClass { if (marketOf(input)) return "cfd"; return forexProvider.resolve(input) && /^[A-Z]{3}[/ ]?[A-Z]{3}$/i.test(input.trim()) && !/USDT|USDC/i.test(input) ? "forex" : "crypto"; }
 
 /** Melhor oferta de compra/venda (spread) dos pares pedidos — dados públicos da Binance. Falha = sem filtro de spread (informado ao usuário). */
 const BOOK = z.array(z.object({ symbol: z.string(), bidPrice: z.string(), askPrice: z.string() }));
