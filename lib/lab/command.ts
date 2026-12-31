@@ -14,13 +14,21 @@ const plain = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 const KW: [RegExp, Kind][] = [[/suport|resistenc/, "sr"], [/linhas? de tendenc|\blta\b|\bltb\b/, "trend"], [/fibo/, "fib"], [/\bfvgs?\b|fair value|vazio/, "fvg"], [/order ?blocks?|\bobs?\b/, "ob"], [/estrutura|\bbos\b|\bchoch\b/, "bos"], [/liquidez/, "liq"], [/topos e fundos|\bhh\b|\bll\b|swings?/, "swing"], [/premio|desconto|equilibrio/, "pd"], [/harmonic|gartley|\bbat\b|butterfly|\bcrab\b|shark|cypher|abcd/, "harm"], [/wyckoff|spring|upthrust/, "wyck"], [/divergenc/, "div"], [/\bpoc\b|perfil de volume|area de valor/, "vp"], [/maxima de ontem|minima de ontem|dia anterior/, "day"], [/elliott|ondas?/, "elliott"]];
 const IK: [RegExp, string][] = [[/\brsi\b/, "RSI"], [/\bvwap\b/, "VWAP"], [/\bmacd\b/, "MACD"], [/bollinger/, "BB"], [/ichimoku/, "ICHI"], [/supertrend/, "ST"], [/\badx\b/, "ADX"], [/\batr\b/, "ATR"], [/\bobv\b/, "OBV"], [/estocastico/, "STOCH"], [/\bcci\b/, "CCI"], [/\bcmf\b/, "CMF"], [/\bmfi\b/, "MFI"], [/\bvolume\b/, "VOL"]];
 export const tfIn = (t: string): Iv | null => { const m = /\b(?:no |em |para |pro )?(?:(m|h|d|w)(\d{0,3})|(\d{1,3}) ?(min(?:utos?)?|m|h(?:oras?)?|d(?:ias?)?|s(?:em(?:anas?)?)?))\b/.exec(t); if (/\bdiario\b/.test(t)) return "D"; if (/\bsemanal\b/.test(t)) return "W"; if (!m) return null; const u = (m[1] ?? m[4])[0], n = Number(m[2] || m[3] || 1), k = u === "m" ? String(n) : u === "h" ? String(n * 60) : u === "d" ? "D" : "W"; return isIv(k) ? k : null; };
+/** Palavras comuns que também são nome de moeda: em minúsculas só valem sozinhas no fim ("abra uma"), nunca em "desenhe uma ideia". */
+const COMMON = new Set(["UMA", "ME", "ID", "GAS", "CORE", "MOVE", "BOM", "ATE", "SER", "TEM"]);
+/** Moeda pedida: sigla em maiúsculas (BTC, ETHUSDT) ou a palavra logo depois de "abra", "troca para", "vai para", "analise". */
+function symIn(raw: string, t: string, known: (s: string) => boolean): string | undefined {
+  if (!/(abr|troc|mud|vai|analis|mostr)/.test(t)) return; const full = (x: string) => (x.endsWith("USDT") ? x : `${x}USDT`), shout = raw === raw.toUpperCase();
+  if (!shout) { const s = raw.match(/\b[A-Z0-9]{2,16}\b/g)?.filter((x) => /[A-Z]/.test(x)).map(full).find(known); if (s) return s; }
+  for (const m of t.matchAll(/(?:abr[aeir]+|troc[a-z]+|mud[a-z]+|vai|analis[a-z]+|mostr[a-z]+)\s+(?:(?:de|a|o|para|pra|pro|no|na|em|moeda|grafico|do|da)\s+)*([a-z0-9]{2,16})\b(.*)/g)) { const w = m[1].toUpperCase(); if (known(full(w)) && !(COMMON.has(w) && m[2].trim())) return full(w); } return;
+}
 /** Ordem simples de desenho ou indicador. Devolve nulo quando é uma pergunta: aí a IA responde. */
 export function localChart(raw: string, known: (s: string) => boolean): Action[] | null {
   const t = plain(raw), out: Action[] = []; if (/\?\s*$/.test(raw.trim()) && !/^(marque|desenhe|adicione|coloque|tire|remova)/.test(t)) return null;
   if (/^(limp|remov|apag|tir)\w*/.test(t)) { if (/indicador/.test(t)) return [{ a: "unind" }]; const i = IK.find(([r]) => r.test(t)); if (i) return [{ a: "unind", id: i[1] }]; return [{ a: "clear", what: /tudo|todos/.test(t) ? "all" : "ai" }]; }
   if (/\b(analis|ideia de trade|me d[ae] um trade|trade agora|entrada agora)/.test(t)) out.push({ a: "read" }); const go = /(marqu|marca|desenh|risc|trac|mostr|coloqu|adicion|ponha|poe|bote|identifi|encontr|ache)/.test(t);
   if (go) { for (const [r, k] of KW) if (r.test(t)) out.push({ a: "mark", k }); if (/tudo/.test(t) && !out.length) for (const k of ["sr", "trend", "fvg", "ob", "bos", "liq"] as Kind[]) out.push({ a: "mark", k }); if (/(adicion|coloqu|ponha|poe|bote|mostr|ligu)/.test(t)) { for (const [r, id] of IK) if (r.test(t) && IND.has(id) && !(id === "VOL" && /perfil/.test(t))) out.push({ a: "ind", id }); const m = /\b(ema|sma)s? ?(\d{1,3})\b/.exec(t) ?? /\bmedia(?: movel)?(?: de)? ?(\d{1,3})\b/.exec(t); if (m) out.push({ a: "ind", id: m[1] === "sma" ? "SMA" : "EMA", p: [Number(m[2] ?? m[1])] }); } }
-  if (/(mud|troc|abr|vai|va |ir |muda)/.test(t)) { const f = tfIn(t); if (f) out.push({ a: "tf", v: f }); } const s = raw.toUpperCase().match(/\b[A-Z0-9]{2,12}\b/g)?.map((x) => (x.endsWith("USDT") ? x : `${x}USDT`)).find(known); if (s && /(abr|troc|mud|vai|analis|mostr)/.test(t)) out.unshift({ a: "symbol", v: s });
+  if (/(mud|troc|abr|vai|va |ir |muda)/.test(t)) { const f = tfIn(t); if (f) out.push({ a: "tf", v: f }); } const s = symIn(raw, t, known); if (s) out.unshift({ a: "symbol", v: s });
   return out.length ? out : null;
 }
 const RK: [RegExp, Rule][] = [

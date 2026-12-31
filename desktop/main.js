@@ -6,6 +6,9 @@ const path = require("node:path"), fs = require("node:fs"), R = require("./regra
 const local = !app.isPackaged && /^\d{2,5}$/.test(app.commandLine.getSwitchValue("local")) ? `http://localhost:${app.commandLine.getSwitchValue("local")}` : null, BASE = local ?? R.SITE, CASA = `${BASE}/grafico`;
 const janelas = new Map(); let bandeja = null, saindo = false, novo = null; const dado = (n) => path.join(app.getPath("userData"), n), ICONE = path.join(__dirname, "icon.png");
 
+// identificação para o servidor. Vale para o programa inteiro e antes da primeira janela: trocar por janela às vezes se perdia ao abrir
+app.userAgentFallback = R.agente(app.userAgentFallback, app.getVersion());
+
 // ---------- registro: o que aconteceu com o programa, sem endereços completos nem dados da conta ----------
 function log(t, x = "") { try { const f = dado("tradeon.log"); if (fs.existsSync(f) && fs.statSync(f).size > 1e6) fs.renameSync(f, dado("tradeon.antigo.log")); fs.appendFileSync(f, `${new Date().toISOString()} ${t} ${R.limpo(x)}\n`); } catch { /* sem escrita: segue sem registro */ } }
 process.on("uncaughtException", (e) => log("erro", e.stack)); process.on("unhandledRejection", (e) => log("promessa", e?.message));
@@ -24,7 +27,7 @@ function criar(id, url) {
   const win = new BrowserWindow({ width: 1440, height: 880, ...b, minWidth: 1000, minHeight: 620, show: false, title: "TRADEON", icon: ICONE, backgroundColor: "#0B0F0D", titleBarStyle: "hidden", titleBarOverlay: { color: "#00000000", symbolColor: "#8A938F", height: 40 }, autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, spellcheck: true, backgroundThrottling: false } });
   janelas.set(id, win); if (max) win.maximize(); win.once("ready-to-show", () => win.show()); const guardar = () => { if (!win.isDestroyed()) gravar(`janela${id === 1 ? "" : id}.json`, { b: win.getNormalBounds(), max: win.isMaximized() }); };
   win.on("close", (e) => { guardar(); if (!saindo && op.bandeja && [...janelas.values()].filter((w) => w.isVisible()).length <= 1) { e.preventDefault(); win.hide(); if (!op.avisado && Notification.isSupported()) { op.avisado = true; gravar("opcoes.json", op); const n = new Notification({ title: "O TRADEON continua aberto", body: "Ele fica ao lado do relógio para avisar dos seus alertas. Para fechar de vez, clique no ícone e em Sair.", icon: ICONE }); n.on("click", () => mostrar(win)); n.show(); } } }); win.on("closed", () => janelas.delete(id));
-  const w = win.webContents; let falhas = 0, quedas = 0, tentar = null; w.setUserAgent(`${w.getUserAgent().replace(/\s(tradeon-desktop|TRADEON|Electron)\/\S+/gi, "")} TradeonPC/${app.getVersion()}`);
+  const w = win.webContents; let falhas = 0, quedas = 0, tentar = null;
   // links: o TRADEON fica no programa (Ctrl+clique abre outra janela); o resto abre no navegador
   w.setWindowOpenHandler(({ url: u, disposition: d }) => { if (!R.dentro(u, BASE)) abrirFora(u); else if (R.doSite(u, BASE) && ["new-window", "foreground-tab", "background-tab"].includes(d)) criar(0, u); else void win.loadURL(u); return { action: "deny" }; });
   const barra = (e, u) => { if (!R.dentro(u, BASE)) { e.preventDefault(); abrirFora(u); } }; w.on("will-navigate", (e) => barra(e, e.url)); w.on("will-redirect", (e) => { if (e.isMainFrame) barra(e, e.url); }); w.on("dom-ready", () => { void w.insertCSS(FAIXA).catch(() => {}); });

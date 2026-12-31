@@ -12,4 +12,6 @@ const alvo = (t, base = SITE) => { if (typeof t !== "string" || !t.startsWith("/
 const janela = (u, id) => { const x = ler(u); if (!x || id < 2) return u; x.searchParams.set("janela", String(id)); return x.href; };
 /** Tira do registro o que vem depois de ? ou # em endereços, e quebras de linha repetidas. */
 const limpo = (t) => String(t ?? "").replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, "$1").replace(/\s*\n\s*/g, " | ").slice(0, 1500);
-module.exports = { SITE, dentro, fora, doSite, alvo, janela, limpo };
+/** Identificação que o servidor lê para mostrar o terminal. Chamar duas vezes não repete. */
+const agente = (ua, v) => `${ua.replace(/\s(tradeon-desktop|TRADEON|Electron|TradeonPC)\/\S+/gi, "")} TradeonPC/${v}`;
+module.exports = { SITE, agente, dentro, fora, doSite, alvo, janela, limpo };
